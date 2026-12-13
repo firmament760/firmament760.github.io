@@ -1,122 +1,87 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>后台管理 · 天穹博客</title>
-  <link rel="stylesheet" href="assets/css/admin.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>后台管理 · 天穹博客</title>
+<link rel="stylesheet" href="assets/css/admin.css">
 </head>
 <body>
-  <!-- 登录页 -->
-  <div id="login-screen" class="screen active">
-    <div class="login-box">
-      <h1>🔐 后台登录</h1>
-      <p class="login-sub">天穹博客 · 管理面板</p>
-      <div class="form-group">
-        <input type="text" id="login-user" placeholder="用户名" autocomplete="off">
-      </div>
-      <div class="form-group">
-        <input type="password" id="login-pass" placeholder="密码" autocomplete="off">
-      </div>
-      <button id="login-btn" onclick="admin.login()">登 录</button>
-      <p id="login-error" class="error-msg"></p>
+
+<div id="login-screen" class="screen active">
+  <div class="login-box">
+    <h1>🔐 后台登录</h1>
+    <p class="login-sub">天穹博客 · 管理面板</p>
+    <div class="form-group"><input type="text" id="login-user" placeholder="用户名" autocomplete="off"></div>
+    <div class="form-group"><input type="password" id="login-pass" placeholder="密码" autocomplete="off"></div>
+    <button id="login-btn" onclick="admin.login()">登 录</button>
+    <p id="login-error" class="error-msg"></p>
+  </div>
+</div>
+
+<div id="admin-screen" class="screen">
+  <header class="admin-header">
+    <h2>⚙️ 后台管理</h2>
+    <div class="header-actions">
+      <span id="admin-welcome"></span>
+      <button onclick="admin.logout()" class="btn-logout">退出</button>
     </div>
-  </div>
+  </header>
 
-  <!-- 后台主页 -->
-  <div id="admin-screen" class="screen">
-    <header class="admin-header">
-      <h2>⚙️ 后台管理</h2>
-      <div class="header-actions">
-        <span id="admin-welcome"></span>
-        <button onclick="admin.logout()" class="btn-logout">退出</button>
+  <nav class="admin-nav">
+    <button class="nav-tab active" onclick="admin.switchTab('announce',this)">📢 发公告</button>
+    <button class="nav-tab" onclick="admin.switchTab('posts',this)">📝 编写文章</button>
+    <button class="nav-tab" onclick="admin.switchTab('music',this)">🎵 音乐管理</button>
+  </nav>
+
+  <main class="admin-main">
+
+    <section id="tab-announce" class="tab-panel active">
+      <h3>发布公告</h3>
+      <p class="hint">发布后写入仓库 announce.json，等 GitHub Actions 构建完（约1分钟），全站访客可见。</p>
+      <div class="form-group"><input type="text" id="anno-title" placeholder="公告标题"></div>
+      <div class="form-group"><textarea id="anno-content" rows="5" placeholder="公告内容"></textarea></div>
+      <div class="form-group">
+        <label class="chk"><input type="checkbox" id="anno-pin"> 📌 置顶显示</label>
       </div>
-    </header>
+      <button onclick="admin.saveAnnounce()" class="btn-primary" id="anno-btn">📢 发布公告</button>
+      <button onclick="admin.clearAnnounce()" class="btn-danger">清除公告</button>
+      <h4>线上当前公告：</h4>
+      <div id="anno-preview" class="preview-box"><p style="color:#999">加载中…</p></div>
+    </section>
 
-    <nav class="admin-nav">
-      <button class="nav-tab active" onclick="admin.switchTab('announce')">📢 发公告</button>
-      <button class="nav-tab" onclick="admin.switchTab('posts')">📝 编写文章</button>
-      <button class="nav-tab" onclick="admin.switchTab('music')">🎵 音乐管理</button>
-    </nav>
+    <section id="tab-posts" class="tab-panel">
+      <h3>编写文章</h3>
+      <p class="hint">点击跳转到 GitHub 直接编辑，保存后自动构建上线。</p>
+      <div class="jump-cards">
+        <a href="https://github.com/firmament760/firmament.github.io/new/main/posts" target="_blank" class="jump-card">
+          <span class="jump-icon">📄</span><div><h4>新建文章</h4><p>在 posts/ 创建 .md 文件</p></div>
+        </a>
+        <a href="https://github.com/firmament760/firmament.github.io/tree/main/posts" target="_blank" class="jump-card">
+          <span class="jump-icon">📂</span><div><h4>管理已有文章</h4><p>编辑 / 删除文章</p></div>
+        </a>
+        <a href="https://github.com/firmament760/firmament.github.io/edit/main/site.config.js" target="_blank" class="jump-card">
+          <span class="jump-icon">⚙️</span><div><h4>编辑站点配置</h4><p>修改 site.config.js</p></div>
+        </a>
+      </div>
+    </section>
 
-    <main class="admin-main">
-      <!-- 发公告 -->
-      <section id="tab-announce" class="tab-panel active">
-        <h3>发布公告</h3>
-        <p class="hint">公告会显示在首页顶部，仅存储在浏览器本地。</p>
-        <div class="form-group">
-          <input type="text" id="anno-title" placeholder="公告标题">
-        </div>
-        <div class="form-group">
-          <textarea id="anno-content" rows="5" placeholder="公告内容（支持纯文本）"></textarea>
-        </div>
-        <div class="form-group">
-          <label style="font-size:13px;color:#666;">
-            <input type="checkbox" id="anno-pin"> 置顶显示
-          </label>
-        </div>
-        <button onclick="admin.saveAnnounce()" class="btn-primary">📢 发布公告</button>
-        <button onclick="admin.clearAnnounce()" class="btn-danger" style="margin-left:8px;">清空公告</button>
+    <section id="tab-music" class="tab-panel">
+      <h3>音乐管理</h3>
+      <p class="hint">编辑歌单 JSON 或上传 mp3 文件。</p>
+      <div class="jump-cards">
+        <a href="https://github.com/firmament760/firmament.github.io/edit/main/assets/js/playlist.json" target="_blank" class="jump-card">
+          <span class="jump-icon">🎵</span><div><h4>编辑歌单 playlist.json</h4><p>添加 / 删除歌曲</p></div>
+        </a>
+        <a href="https://github.com/firmament760/firmament.github.io/tree/main/assets/music" target="_blank" class="jump-card">
+          <span class="jump-icon">📁</span><div><h4>上传音乐文件</h4><p>assets/music/ 目录</p></div>
+        </a>
+      </div>
+    </section>
 
-        <h4 style="margin-top:24px;">当前公告预览：</h4>
-        <div id="anno-preview" class="preview-box">
-          <p style="color:#999;">暂无公告</p>
-        </div>
-      </section>
+  </main>
+</div>
 
-      <!-- 编写文章 -->
-      <section id="tab-posts" class="tab-panel">
-        <h3>编写文章</h3>
-        <p class="hint">点击下方按钮跳转到 GitHub 仓库，直接新建或编辑 Markdown 文章。</p>
-        <div class="jump-cards">
-          <a href="https://github.com/firmament760/firmament.github.io/new/main/posts" target="_blank" class="jump-card">
-            <span class="jump-icon">📄</span>
-            <div>
-              <h4>新建文章</h4>
-              <p>在 posts/ 目录创建新 .md 文件</p>
-            </div>
-          </a>
-          <a href="https://github.com/firmament760/firmament.github.io/tree/main/posts" target="_blank" class="jump-card">
-            <span class="jump-icon">📂</span>
-            <div>
-              <h4>管理已有文章</h4>
-              <p>查看、编辑、删除已有文章</p>
-            </div>
-          </a>
-          <a href="https://github.com/firmament760/firmament.github.io/edit/main/site.config.js" target="_blank" class="jump-card">
-            <span class="jump-icon">⚙️</span>
-            <div>
-              <h4>编辑站点配置</h4>
-              <p>修改 site.config.js</p>
-            </div>
-          </a>
-        </div>
-      </section>
-
-      <!-- 音乐管理 -->
-      <section id="tab-music" class="tab-panel">
-        <h3>音乐管理</h3>
-        <p class="hint">点击下方按钮跳转到 GitHub 编辑歌单文件。</p>
-        <div class="jump-cards">
-          <a href="https://github.com/firmament760/firmament.github.io/edit/main/assets/js/playlist.json" target="_blank" class="jump-card">
-            <span class="jump-icon">🎵</span>
-            <div>
-              <h4>编辑歌单 (playlist.json)</h4>
-              <p>添加/删除歌曲链接</p>
-            </div>
-          </a>
-          <a href="https://github.com/firmament760/firmament.github.io/tree/main/assets/music" target="_blank" class="jump-card">
-            <span class="jump-icon">📁</span>
-            <div>
-              <h4>上传音乐文件</h4>
-              <p>在 assets/music/ 上传 mp3</p>
-            </div>
-          </a>
-        </div>
-      </section>
-    </main>
-  </div>
-
-  <script src="assets/js/admin.js"></script>
+<script src="assets/js/admin.js"></script>
 </body>
 </html>
