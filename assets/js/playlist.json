@@ -1,4 +1,11 @@
 {
   "_comment": "在这里登记你自己的歌。tracks 是数组，下标从 0 开始，正文用 :::music 0 ::: 引用。src 填 assets/music/ 下的文件名，或直接填外链；留空字符串 = 演示模式（唱片照转但不发声）。",
-  "tracks": []
+  "tracks": [{
+  "title": "歌名:当那一天来临（2026珠海航展现场）",
+  "artist": "演奏者：空军军乐团",
+  "src": "assets/music/空军军乐团 - 当那一天来临 (2026珠海航展现场)_L.ogg",
+  "cover": "assets/img/cover-1.svg",
+  "duration": 224,
+  "note": "听完这首歌，你有什么感受吗？"
+}]
 }
