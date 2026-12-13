@@ -68,6 +68,15 @@ module.exports = {
     starfield: true
   },
 
+  /* ---------- 站点公告 ---------- */
+  announce: {
+    enabled: true,
+    file: '/announce.json',
+    showOn: ['index'],
+    position: 'greeting',
+    maxLength: 0
+  },
+
   /* ---------- 页脚 ---------- */
   footer: {
     note: '本站文字与照片均为原创(部分为转载)，转载请署名 © 天穹，记录风景与光影。',
