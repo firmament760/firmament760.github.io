@@ -91,5 +91,32 @@ cover: assets/img/cover-1.svg
 
   <footer>纯静态 · 无后端 · 无 CDN 外链 · 文章就是文件<br>MIT License</footer>
 </div>
+
+/* ===== 站点公告：读取 /announce.json，替换首页“你好”气泡 ===== */
+<script>
+(function () {
+  fetch('/announce.json?t=' + Date.now(), { cache: 'no-store' })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (d) {
+      if (!d || d.pin === false) return;
+      var title   = (d.title || '').trim();
+      var content = (d.content || '').trim();
+      if (!title && !content) return;
+      var text = (title && content) ? (title + '　' + content) : (title || content);
+
+      // 精准找到“你好，欢迎来到这里”所在气泡并替换
+      var all = document.querySelectorAll('div, span, p, a');
+      for (var i = 0; i < all.length; i++) {
+        var t = (all[i].textContent || '').trim();
+        if (t === '你好，欢迎来到这里') {
+          all[i].textContent = text;
+          all[i].style.color = '#4f8cff';
+          break;
+        }
+      }
+    })
+    .catch(function () {});
+})();
+</script>
 </body>
 </html>
