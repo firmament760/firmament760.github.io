@@ -149,17 +149,27 @@ function buildTagsPage() {
   return tpl.page({ title: '标签', depth: 0, canonical: 'tags.html', body });
 }
 
-function buildMusicPage() {
+/* ---------- ★ 改动处 1：buildMusicPage 加参数、内联歌单数据 ---------- */
+function buildMusicPage(posts) {
+  let playlistTracks = [];
+  try {
+    const raw = fs.readFileSync(path.join(ROOT, 'assets/js/playlist.json'), 'utf8');
+    const data = JSON.parse(raw);
+    playlistTracks = data.tracks || [];
+  } catch (e) { warn('读取 playlist.json 失败：' + e.message); }
+
   const body = `
   ${tpl.pageHead('', { crumb: '音乐', title: '正在听', desc: '一些循环了很多遍的歌。播放器在页面底部，翻页也不会停。' })}
   <section class="section" style="padding-top:2rem">
     <div class="wrap">
       <div class="comments-tip" id="musicTip" style="margin-bottom:2rem"></div>
       <div class="music-grid" id="musicList"></div>
+      <script>window.__PLAYLIST_TRACKS__ = ${JSON.stringify(playlistTracks)};</script>
     </div>
   </section>`;
   return tpl.page({ title: '音乐', depth: 0, canonical: 'music.html', body });
 }
+/* ---------- ★ 改动结束 ---------- */
 
 function buildGalleryPage() {
   const body = `
@@ -424,7 +434,9 @@ async function main() {
   await write(path.join(OUT, 'index.html'), buildHomePage(posts));
   await write(path.join(OUT, 'archives.html'), buildArchivesPage(posts));
   await write(path.join(OUT, 'tags.html'), buildTagsPage());
-  await write(path.join(OUT, 'music.html'), buildMusicPage());
+  /* ---------- ★ 改动处 2：调用时传入 posts ---------- */
+  await write(path.join(OUT, 'music.html'), buildMusicPage(posts));
+  /* ---------- ★ 改动结束 ---------- */
   await write(path.join(OUT, 'gallery.html'), buildGalleryPage());
   await write(path.join(OUT, 'about.html'), buildAboutPage());
   await write(path.join(OUT, '404.html'), build404Page());
