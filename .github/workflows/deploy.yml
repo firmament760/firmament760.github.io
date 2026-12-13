@@ -24,7 +24,7 @@ jobs:
       - name: 安装 Node
         uses: actions/setup-node@v4
         with:
-          node-version: '20' # 满足要求 Node 18 及以上
+          node-version: '20'
 
       - name: 安装依赖 (容错无锁文件)
         run: npm install --no-audit --no-fund
@@ -32,10 +32,17 @@ jobs:
       - name: 构建静态站点
         run: npm run build
 
+      # ↓↓↓ 新增这一步 ↓↓↓
+      - name: 复制管理后台文件到 dist
+        run: |
+          cp manage.html dist/manage.html
+          cp manage.js dist/manage.js
+      # ↑↑↑ 新增完毕 ↑↑↑
+
       - name: 上传 Pages 产物
         uses: actions/upload-pages-artifact@v3
         with:
-          path: dist # 星野手帖通常构建到 dist
+          path: dist
 
   deploy:
     needs: build
