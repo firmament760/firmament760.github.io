@@ -67,13 +67,12 @@ module.exports = {
 }
   },
 
-  /* ---------- 社交链接 ---------- */
-  social: [
-    { name: 'GitHub', href: 'https://github.com/firmament', icon: 'github' },
-    { name: 'RSS', href: 'feed.xml', icon: 'rss' },
-    { name: '邮箱', href: '3348228706@qq.com', icon: 'mail' }
-  ],
-
+ /* ---------- 社交链接 ---------- */
+social: [
+  { name: 'GitHub', href: 'https://github.com/firmament760', icon: 'github' },
+  { name: 'RSS', href: 'feed.xml', icon: 'rss' },
+  { name: '邮箱', href: 'mailto:3348228706@qq.com', icon: 'mail' }
+],
   /* ---------- 首页 Hero ---------- */
   hero: {
     greeting: '你好，欢迎来到这里',
