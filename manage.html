@@ -14,7 +14,6 @@
     <p class="login-sub">天穹博客 · 管理面板</p>
     <div class="form-group"><input type="text" id="login-user" placeholder="用户名" autocomplete="off"></div>
     <div class="form-group"><input type="password" id="login-pass" placeholder="密码" autocomplete="off"></div>
-    <!-- ★ 新增 Token 输入框 -->
     <div class="form-group"><input type="password" id="login-token" placeholder="GitHub Token（仅本次会话，刷新即清除）" autocomplete="off"></div>
     <button id="login-btn" onclick="admin.login()">登 录</button>
     <p id="login-error" class="error-msg"></p>
@@ -57,7 +56,6 @@
       <h3>编写文章</h3>
       <p class="hint">点击跳转到 GitHub 直接编辑，保存后自动构建上线。</p>
       <div class="jump-cards">
-        <!-- ★ 全部改为 firmament760.github.io -->
         <a href="https://github.com/firmament760/firmament760.github.io/new/main/posts" target="_blank" class="jump-card">
           <span class="jump-icon">📄</span><div><h4>新建文章</h4><p>在 posts/ 创建 .md 文件</p></div>
         </a>
@@ -74,7 +72,6 @@
       <h3>音乐管理</h3>
       <p class="hint">编辑歌单 JSON 或上传 mp3 文件。</p>
       <div class="jump-cards">
-        <!-- ★ 全部改为 firmament760.github.io -->
         <a href="https://github.com/firmament760/firmament760.github.io/edit/main/assets/js/playlist.json" target="_blank" class="jump-card">
           <span class="jump-icon">🎵</span><div><h4>编辑歌单 playlist.json</h4><p>添加 / 删除歌曲</p></div>
         </a>
@@ -87,7 +84,6 @@
   </main>
 </div>
 
-<!-- ★ JS 引用改为根目录（你已把 admin.js 放根目录了） -->
-<script src="admin.js"></script>
+<script src="manage.js"></script>
 </body>
 </html>
