@@ -10,31 +10,29 @@ const BRANCH     = 'main';
 const ANNO_FILE  = 'announce.json';
 /* ============================================================ */
 
-let GH_TOKEN = '';
+let GH_TOKEN = localStorage.getItem('gh_token') || '';
 
-/* ---------- 防 F12 / 右键（防君子版） ---------- */
+/* ---------- 防 F12 / 右键（防君子版，仅在后台页面生效） ---------- */
 (function () {
-  document.addEventListener('contextmenu', e => e.preventDefault());
+  document.addEventListener('contextmenu', e => {
+    if (document.getElementById('admin-screen')?.classList.contains('active')) e.preventDefault();
+  });
   document.addEventListener('keydown', e => {
+    if (!document.getElementById('admin-screen')?.classList.contains('active')) return;
     if (e.key === 'F12') { e.preventDefault(); return; }
     if (e.ctrlKey && e.shiftKey && ['I', 'J', 'C'].includes(e.key.toUpperCase())) e.preventDefault();
     if (e.ctrlKey && e.key.toLowerCase() === 'u') e.preventDefault();
   });
-  let flag = false;
-  setInterval(() => {
-    const tooWide = window.outerWidth - window.innerWidth > 160;
-    const tooTall = window.outerHeight - window.innerHeight > 160;
-    if ((tooWide || tooTall) && !flag) {
-      flag = true;
-      document.body.innerHTML =
-        '<div style="display:flex;height:100vh;align-items:center;justify-content:center;font-size:22px;color:#e74c3c;font-family:sans-serif;">🚫 禁止打开开发者工具</div>';
-    }
-  }, 500);
 })();
 
 /* ---------- GitHub API ---------- */
+// ★ 核心修复：Bearer → token
 const apiBase = () => `https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/contents/${ANNO_FILE}`;
-const headers = () => ({ 'Authorization': `Bearer ${GH_TOKEN}`, 'Content-Type': 'application/json' });
+const headers = () => ({
+  'Authorization': `token ${GH_TOKEN}`,
+  'Accept': 'application/vnd.github.v3+json',
+  'Content-Type': 'application/json'
+});
 
 function b64(str) {
   const bytes = new TextEncoder().encode(str);
@@ -61,20 +59,23 @@ const admin = {
       document.getElementById('login-error').textContent = '用户名或密码错误';
       return;
     }
-    if (!t) {
+    if (!t && !GH_TOKEN) {
       document.getElementById('login-error').textContent = '请输入 GitHub Token';
       return;
     }
 
-    GH_TOKEN = t;
-    document.getElementById('login-token').value = '';
-    sessionStorage.setItem('admin_logged', '1');
+    // 如果填了新 token 就更新，没填就用已有的
+    if (t) {
+      GH_TOKEN = t;
+      localStorage.setItem('gh_token', t);
+    }
+    document.getElementById('login-error').textContent = '';
     this.showAdmin();
   },
 
   logout() {
     GH_TOKEN = '';
-    sessionStorage.removeItem('admin_logged');
+    localStorage.removeItem('gh_token');
     location.reload();
   },
 
@@ -105,7 +106,11 @@ const admin = {
 
     try {
       const anno = { title, content, pin, time: new Date().toISOString() };
-      const body = { message: 'chore: 更新站点公告', content: b64(JSON.stringify(anno, null, 2)), branch: BRANCH };
+      const body = {
+        message: 'chore: 更新站点公告',
+        content: b64(JSON.stringify(anno, null, 2)),
+        branch: BRANCH
+      };
       const sha = await getFileSha();
       if (sha) body.sha = sha;
 
@@ -163,7 +168,9 @@ const admin = {
   }
 };
 
+/* ---------- 启动 ---------- */
 window.addEventListener('DOMContentLoaded', () => {
+  // 回车切换焦点
   document.getElementById('login-user').addEventListener('keydown', e => {
     if (e.key === 'Enter') document.getElementById('login-pass').focus();
   });
@@ -173,5 +180,9 @@ window.addEventListener('DOMContentLoaded', () => {
   document.getElementById('login-token').addEventListener('keydown', e => {
     if (e.key === 'Enter') admin.login();
   });
-  sessionStorage.removeItem('admin_logged');
+
+  // ★ 如果 localStorage 里有 token，直接进后台（不用重新登录）
+  if (GH_TOKEN) {
+    admin.showAdmin();
+  }
 });
