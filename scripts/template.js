@@ -26,7 +26,12 @@ function page(o) {
   const desc = o.desc || cfg.description;
   const url = o.canonical ? base + o.canonical : '';
 
-  // ★ 页脚 Logo HTML（新增逻辑）
+  // ★ 左上角 Logo：有配置显示图片，无配置回退到原来的"天"字图标
+  const headerLogo = (cfg.brand && cfg.brand.logo)
+    ? `<img src="${base}${cfg.brand.logo}" alt="${cfg.brand.logoAlt || cfg.title}" style="height:${cfg.brand.logoHeight || 28}px;width:auto;border-radius:50%;vertical-align:middle">`
+    : `<span class="brand-logo">${cfg.title.slice(0, 1)}</span>`;
+
+  // ★ 页脚 Logo HTML（保留你原来的逻辑）
   const footerLogoHTML = (cfg.footer.showLogo && cfg.brand && cfg.brand.logo)
     ? `<a class="footer-logo" href="${base}index.html" aria-label="${(cfg.brand.logoAlt || cfg.title) + ' 首页'}">
          <img src="${base}${cfg.brand.logo}" alt="${cfg.brand.logoAlt || cfg.title}"
@@ -64,7 +69,7 @@ ${o.ogImage ? `<meta property="og:image" content="${o.ogImage}">` : ''}
 <header class="header" id="header">
   <div class="wrap header-inner">
     <a class="brand" href="${base}index.html" aria-label="${cfg.title} 首页">
-      <span class="brand-logo">${cfg.title.slice(0, 1)}</span>
+      ${headerLogo}
       <span class="brand-text">
         <span class="brand-name" data-site-title>${cfg.title}</span>
         <span class="brand-sub">${cfg.subtitle}</span>
@@ -105,7 +110,6 @@ ${o.body}
 <!-- ===== 页脚 ===== -->
 <footer class="footer">
   <div class="wrap footer-inner">
-    <!-- ★ 这里原来是 <div class="footer-brand" id="footerBrand">${cfg.title}</div>，现在改为动态 Logo -->
     <div class="footer-brand" id="footerBrand">${footerLogoHTML}</div>
     <div class="footer-note" id="footerNote">${cfg.footer.note}</div>
     <div class="footer-links" id="footerLinks"></div>
