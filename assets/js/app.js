@@ -74,7 +74,8 @@
         tags.map(t => `<button class="filter-btn" data-tag="${esc(t)}">${esc(t)}</button>`).join('');
       tagBar.addEventListener('click', (e) => {
         const b = e.target.closest('.filter-btn'); if (!b) return;
-        $$('.filter-btn', tagBar).forEach(x => x.classList.remove('is-active'));
+        $$
+('.filter-btn', tagBar).forEach(x => x.classList.remove('is-active'));
         b.classList.add('is-active'); activeTag = b.dataset.tag; page = 1; draw();
       });
     }
@@ -229,7 +230,8 @@
       (next ? `<a class="next" href="${urlOf(next)}"><div class="dir">更新一篇 →</div><div class="ttl">${esc(next.title)}</div></a>` : '<span></span>');
 
     // 音乐短代码点击
-    $$('.music-embed, [data-music-card]').forEach(el => {
+    $$
+('.music-embed, [data-music-card]').forEach(el => {
       el.addEventListener('click', (e) => {
         if (e.target.closest('audio')) return;
         const i = Number(el.dataset.track || 0);
@@ -252,7 +254,8 @@
       });
     });
     // 文章内链接站外打开
-    $$('#prose a[href^="http"]').forEach(a => { a.target = '_blank'; a.rel = 'noopener'; });
+    $$
+('#prose a[href^="http"]').forEach(a => { a.target = '_blank'; a.rel = 'noopener'; });
     // 图片懒加载 + 优雅降级
     $$('#prose img').forEach(img => { img.loading = 'lazy'; img.addEventListener('error', () => { img.style.opacity = '.35'; }); });
 
@@ -309,12 +312,14 @@
     });
   }
 
-  /* ---------- 音乐页 ---------- */
+  /* =========================================================
+   *  音乐页 ★ 只改了这一行：[] → (window.__PLAYLIST_TRACKS__ || [])
+   * ========================================================= */
   function renderMusicPage() {
     const box = $('#musicList'); if (!box) return;
     const list = (window.Player && window.Player.list && window.Player.list.length)
       ? window.Player.list
-      : [];
+      : (window.__PLAYLIST_TRACKS__ || []);
     if (!list.length) {
       box.innerHTML = `<div class="empty-state" style="grid-column:1/-1">
         <div class="big">歌单还是空的</div>
