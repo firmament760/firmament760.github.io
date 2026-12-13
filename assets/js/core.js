@@ -13,7 +13,7 @@
   const $ = (s, c) => (c || document).querySelector(s);
   const $$ = (s, c) => Array.from((c || document).querySelectorAll(s));
   const svg = (id, cls) =>
-    `<svg class="${cls || ''}" aria-hidden="true"><use href="${SITE.assets || ''}assets/icons/sprite.svg#${id}"></use></svg>`;
+    `<svg class="${cls || ''}" aria-hidden="true"><use href="${''}assets/icons/sprite.svg#${id}"></use></svg>`;
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (m) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   }[m]));
@@ -43,9 +43,11 @@
   function injectSite(cfg) {
     window.BLOG.config = cfg;
     document.documentElement.lang = cfg.lang || 'zh-CN';
-    $$('[data-site-title]').forEach(el => { el.textContent = cfg.title; });
+    $$
+('[data-site-title]').forEach(el => { el.textContent = cfg.title; });
     $$('[data-site-subtitle]').forEach(el => { el.textContent = cfg.subtitle; });
-    $$('[data-site-author]').forEach(el => { el.textContent = cfg.author; });
+    $$
+('[data-site-author]').forEach(el => { el.textContent = cfg.author; });
     $$('[data-site-desc]').forEach(el => { el.textContent = cfg.description; });
 
     const nav = $('#nav');
@@ -73,7 +75,8 @@
     }
     const fn = $('#footerNote'); if (fn && cfg.footer) fn.textContent = cfg.footer.note;
     const fb = $('#footerBrand'); if (fb) fb.textContent = cfg.title;
-    $$('[data-avatar]').forEach(el => { el.src = base + (cfg.avatar || 'assets/img/avatar.svg'); el.alt = cfg.author; });
+    $$
+('[data-avatar]').forEach(el => { el.src = base + (cfg.avatar || 'assets/img/avatar.svg'); el.alt = cfg.author; });
   }
 
   /* ============ 2. 主题 ============ */
@@ -269,7 +272,8 @@
         const st = $('.music-state', el);
         if (st) st.innerHTML = (i === self.cur) ? self.bars() : svg('i-play');
       });
-      $$('.music-embed').forEach((el, i) => {
+      $$
+('.music-embed').forEach((el, i) => {
         el.classList.toggle('playing', i === self.cur && !self.audio.paused);
       });
     },
@@ -286,7 +290,8 @@
       this.el.classList.toggle('is-playing', playing);
       this.renderCards();
       $$('[data-music-title]').forEach((el) => { el.textContent = m.title; });
-      $$('[data-music-artist]').forEach((el) => { el.textContent = m.artist; });
+      $$
+('[data-music-artist]').forEach((el) => { el.textContent = m.artist; });
       $$('[data-music-cover]').forEach((el) => { el.src = m.cover; });
     },
     play(i) {
