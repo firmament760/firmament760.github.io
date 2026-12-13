@@ -369,7 +369,6 @@ function serve(dir, port) {
     if (!file.startsWith(dir)) { res.writeHead(403).end('forbidden'); return; }
     fs.stat(file, (err, st) => {
       if (err || !st.isFile()) {
-        // 尝试 .html 后缀（美化链接）
         const alt = file + '.html';
         if (fs.existsSync(alt)) file = alt;
         else {
@@ -393,6 +392,23 @@ async function main() {
 
   if (fs.existsSync(OUT)) await fsp.rm(OUT, { recursive: true });
   await fsp.mkdir(OUT, { recursive: true });
+
+  // ★★★ 站点公告：读取 announce.json，覆盖 hero.greeting ★★★
+  const announcePath = path.join(ROOT, 'announce.json');
+  if (fs.existsSync(announcePath)) {
+    try {
+      const annoRaw = fs.readFileSync(announcePath, 'utf8');
+      const anno = JSON.parse(annoRaw);
+      if (anno && anno.pin !== false && (anno.title || anno.content)) {
+        const announceText = [anno.title, anno.content].filter(Boolean).join('　');
+        cfg.hero.greeting = announceText;
+        log('已加载站点公告 →', announceText);
+      }
+    } catch (e) {
+      warn('读取 announce.json 失败：' + e.message);
+    }
+  }
+  // ★★★ 结束 ★★★
 
   // 1. 静态资源
   const n1 = await copyDir(path.join(ROOT, 'assets'), path.join(OUT, 'assets'));
