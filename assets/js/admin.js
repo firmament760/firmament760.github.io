@@ -1,30 +1,55 @@
-// ========== 账号密码（明文写死） ==========
+/* ============================================================
+ *  天穹博客 · 伪后台
+ * ============================================================ */
 const ADMIN_USER = 'anjs121701';
-const ADMIN_PASS = 'Zz85515495'; // ← 改成你自己的密码
+const ADMIN_PASS = 'Zz85515495';
+const GITHUB_TOKEN = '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';
 
-// ========== 防 F12 / 右键 / 开发者工具 ==========
+const REPO_OWNER = 'firmament760';
+const REPO_NAME  = 'firmament.github.io';
+const BRANCH     = 'main';
+const ANNO_FILE  = 'announce.json';
+/* ============================================================ */
+
+/* ---------- 防 F12 / 右键（防君子版） ---------- */
 (function () {
-  // 禁右键
   document.addEventListener('contextmenu', e => e.preventDefault());
-  // 禁 F12 / Ctrl+Shift+I / Ctrl+Shift+J / Ctrl+U
   document.addEventListener('keydown', e => {
-    if (e.key === 'F12') e.preventDefault();
-    if (e.ctrlKey && e.shiftKey && (e.key === 'I' || e.key === 'J' || e.key === 'C')) e.preventDefault();
-    if (e.ctrlKey && e.key === 'u') e.preventDefault();
+    if (e.key === 'F12') { e.preventDefault(); return; }
+    if (e.ctrlKey && e.shiftKey && ['I', 'J', 'C'].includes(e.key.toUpperCase())) e.preventDefault();
+    if (e.ctrlKey && e.key.toLowerCase() === 'u') e.preventDefault();
   });
-  // 检测 DevTools（尺寸法）
-  let devtoolsOpen = false;
+  let flag = false;
   setInterval(() => {
-    if (window.outerWidth - window.innerWidth > 160 || window.outerHeight - window.innerHeight > 160) {
-      if (!devtoolsOpen) {
-        devtoolsOpen = true;
-        document.body.innerHTML = '<div style="display:flex;height:100vh;align-items:center;justify-content:center;font-size:24px;color:#e74c3c;">🚫 禁止打开开发者工具</div>';
-      }
+    const tooWide = window.outerWidth - window.innerWidth > 160;
+    const tooTall = window.outerHeight - window.innerHeight > 160;
+    if ((tooWide || tooTall) && !flag) {
+      flag = true;
+      document.body.innerHTML =
+        '<div style="display:flex;height:100vh;align-items:center;justify-content:center;font-size:22px;color:#e74c3c;font-family:sans-serif;">🚫 禁止打开开发者工具</div>';
     }
   }, 500);
 })();
 
-// ========== 后台逻辑 ==========
+/* ---------- GitHub API ---------- */
+const apiBase = () => `https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/contents/${ANNO_FILE}`;
+const headers = () => ({ 'Authorization': `Bearer ${GITHUB_TOKEN}`, 'Content-Type': 'application/json' });
+
+function b64(str) {
+  const bytes = new TextEncoder().encode(str);
+  let bin = '';
+  bytes.forEach(b => bin += String.fromCharCode(b));
+  return btoa(bin);
+}
+
+async function getFileSha() {
+  const res = await fetch(apiBase() + '?ref=' + BRANCH, { headers: headers() });
+  if (!res.ok) return null;
+  const data = await res.json();
+  return data.sha || null;
+}
+
+/* ---------- 后台逻辑 ---------- */
 const admin = {
   login() {
     const u = document.getElementById('login-user').value.trim();
@@ -45,54 +70,86 @@ const admin = {
   showAdmin() {
     document.getElementById('login-screen').classList.remove('active');
     document.getElementById('admin-screen').classList.add('active');
-    document.getElementById('admin-welcome').textContent = `欢迎，${ADMIN_USER}`;
+    document.getElementById('admin-welcome').textContent = '欢迎，' + ADMIN_USER;
     this.loadAnnounce();
   },
 
-  switchTab(tab) {
+  switchTab(tab, btn) {
     document.querySelectorAll('.tab-panel').forEach(el => el.classList.remove('active'));
     document.querySelectorAll('.nav-tab').forEach(el => el.classList.remove('active'));
     document.getElementById('tab-' + tab).classList.add('active');
-    event.target.classList.add('active');
+    btn.classList.add('active');
   },
 
-  // ---- 公告 ----
-  saveAnnounce() {
-    const title = document.getElementById('anno-title').value.trim();
+  async saveAnnounce() {
+    const title   = document.getElementById('anno-title').value.trim();
     const content = document.getElementById('anno-content').value.trim();
-    const pin = document.getElementById('anno-pin').checked;
+    const pin     = document.getElementById('anno-pin').checked;
     if (!title && !content) return alert('标题和内容至少填一个');
-    const anno = { title, content, pin, time: new Date().toLocaleString('zh-CN') };
-    localStorage.setItem('site_announce', JSON.stringify(anno));
-    alert('✅ 公告已发布！（存储在浏览器本地）');
-    this.loadAnnounce();
-    document.getElementById('anno-title').value = '';
-    document.getElementById('anno-content').value = '';
-    document.getElementById('anno-pin').checked = false;
+
+    const btn = document.getElementById('anno-btn');
+    btn.disabled = true;
+    btn.textContent = '发布中…';
+
+    try {
+      const anno = { title, content, pin, time: new Date().toISOString() };
+      const body = { message: 'chore: 更新站点公告', content: b64(JSON.stringify(anno, null, 2)), branch: BRANCH };
+      const sha = await getFileSha();
+      if (sha) body.sha = sha;
+
+      const res = await fetch(apiBase(), { method: 'PUT', headers: headers(), body: JSON.stringify(body) });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.message || res.status);
+      }
+      alert('✅ 已发布！等 GitHub Actions 构建完（约1分钟）首页即可看到');
+      document.getElementById('anno-title').value = '';
+      document.getElementById('anno-content').value = '';
+      document.getElementById('anno-pin').checked = false;
+      setTimeout(() => this.loadAnnounce(), 1500);
+    } catch (e) {
+      alert('❌ 发布失败：' + e.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '📢 发布公告';
+    }
   },
 
-  clearAnnounce() {
-    if (!confirm('确定清空公告？')) return;
-    localStorage.removeItem('site_announce');
-    this.loadAnnounce();
+  async clearAnnounce() {
+    if (!confirm('确定清除公告？')) return;
+    try {
+      const sha = await getFileSha();
+      if (!sha) return alert('当前没有公告');
+      await fetch(apiBase(), {
+        method: 'DELETE',
+        headers: headers(),
+        body: JSON.stringify({ message: 'chore: 清除站点公告', sha, branch: BRANCH })
+      });
+      document.getElementById('anno-preview').innerHTML = '<p style="color:#999">暂无公告</p>';
+      alert('✅ 已清除');
+    } catch (e) {
+      alert('❌ 失败：' + e.message);
+    }
   },
 
-  loadAnnounce() {
-    const anno = JSON.parse(localStorage.getItem('site_announce') || 'null');
+  async loadAnnounce() {
     const box = document.getElementById('anno-preview');
-    if (!anno) {
-      box.innerHTML = '<p style="color:#999;">暂无公告</p>';
-    } else {
-      box.innerHTML = `
-        <h4>${anno.pin ? '📌 ' : ''}${anno.title || '(无标题)'}</h4>
-        <p>${anno.content.replace(/\n/g, '<br>')}</p>
-        <p style="font-size:12px;color:#bbb;margin-top:6px;">${anno.time}</p>
-      `;
+    if (!box) return;
+    try {
+      const res = await fetch('announce.json?t=' + Date.now());
+      if (!res.ok) { box.innerHTML = '<p style="color:#999">暂无公告</p>'; return; }
+      const a = await res.json();
+      if (!a.title && !a.content) { box.innerHTML = '<p style="color:#999">暂无公告</p>'; return; }
+      box.innerHTML =
+        '<h4>' + (a.pin ? '📌 ' : '') + (a.title || '(无标题)') + '</h4>' +
+        '<p>' + String(a.content).replace(/\n/g, '<br>') + '</p>' +
+        '<p style="font-size:12px;color:#bbb;margin-top:6px;">' + new Date(a.time).toLocaleString('zh-CN') + '</p>';
+    } catch (e) {
+      box.innerHTML = '<p style="color:#999">读取失败</p>';
     }
   }
 };
 
-// 回车登录
 window.addEventListener('DOMContentLoaded', () => {
   document.getElementById('login-pass').addEventListener('keydown', e => { if (e.key === 'Enter') admin.login(); });
   document.getElementById('login-user').addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('login-pass').focus(); });
