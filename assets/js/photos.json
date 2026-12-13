@@ -1,0 +1,14 @@
+{
+  "_comment": "相册图片清单。把图片放进 assets/img/，在这里登记即可，顺序即展示顺序。",
+  "photos": [
+    { "src": "assets/img/photo-1.svg", "cap": "傍晚六点半，云在烧", "alt": "黄昏时分的云层" },
+    { "src": "assets/img/photo-2.svg", "cap": "雨停之后的蓝色", "alt": "雨后的蓝色天空" },
+    { "src": "assets/img/photo-3.svg", "cap": "路边的花开得很随便", "alt": "路边的粉色花" },
+    { "src": "assets/img/photo-4.svg", "cap": "图书馆的第三排窗", "alt": "图书馆窗边" },
+    { "src": "assets/img/photo-5.svg", "cap": "夏天留下的绿色", "alt": "夏日的绿" },
+    { "src": "assets/img/photo-6.svg", "cap": "便利店的灯总是很暖", "alt": "便利店灯光" },
+    { "src": "assets/img/photo-7.svg", "cap": "夜里十一点的江面", "alt": "夜晚的江面" },
+    { "src": "assets/img/photo-8.svg", "cap": "一台旧相机的取景器", "alt": "旧相机" },
+    { "src": "assets/img/photo-9.svg", "cap": "雾从山那边过来", "alt": "山间薄雾" }
+  ]
+}

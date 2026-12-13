@@ -1,0 +1,40 @@
+/* =========================================================
+ *  可替换主题（可选）
+ *  想换风格时，把 style.css 里 :root 的变量抄一份到这里改色即可，
+ *  然后在页面里把 style.css 的引用换成  style.css + theme.css
+ *  —— 下面是两个现成配色，取消注释就能用
+ * ========================================================= */
+
+/* 「青瓷」：清冷水墨 */
+/*
+:root{
+  --paper:#f7f9f7; --paper-2:#eef3f0; --paper-3:#e3ebe6;
+  --ink:#22322c; --ink-2:#4d6058; --ink-3:#8a9a92;
+  --violet:#3f8f7a; --violet-soft:#7fb8a6; --teal:#6f9e8b;
+  --blush:#d9a86c; --amber:#e0b878;
+  --accent:#3f8f7a; --accent-2:#c08a5e;
+  --glow-1:rgba(63,143,122,.24); --glow-2:rgba(111,158,139,.20); --glow-3:rgba(217,168,108,.18);
+}
+html[data-theme='dark']{
+  --paper:#101613; --paper-2:#151c19; --paper-3:#1d2622;
+  --ink:#e6ece8; --ink-2:#b0bcb5; --ink-3:#7d8a83;
+  --accent:#7fb8a6; --glow-1:rgba(127,184,166,.28);
+}
+*/
+
+/* 「旧信纸」：暖褐复古 */
+/*
+:root{
+  --paper:#fbf6ec; --paper-2:#f5eddd; --paper-3:#ece0c9;
+  --ink:#3a2f26; --ink-2:#6b5a4a; --ink-3:#9d8a76;
+  --violet:#b5763c; --violet-soft:#d9a26a; --teal:#8a9a5b;
+  --blush:#c96f5a; --amber:#e0ab5c;
+  --accent:#b5763c; --accent-2:#8a9a5b;
+  --glow-1:rgba(181,118,60,.22); --glow-2:rgba(138,154,91,.18); --glow-3:rgba(201,111,90,.16);
+}
+html[data-theme='dark']{
+  --paper:#161310; --paper-2:#1c1814; --paper-3:#262019;
+  --ink:#efe6d8; --ink-2:#c2b3a0; --ink-3:#8e7f6d;
+  --accent:#d9a26a; --glow-1:rgba(217,162,106,.26);
+}
+*/

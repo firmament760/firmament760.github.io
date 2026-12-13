@@ -1,0 +1,8 @@
+把本文件重命名为 CNAME（去掉 .example 后缀），
+内容改成你自己的域名，例如：
+
+  blog.yourname.com
+
+然后在域名 DNS 里加一条 CNAME 记录指向 yourname.github.io。
+同时记得把 site.config.js 里的 siteUrl 改成新域名，重新构建。
+不启用自定义域名的话，直接删掉本文件即可。

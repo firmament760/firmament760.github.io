@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>星野手帖 · 请先构建</title>
+<style>
+  :root{--paper:#faf8f4;--paper-2:#f4f0e9;--paper-3:#ece6dc;--ink:#2c2a33;--ink-2:#56525f;--ink-3:#8b8595;--violet:#7b6cf6;--teal:#4fb7a8;--line:rgba(44,42,51,.1);--radius:18px;
+    --font-serif:"Noto Serif SC","Songti SC","STSong","SimSun",Georgia,serif;--font-mono:"SF Mono",Menlo,Consolas,monospace;}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:-apple-system,"PingFang SC","Microsoft YaHei","WenQuanYi Micro Hei",sans-serif;line-height:1.85;-webkit-font-smoothing:antialiased}
+  body::before{content:'';position:fixed;inset:0;z-index:-1;background:radial-gradient(1000px 600px at 88% -12%,rgba(123,108,246,.26),transparent 62%),radial-gradient(800px 500px at 4% 8%,rgba(79,183,168,.2),transparent 60%),radial-gradient(700px 600px at 50% 110%,rgba(231,154,176,.18),transparent 62%),var(--paper)}
+  .wrap{max-width:860px;margin:0 auto;padding:clamp(2.5rem,8vw,5rem) clamp(1.2rem,5vw,2rem)}
+  .badge{display:inline-flex;align-items:center;gap:.5rem;padding:.35rem .9rem;border:1px solid var(--line);border-radius:99px;font-size:.8rem;color:var(--ink-2);background:rgba(250,248,244,.7)}
+  .badge i{width:6px;height:6px;border-radius:99px;background:var(--teal);box-shadow:0 0 0 4px rgba(79,183,168,.18)}
+  h1{font-family:var(--font-serif);font-size:clamp(2rem,6vw,3.2rem);line-height:1.25;margin:1.2rem 0 1rem;
+     background:linear-gradient(100deg,var(--ink) 10%,var(--violet) 45%,var(--teal) 80%);-webkit-background-clip:text;background-clip:text;color:transparent}
+  h2{font-family:var(--font-serif);font-size:1.3rem;margin:2.4rem 0 .8rem;padding-left:.7rem;border-left:3px solid transparent;border-image:linear-gradient(var(--violet),var(--teal)) 1}
+  p{color:var(--ink-2)}
+  .card{background:rgba(250,248,244,.82);border:1px solid var(--line);border-radius:var(--radius);padding:1.4rem 1.6rem;box-shadow:0 2px 10px rgba(44,42,51,.05);margin:1.4rem 0}
+  pre{background:#16151f;color:#dcd7f4;padding:1rem 1.2rem;border-radius:12px;overflow-x:auto;font-family:var(--font-mono);font-size:.86rem;line-height:1.75}
+  code{font-family:var(--font-mono);font-size:.88em;background:var(--paper-3);padding:.12em .4em;border-radius:5px;color:var(--violet)}
+  pre code{background:none;color:inherit;padding:0}
+  ol{padding-left:1.3em} li{margin-bottom:.55em;color:var(--ink-2)}
+  a{color:var(--violet)} a:hover{color:var(--teal)}
+  .btn{display:inline-flex;align-items:center;gap:.5rem;padding:.72rem 1.35rem;border-radius:99px;background:linear-gradient(135deg,var(--violet),var(--teal));color:#fff;text-decoration:none;box-shadow:0 8px 22px rgba(123,108,246,.28);font-size:.92rem}
+  .btn:hover{color:#fff;transform:translateY(-2px)}
+  .tip{font-size:.86rem;color:var(--ink-3);border-left:3px solid var(--violet);padding-left:.9rem;background:linear-gradient(100deg,rgba(123,108,246,.07),transparent);border-radius:0 10px 10px 0}
+  footer{margin-top:3rem;padding-top:1.6rem;border-top:1px solid var(--line);font-size:.84rem;color:var(--ink-3);text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <span class="badge"><i></i>星野手帖 · Aurora Blog</span>
+  <h1>这是一座还没点灯的静态博客</h1>
+  <p>
+    你直接打开了源码目录里的 <code>index.html</code>。这个文件只是一张说明卡——真正的首页由
+    <code>posts/</code> 里的 Markdown 编译生成，所以需要先跑一次构建。
+    整套东西没有任何后端依赖，构建就是一个 Node 脚本，一秒左右。
+  </p>
+
+  <div class="card">
+    <h2 style="margin-top:0">三步点亮</h2>
+    <pre><code>npm install
+npm run dev        # 构建 + 本地预览 → http://localhost:4321</code></pre>
+    <p class="tip">
+      如果不想装 Node，也可以直接推到 GitHub，用仓库自带的 Actions 构建（见第 3 步）。
+      要求 Node 18 及以上。
+    </p>
+  </div>
+
+  <h2>2. 改一处配置</h2>
+  <p>打开根目录的 <code>site.config.js</code>，把这几项换成你自己的：</p>
+  <pre><code>title:  '你的博客名',
+author:'你的名字',
+siteUrl:'https://你的用户名.github.io/你的仓库名',
+repo:  { owner:'你的用户名', name:'你的仓库名', branch:'main' },</code></pre>
+
+  <h2>3. 推上去，自动上线</h2>
+  <ol>
+    <li><code>git init &amp;&amp; git add . &amp;&amp; git commit -m "init blog"</code></li>
+    <li>在 GitHub 建一个空仓库，然后 <code>git remote add origin …</code> 并 <code>git push -u origin main</code></li>
+    <li>仓库 <b>Settings → Pages → Build and deployment → Source</b> 选 <b>GitHub Actions</b></li>
+    <li>等一两分钟，Actions 跑完， <code>https://你的用户名.github.io/你的仓库名</code> 就是你的了</li>
+  </ol>
+  <p>
+    评论用 giscus（GitHub Discussions 驱动，纯静态、无后端）。接通方法写在
+    <code>README.md</code> 和文章页的评论区块提示里，三步搞定。
+  </p>
+
+  <h2>4. 开始写</h2>
+  <p>在 <code>posts/</code> 里新建一个 <code>.md</code>：</p>
+  <pre><code>---
+title: 我的第一篇文章
+date: 2027-03-05
+tags: [随笔]
+cover: assets/img/cover-1.svg
+---
+正文写这里，标准 Markdown。
+![图注写在 alt 里，会自动显示在图下方](assets/img/photo-1.svg)</code></pre>
+  <p>
+    只有 <code>title</code> 必填。<code>draft: true</code> 的文章不会上线，可以先攒着。
+    想插歌、放相册、换配色，全都写在 <code>README.md</code> 里了。
+  </p>
+
+  <div class="card" style="text-align:center">
+    <p style="margin:0 0 1rem"><b>详细文档在 README.md</b><br>
+    <span style="font-size:.88rem">配置了什么、怎么换主题、怎么处理图片、FAQ 都在里面。</span></p>
+    <a class="btn" href="https://github.com">打开 README →</a>
+  </div>
+
+  <footer>纯静态 · 无后端 · 无 CDN 外链 · 文章就是文件<br>MIT License</footer>
+</div>
+</body>
+</html>

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <defs>
+    <linearGradient id="ag" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#a99cf9"/><stop offset=".55" stop-color="#7b6cf6"/><stop offset="1" stop-color="#4fb7a8"/>
+    </linearGradient>
+    <radialGradient id="aglow" cx=".5" cy=".35" r=".7">
+      <stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="aclip"><circle cx="100" cy="100" r="94"/></clipPath>
+  </defs>
+  <circle cx="100" cy="100" r="100" fill="url(#ag)"/>
+  <g clip-path="url(#aclip)">
+    <ellipse cx="100" cy="150" rx="76" ry="60" fill="#fff" opacity=".92"/>
+    <circle cx="100" cy="82" r="34" fill="#fff" opacity=".95"/>
+    <path d="M62 74c4-24 20-38 38-38s34 14 38 38c-8-10-22-16-38-16s-30 6-38 16Z" fill="#3d3557" opacity=".85"/>
+    <path d="M0 176c26-22 52-22 78 0s52 22 78 0 44-18 44-18v60H0Z" fill="#4fb7a8" opacity=".45"/>
+    <circle cx="158" cy="42" r="16" fill="#e9b872" opacity=".85"/>
+    <ellipse cx="100" cy="96" rx="60" ry="110" fill="url(#aglow)"/>
+  </g>
+  <circle cx="100" cy="100" r="93" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="2"/>
+</svg>
