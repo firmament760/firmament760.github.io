@@ -4,19 +4,19 @@
  * ========================================================= */
 module.exports = {
   /* ---------- 基础信息 ---------- */
-  title: '星野手帖',
-  subtitle: '把日子写成一首慢歌',
-  author: '星野',
+  title: '天穹博客',
+  subtitle: '飞向更远的地方',
+  author: '天穹',
   avatar: 'assets/img/avatar.svg',
-  siteUrl: 'https://yourname.github.io/aurora-blog', // 改成你的 GitHub Pages 地址
+  siteUrl: 'https://firmament.github.io', // 改成你的 GitHub Pages 地址
   lang: 'zh-CN',
-  description: '一个关于摄影和碎碎念的静态博客，用 Markdown 写字，用 GitHub 托管。',
+  description: '一个关于分享的博客。',
   keywords: '博客,摄影,音乐,随笔,静态博客,GitHub Pages',
 
   /* ---------- 仓库（评论 / 编辑链接都会用到） ---------- */
   repo: {
-    owner: 'yourname',        // ← 改成你的 GitHub 用户名
-    name: 'aurora-blog',      // ← 改成你的仓库名
+    owner: 'firmament',        // ← 改成你的 GitHub 用户名
+    name: 'firmament.github.io',      // ← 改成你的仓库名
     branch: 'main',
     // 文章源文件所在目录（用于"在 GitHub 上编辑"链接）
     postsPath: 'posts'
@@ -67,9 +67,9 @@ module.exports = {
 
   /* ---------- 社交链接 ---------- */
   social: [
-    { name: 'GitHub', href: 'https://github.com/yourname', icon: 'github' },
+    { name: 'GitHub', href: 'https://github.com/firmament', icon: 'github' },
     { name: 'RSS', href: 'feed.xml', icon: 'rss' },
-    { name: '邮箱', href: 'mailto:hi@example.com', icon: 'mail' }
+    { name: '邮箱', href: '3348228706@qq.com', icon: 'mail' }
   ],
 
   /* ---------- 首页 Hero ---------- */
@@ -83,11 +83,10 @@ module.exports = {
 
   /* ---------- 页脚 ---------- */
   footer: {
-    note: '本站由 GitHub Pages 驱动，文字与照片均为原创，转载请署名。',
+    note: '本站文字与照片均为原创(部分为转载)，转载请署名 © 天穹，记录风景与光影。',
     links: [
       { text: 'RSS 订阅', href: 'feed.xml' },
       { text: 'sitemap', href: 'sitemap.xml' },
-      { text: '在 GitHub 上编辑本站', href: 'https://github.com/yourname/aurora-blog' }
     ]
   },
 
