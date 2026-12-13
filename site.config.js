@@ -13,6 +13,13 @@ module.exports = {
   description: '一个关于分享的博客。',
   keywords: '博客,摄影,音乐,随笔,静态博客,GitHub Pages',
 
+  /* ---------- 品牌 Logo ---------- */
+  brand: {
+    logo: 'assets/img/天穹logo.png',   // Logo 图片路径
+    logoAlt: '天穹博客',               // 图片 alt 文字（无障碍/SEO）
+    logoHeight: 28                    // 显示高度（px），宽度自动等比
+  },
+
   /* ---------- 仓库（评论 / 编辑链接都会用到） ---------- */
   repo: {
     owner: 'firmament760',
@@ -79,6 +86,7 @@ module.exports = {
 
   /* ---------- 页脚 ---------- */
   footer: {
+    showLogo: true,                    // 页脚是否显示 Logo
     note: '本站文字与照片均为原创(部分为转载)，转载请署名 © 天穹，记录风景与光影。',
     links: [
       { text: 'RSS 订阅', href: 'feed.xml' },
