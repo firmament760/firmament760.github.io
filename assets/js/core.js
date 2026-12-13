@@ -265,29 +265,18 @@
       this.restore();
     },
     renderAll() { this.renderCards(); this.paint(); },
-
-    /* ★★★ 修改点：加了 .music-card 的点击绑定 + playing 状态 ★★★ */
     renderCards() {
       const self = this;
-      // data-music-card 类型（原有）
       $$('[data-music-card]').forEach((el, i) => {
         el.classList.toggle('playing', i === self.cur);
         const st = $('.music-state', el);
         if (st) st.innerHTML = (i === self.cur) ? self.bars() : svg('i-play');
       });
-      // music-embed 类型（原有）
       $$
 ('.music-embed').forEach((el, i) => {
         el.classList.toggle('playing', i === self.cur && !self.audio.paused);
       });
-      // ★ 新增：.music-card 类型（音乐页面网格卡片）
-      $$('.music-card').forEach((el, i) => {
-        el.classList.toggle('playing', i === self.cur);
-        // 绑定点击播放（先解绑避免重复）
-        el.onclick = () => self.play(i);
-      });
     },
-
     bars() { return '<span class="music-embed-bars"><i></i><i></i><i></i></span>'; },
     paint() {
       const m = this.list[this.cur];
@@ -300,9 +289,9 @@
       this.el.classList.toggle('is-up', this.cur >= 0);
       this.el.classList.toggle('is-playing', playing);
       this.renderCards();
+      $$('[data-music-title]').forEach((el) => { el.textContent = m.title; });
       $$
-('[data-music-title]').forEach((el) => { el.textContent = m.title; });
-      $$('[data-music-artist]').forEach((el) => { el.textContent = m.artist; });
+('[data-music-artist]').forEach((el) => { el.textContent = m.artist; });
       $$('[data-music-cover]').forEach((el) => { el.src = m.cover; });
     },
     play(i) {
