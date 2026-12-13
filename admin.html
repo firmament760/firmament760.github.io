@@ -14,8 +14,11 @@
     <p class="login-sub">天穹博客 · 管理面板</p>
     <div class="form-group"><input type="text" id="login-user" placeholder="用户名" autocomplete="off"></div>
     <div class="form-group"><input type="password" id="login-pass" placeholder="密码" autocomplete="off"></div>
+    <!-- ★ 新增 Token 输入框 -->
+    <div class="form-group"><input type="password" id="login-token" placeholder="GitHub Token（仅本次会话，刷新即清除）" autocomplete="off"></div>
     <button id="login-btn" onclick="admin.login()">登 录</button>
     <p id="login-error" class="error-msg"></p>
+    <p style="font-size:12px;color:#aaa;margin-top:10px;line-height:1.5;">Token 只存在当前页面内存中，不会写入代码或本地存储。<br>刷新页面后需重新输入。</p>
   </div>
 </div>
 
@@ -54,13 +57,14 @@
       <h3>编写文章</h3>
       <p class="hint">点击跳转到 GitHub 直接编辑，保存后自动构建上线。</p>
       <div class="jump-cards">
-        <a href="https://github.com/firmament760/firmament.github.io/new/main/posts" target="_blank" class="jump-card">
+        <!-- ★ 全部改为 firmament760.github.io -->
+        <a href="https://github.com/firmament760/firmament760.github.io/new/main/posts" target="_blank" class="jump-card">
           <span class="jump-icon">📄</span><div><h4>新建文章</h4><p>在 posts/ 创建 .md 文件</p></div>
         </a>
-        <a href="https://github.com/firmament760/firmament.github.io/tree/main/posts" target="_blank" class="jump-card">
+        <a href="https://github.com/firmament760/firmament760.github.io/tree/main/posts" target="_blank" class="jump-card">
           <span class="jump-icon">📂</span><div><h4>管理已有文章</h4><p>编辑 / 删除文章</p></div>
         </a>
-        <a href="https://github.com/firmament760/firmament.github.io/edit/main/site.config.js" target="_blank" class="jump-card">
+        <a href="https://github.com/firmament760/firmament760.github.io/edit/main/site.config.js" target="_blank" class="jump-card">
           <span class="jump-icon">⚙️</span><div><h4>编辑站点配置</h4><p>修改 site.config.js</p></div>
         </a>
       </div>
@@ -70,10 +74,11 @@
       <h3>音乐管理</h3>
       <p class="hint">编辑歌单 JSON 或上传 mp3 文件。</p>
       <div class="jump-cards">
-        <a href="https://github.com/firmament760/firmament.github.io/edit/main/assets/js/playlist.json" target="_blank" class="jump-card">
+        <!-- ★ 全部改为 firmament760.github.io -->
+        <a href="https://github.com/firmament760/firmament760.github.io/edit/main/assets/js/playlist.json" target="_blank" class="jump-card">
           <span class="jump-icon">🎵</span><div><h4>编辑歌单 playlist.json</h4><p>添加 / 删除歌曲</p></div>
         </a>
-        <a href="https://github.com/firmament760/firmament.github.io/tree/main/assets/music" target="_blank" class="jump-card">
+        <a href="https://github.com/firmament760/firmament760.github.io/tree/main/assets/music" target="_blank" class="jump-card">
           <span class="jump-icon">📁</span><div><h4>上传音乐文件</h4><p>assets/music/ 目录</p></div>
         </a>
       </div>
@@ -82,6 +87,7 @@
   </main>
 </div>
 
-<script src="assets/js/admin.js"></script>
+<!-- ★ JS 引用改为根目录（你已把 admin.js 放根目录了） -->
+<script src="admin.js"></script>
 </body>
 </html>
