@@ -53,16 +53,18 @@ module.exports = {
      4. 把 enabled 改成 true
   */
   comments: {
-    enabled: false,
-    repo: 'yourname/aurora-blog',     // owner/repo
-    repoId: '',
-    category: 'Announcements',
-    categoryId: '',
-    mapping: 'pathname',
-    reactionsEnabled: '1',
-    emitMetadata: '0',
-    inputPosition: 'bottom',
-    lang: 'zh-CN'
+  enabled: true,
+  repo: 'firmament760/firmament.github.io',
+  repoId: 'R_kgDOWRSf4A',
+  category: 'Announcements',
+  categoryId: 'DIC_kwDOWRSf4M4DNwUO',
+  mapping: 'pathname',
+  reactionsEnabled: '1',
+  emitMetadata: '0',
+  inputPosition: 'bottom',
+  lang: 'zh-CN',
+  theme: 'preferred_color_scheme'
+}
   },
 
   /* ---------- 社交链接 ---------- */
