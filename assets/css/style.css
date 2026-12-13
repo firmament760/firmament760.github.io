@@ -493,18 +493,26 @@ hr {
 .tl-year:first-child { margin-top: 0; }
 
 /* ---------- 音乐 ---------- */
-.music-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1.2rem; }
-.music-card { padding: 1.1rem; display: flex; gap: .9rem; align-items: center; cursor: pointer; min-width: 0; }
+.music-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1.2rem; align-items: stretch; }
+.music-card {
+  padding: 1.1rem; display: flex !important; flex-direction: row !important; gap: .9rem; align-items: center !important;
+  cursor: pointer; min-width: 0; overflow: hidden;
+}
 .music-cover {
-  width: 62px; height: 62px; border-radius: 14px; flex-shrink: 0;
+  width: 62px; height: 62px; border-radius: 14px; flex-shrink: 0 !important;
   object-fit: cover; box-shadow: var(--shadow-sm);
   transition: transform var(--fast);
 }
 .music-card:hover .music-cover { transform: scale(1.06) rotate(-2deg); }
 .music-card.playing { border-color: var(--violet-soft); box-shadow: var(--shadow); }
-.music-title { font-family: var(--font-serif); font-size: 1rem; margin: 0 0 .15rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.music-artist { font-size: .8rem; color: var(--ink-3); margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.music-note { font-size: .76rem; color: var(--ink-3); margin-top: .35rem; line-height: 1.6; }
+.music-title { font-family: var(--font-serif); font-size: 1rem; margin: 0 0 .15rem; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; min-width: 0; }
+.music-artist { font-size: .8rem; color: var(--ink-3); margin: 0; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; min-width: 0; }
+.music-note { font-size: .76rem; color: var(--ink-3); margin-top: .35rem; line-height: 1.6; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
+
+/* ★ 音乐页隐藏 .music-embed（只保留网格卡片，解决"两个方块"） */
+body[data-slug="music"] .music-embed,
+.music-grid ~ .music-embed,
+.music-embed ~ .music-grid { display: none !important; }
 
 .player {
   position: fixed; left: 50%; bottom: 20px; transform: translate(-50%, 140%);
@@ -879,9 +887,13 @@ hr {
 }
 
 /* ============================================================
-   【新增】全局音乐播放器 防竖排兜底
+   【终极修复】全局音乐播放器 防竖排兜底 + 隐藏音乐页内嵌播放器
    ============================================================ */
-.player, .player *, .music-card, .music-card * {
+body[data-slug="music"] .music-embed { display: none !important; }
+.music-grid, .music-grid *,
+.music-card, .music-card *,
+.music-embed, .music-embed *,
+.player, .player * {
   writing-mode: horizontal-tb !important;
   text-orientation: mixed !important;
 }
