@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.DS_Store
+Thumbs.db
+*.log
+npm-debug.log*
+.idea/
+.vscode/
+*.swp
+.env
+.env.local
+数据是自动生成时出现的临时文件
+.cache/
+.parcel-cache/
