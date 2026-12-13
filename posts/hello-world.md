@@ -1,8 +1,9 @@
 ---
-title: 第一篇，从早上写到中午
-date: 2026-12-13
-tags: [随笔, 杂谈,hallo word]
-cover: assets/img/cover-1.svg
+title: "第一篇，从早上写到中午"
+slug: "hello-world"
+date: "2026-12-13"
+tags: ["随笔"]
+draft: false
 ---
 
 算是正式给这个小站开了个头。
