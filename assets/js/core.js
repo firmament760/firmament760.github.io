@@ -264,8 +264,17 @@
       this.renderAll();
       this.restore();
     },
-    renderAll() { this.renderCards(); this.paint(); },
-    /* ★ 已修复：只渲染 [data-music-card]，不再碰 .music-embed，解决"一首歌两个方块" */
+    renderAll() {
+      /* ★★★ 核心修复：音乐页的卡片 DOM 由 app.js 的 renderMusicPage() 负责，
+       *     Player 只负责底部播放条和状态同步，不再往页面插入/操作任何音乐卡片 ★★★ */
+      if (document.body.dataset.slug === 'music') {
+        this.paint(); // 只更新底部播放条状态
+        return;
+      }
+      this.renderCards();
+      this.paint();
+    },
+    /* 只渲染 [data-music-card] 的播放状态（文章页内嵌卡片用） */
     renderCards() {
       const self = this;
       $$('[data-music-card]').forEach((el, i) => {
@@ -285,7 +294,8 @@
       $('#pMain').innerHTML = svg(playing ? 'i-pause' : 'i-play');
       this.el.classList.toggle('is-up', this.cur >= 0);
       this.el.classList.toggle('is-playing', playing);
-      this.renderCards();
+      /* ★ 音乐页跳过页面卡片的状态刷新（app.js 自己管），只刷底部条 */
+      if (document.body.dataset.slug !== 'music') this.renderCards();
       $$
 ('[data-music-title]').forEach((el) => { el.textContent = m.title; });
       $$('[data-music-artist]').forEach((el) => { el.textContent = m.artist; });
@@ -464,7 +474,7 @@
     initScrollUI();
     initLightbox();
 
-    /* ★ 音乐页物理删除 .music-embed（大封面+蓝色播放键），只保留网格卡片 */
+    /* 音乐页：物理删除文章内嵌用的 .music-embed（防止 markdown 渲染残留） */
     if (document.body.dataset.slug === 'music') {
       $$
 ('.music-embed').forEach(el => el.remove());
