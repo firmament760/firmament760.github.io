@@ -47,6 +47,7 @@ ${o.ogImage ? `<meta property="og:image" content="${o.ogImage}">` : ''}
 <link rel="stylesheet" href="${base}assets/css/style.css">
 <link rel="stylesheet" href="${base}assets/css/highlight-theme.css">
 <link rel="preload" href="${base}assets/js/site-data.js" as="script">
+<link rel="preload" href="${base}assets/js/posts-data.js" as="script">
 </head>
 <body${o.attrs ? ' ' + o.attrs : ''} data-level="${d}">
 <a class="skip-link" href="#main" style="position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden"></a>
@@ -104,7 +105,6 @@ ${o.body}
       <a href="${base}archives.html">归档</a>
       <a href="${base}tags.html">标签</a>
       <a href="${base}music.html">音乐</a>
-      <a href="${base}music.html">音乐</a>
       <a href="${base}gallery.html">相册</a>
       <a href="${base}about.html">关于</a>
     </div>
@@ -117,6 +117,8 @@ ${o.body}
 
 <script>window.SITE_BASE=${JSON.stringify(base)};</script>
 <script src="${base}assets/js/site-data.js"></script>
+<script src="${base}assets/js/posts-data.js"></script>
+<script src="${base}assets/js/photos-data.js"></script>
 <script src="${base}assets/js/marked.min.js"></script>
 <script src="${base}assets/js/highlight.min.js"></script>
 <script src="${base}assets/js/core.js"></script>
