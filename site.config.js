@@ -1,5 +1,5 @@
 /* =========================================================
- *  星野手帖 · 站点配置
+ *  天穹博客 · 站点配置
  *  所有可改的东西基本都在这里，写完不用碰 HTML
  * ========================================================= */
 module.exports = {
@@ -8,7 +8,7 @@ module.exports = {
   subtitle: '飞向更远的地方',
   author: '天穹',
   avatar: 'assets/img/avatar.svg',
-  siteUrl: 'https://firmament760.github.io/firmament.github.io',
+  siteUrl: 'https://firmament760.github.io',
   lang: 'zh-CN',
   description: '一个关于分享的博客。',
   keywords: '博客,摄影,音乐,随笔,静态博客,GitHub Pages',
@@ -16,7 +16,7 @@ module.exports = {
   /* ---------- 仓库（评论 / 编辑链接都会用到） ---------- */
   repo: {
     owner: 'firmament760',
-    name: 'firmament.github.io',
+    name: 'firmament760.github.io',
     branch: 'main',
     postsPath: 'posts'
   },
@@ -41,7 +41,7 @@ module.exports = {
   /* ---------- 评论：giscus ---------- */
   comments: {
     enabled: true,
-    repo: 'firmament760/firmament.github.io',
+    repo: 'firmament760/firmament760.github.io',
     repoId: 'R_kgDOWRSf4A',
     category: 'Announcements',
     categoryId: 'DIC_kwDOWRSf4M4DNwUO',
