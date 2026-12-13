@@ -13,10 +13,10 @@ const ICONS = (depth) => `
 /**
  * @param {object} o
  * @param {string} o.title    页面标题
- * @param {string} o.desc      meta description
- * @param {string} o.body      主体 HTML
+ * @param {string} o.desc     meta description
+ * @param {string} o.body     主体 HTML
  * @param {number} o.depth    相对根目录层级（0 = 根目录）
- * @param {string} o.attrs     body 额外属性（如 data-slug）
+ * @param {string} o.attrs    body 额外属性（如 data-slug）
  * @param {string} o.extraHead 额外 head 内容
  */
 function page(o) {
@@ -25,6 +25,14 @@ function page(o) {
   const title = o.title ? `${o.title} · ${cfg.title}` : `${cfg.title} · ${cfg.subtitle}`;
   const desc = o.desc || cfg.description;
   const url = o.canonical ? base + o.canonical : '';
+
+  // ★ 页脚 Logo HTML（新增逻辑）
+  const footerLogoHTML = (cfg.footer.showLogo && cfg.brand && cfg.brand.logo)
+    ? `<a class="footer-logo" href="${base}index.html" aria-label="${(cfg.brand.logoAlt || cfg.title) + ' 首页'}">
+         <img src="${base}${cfg.brand.logo}" alt="${cfg.brand.logoAlt || cfg.title}"
+              style="height:${cfg.brand.logoHeight || 28}px;width:auto;vertical-align:middle">
+       </a>`
+    : `<span>${cfg.title}</span>`;
 
   return `<!DOCTYPE html>
 <html lang="${cfg.lang}" data-theme="light">
@@ -97,7 +105,8 @@ ${o.body}
 <!-- ===== 页脚 ===== -->
 <footer class="footer">
   <div class="wrap footer-inner">
-    <div class="footer-brand" id="footerBrand">${cfg.title}</div>
+    <!-- ★ 这里原来是 <div class="footer-brand" id="footerBrand">${cfg.title}</div>，现在改为动态 Logo -->
+    <div class="footer-brand" id="footerBrand">${footerLogoHTML}</div>
     <div class="footer-note" id="footerNote">${cfg.footer.note}</div>
     <div class="footer-links" id="footerLinks"></div>
     <div class="footer-links">
