@@ -192,9 +192,10 @@ function buildAboutPage() {
         <div>
           <h2 style="margin:0 0 .6rem">你好，我是${esc(cfg.author)}。</h2>
           <p style="color:var(--ink-2);margin:0">
-            写点字，拍点照，听很多歌。这个博客没有推荐算法、没有埋点、没有第三方广告，
+            写点字，拍点照，听很多歌。这个博客没有推荐算法、没有埋点，
             所有文章都是仓库里的 Markdown 文件，所有图片都在自己的目录下——
-            就算哪天 GitHub 不在了，把它们下载下来，也还是一堆能直接打开的纯文本。
+            就算哪天 GitHub 不在了，把它们下载下来，也还是一堆能直接打开的纯文本😁。
+                                                                                    ——————z曾某某 2026年12月13日16:44
           </p>
         </div>
       </div>
@@ -233,10 +234,13 @@ function buildAboutPage() {
 
       <hr>
       <p style="color:var(--ink-3);font-size:.9rem">
-        想联系我：<a href="mailto:hi@example.com">hi@example.com</a> ·
+        想联系我：<a href="mailto:3348228706@qq.com">3348228706@qq.com</a> ·
+        <a href="https://qm.qq.com/q/3348228706" target="_blank" rel="noopener">QQ：3348228706</a> ·
         <a href="https://github.com/${esc(cfg.repo.owner)}" target="_blank" rel="noopener">GitHub</a> ·
         <a href="feed.xml">RSS</a><br>
-        本站内容除特别注明外，均以署名-非商业性使用-相同方式共享方式发布。
+        本站内容除特别注明外，均采用
+        <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener">CC BY-NC-SA 4.0 署名-非商业性使用-相同方式共享 4.0 国际许可协议</a>
+        进行许可。
       </p>
     </div>
   </section>`;
