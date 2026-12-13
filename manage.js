@@ -26,7 +26,6 @@ let GH_TOKEN = localStorage.getItem('gh_token') || '';
 })();
 
 /* ---------- GitHub API ---------- */
-// ★ 核心修复：Bearer → token
 const apiBase = () => `https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/contents/${ANNO_FILE}`;
 const headers = () => ({
   'Authorization': `token ${GH_TOKEN}`,
@@ -42,6 +41,8 @@ function b64(str) {
 }
 
 async function getFileSha() {
+  // 没有 Token 就不发请求，避免 401 污染
+  if (!GH_TOKEN) return null;
   const res = await fetch(apiBase() + '?ref=' + BRANCH, { headers: headers() });
   if (!res.ok) return null;
   const data = await res.json();
@@ -64,7 +65,7 @@ const admin = {
       return;
     }
 
-    // 如果填了新 token 就更新，没填就用已有的
+    // 填了新 token 就更新，没填就用已有的
     if (t) {
       GH_TOKEN = t;
       localStorage.setItem('gh_token', t);
@@ -117,6 +118,8 @@ const admin = {
       const res = await fetch(apiBase(), { method: 'PUT', headers: headers(), body: JSON.stringify(body) });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
+        // 401 特殊处理，提示重新登录
+        if (res.status === 401) throw new Error('Token 无效或已过期，请退出重新登录');
         throw new Error(err.message || res.status);
       }
       alert('✅ 已发布！等 GitHub Actions 构建完（约1分钟）首页即可看到');
@@ -154,7 +157,8 @@ const admin = {
     const box = document.getElementById('anno-preview');
     if (!box) return;
     try {
-      const res = await fetch('announce.json?t=' + Date.now());
+      // 用绝对路径，避免子页面路径问题
+      const res = await fetch('/' + ANNO_FILE + '?t=' + Date.now());
       if (!res.ok) { box.innerHTML = '<p style="color:#999">暂无公告</p>'; return; }
       const a = await res.json();
       if (!a.title && !a.content) { box.innerHTML = '<p style="color:#999">暂无公告</p>'; return; }
@@ -170,7 +174,6 @@ const admin = {
 
 /* ---------- 启动 ---------- */
 window.addEventListener('DOMContentLoaded', () => {
-  // 回车切换焦点
   document.getElementById('login-user').addEventListener('keydown', e => {
     if (e.key === 'Enter') document.getElementById('login-pass').focus();
   });
@@ -181,7 +184,8 @@ window.addEventListener('DOMContentLoaded', () => {
     if (e.key === 'Enter') admin.login();
   });
 
-  // ★ 如果 localStorage 里有 token，直接进后台（不用重新登录）
+  // 有 Token 且 Token 非空 → 直接进后台（刷新不丢）
+  // 没有 Token → 留在登录页
   if (GH_TOKEN) {
     admin.showAdmin();
   }
