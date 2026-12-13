@@ -36,20 +36,19 @@
   const deep = (document.body.dataset.level || '0');
   const base = deep === '0' ? '' : '../'.repeat(Number(deep));
 
-  window.BLOG = { $, $$
-, svg, esc, fmtDate, fmtTime, debounce, base, config: null,
+  window.BLOG = { $, $$, svg, esc, fmtDate, fmtTime, debounce, base, config: null,
     initReveal: () => initReveal() };
 
   /* ============ 1. 站点信息注入 ============ */
   function injectSite(cfg) {
     window.BLOG.config = cfg;
     document.documentElement.lang = cfg.lang || 'zh-CN';
-    $$('[data-site-title]').forEach(el => { el.textContent = cfg.title; });
     $$
-('[data-site-subtitle]').forEach(el => { el.textContent = cfg.subtitle; });
-    $$('[data-site-author]').forEach(el => { el.textContent = cfg.author; });
+('[data-site-title]').forEach(el => { el.textContent = cfg.title; });
+    $$('[data-site-subtitle]').forEach(el => { el.textContent = cfg.subtitle; });
     $$
-('[data-site-desc]').forEach(el => { el.textContent = cfg.description; });
+('[data-site-author]').forEach(el => { el.textContent = cfg.author; });
+    $$('[data-site-desc]').forEach(el => { el.textContent = cfg.description; });
 
     const nav = $('#nav');
     if (nav && cfg.nav) {
@@ -76,7 +75,8 @@
     }
     const fn = $('#footerNote'); if (fn && cfg.footer) fn.textContent = cfg.footer.note;
     const fb = $('#footerBrand'); if (fb) fb.textContent = cfg.title;
-    $$('[data-avatar]').forEach(el => { el.src = base + (cfg.avatar || 'assets/img/avatar.svg'); el.alt = cfg.author; });
+    $$
+('[data-avatar]').forEach(el => { el.src = base + (cfg.avatar || 'assets/img/avatar.svg'); el.alt = cfg.author; });
   }
 
   /* ============ 2. 主题 ============ */
@@ -268,8 +268,7 @@
     /* ★ 已修复：只渲染 [data-music-card]，不再碰 .music-embed，解决"一首歌两个方块" */
     renderCards() {
       const self = this;
-      $$
-('[data-music-card]').forEach((el, i) => {
+      $$('[data-music-card]').forEach((el, i) => {
         el.classList.toggle('playing', i === self.cur);
         const st = $('.music-state', el);
         if (st) st.innerHTML = (i === self.cur) ? self.bars() : svg('i-play');
@@ -287,9 +286,9 @@
       this.el.classList.toggle('is-up', this.cur >= 0);
       this.el.classList.toggle('is-playing', playing);
       this.renderCards();
-      $$('[data-music-title]').forEach((el) => { el.textContent = m.title; });
       $$
-('[data-music-artist]').forEach((el) => { el.textContent = m.artist; });
+('[data-music-title]').forEach((el) => { el.textContent = m.title; });
+      $$('[data-music-artist]').forEach((el) => { el.textContent = m.artist; });
       $$('[data-music-cover]').forEach((el) => { el.src = m.cover; });
     },
     play(i) {
@@ -394,8 +393,7 @@
   }
 
   function initReveal() {
-    const items = $$
-('.reveal');
+    const items = $$('.reveal');
     if (!('IntersectionObserver' in window) || !items.length) { items.forEach(el => el.classList.add('is-in')); return; }
     const io = new IntersectionObserver((es) => {
       es.forEach(e => {
@@ -465,6 +463,14 @@
     initReveal();
     initScrollUI();
     initLightbox();
+
+    /* ★ 音乐页物理删除 .music-embed（大封面+蓝色播放键），只保留网格卡片 */
+    if (document.body.dataset.slug === 'music') {
+      $$
+('.music-embed').forEach(el => el.remove());
+      $$('.music-embed-playlist').forEach(el => el.remove());
+    }
+
     Player.init(cfg.music);
     if (cfg.music && cfg.music.enabled) Player.loadList(cfg.music.playlistSrc, cfg.music.fallback);
     window.BLOG.ready = true;
