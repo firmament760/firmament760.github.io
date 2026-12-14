@@ -149,7 +149,6 @@ function buildTagsPage() {
   return tpl.page({ title: '标签', depth: 0, canonical: 'tags.html', body });
 }
 
-/* ---------- ★ 改动处 1：buildMusicPage 加参数、内联歌单数据 ---------- */
 function buildMusicPage(posts) {
   let playlistTracks = [];
   try {
@@ -169,7 +168,6 @@ function buildMusicPage(posts) {
   </section>`;
   return tpl.page({ title: '音乐', depth: 0, canonical: 'music.html', body });
 }
-/* ---------- ★ 改动结束 ---------- */
 
 function buildGalleryPage() {
   const body = `
@@ -306,14 +304,25 @@ function siteDataJS() {
 window.SITE_CONFIG = ${JSON.stringify(cfg, null, 2)};
 `;
 }
+
+/* ========== ★★★ 核心修复：photosJS 兼容对象/数组两种格式 ★★★ ========== */
 function photosJS() {
   const p = path.join(ROOT, 'assets/js/photos.json');
   if (!exists(p)) return `window.PHOTOS = [];\n`;
   try {
-    const list = JSON.parse(fs.readFileSync(p, 'utf8'));
-    return `/* 自动生成，来源 assets/js/photos.json */\nwindow.PHOTOS = ${JSON.stringify(list)};\n`;
-  } catch (e) { return `window.PHOTOS = [];\n`; }
+    const raw = fs.readFileSync(p, 'utf8');
+    const parsed = JSON.parse(raw);
+    // 兼容两种格式：
+    //   格式A（纯数组）：[{src, cap, alt}, ...]
+    //   格式B（对象）：  {"_comment":"...", "photos":[{src, cap, alt}, ...]}
+    const list = Array.isArray(parsed) ? parsed : (parsed.photos || parsed.list || []);
+    return `/* 自动生成，来源 assets/js/photos.json */
+window.PHOTOS = ${JSON.stringify(list)};
+`;
+  } catch (e) { warn('读取 photos.json 失败：' + e.message); return `window.PHOTOS = [];\n`; }
 }
+/* ========== ★★★ 修复结束 ★★★ ========== */
+
 function searchIndex(posts) {
   return JSON.stringify(posts.filter(p => !p.draft).map(p => ({
     title: p.title, url: p.url, date: p.date, tags: p.tags,
@@ -438,9 +447,7 @@ async function main() {
   await write(path.join(OUT, 'index.html'), buildHomePage(posts));
   await write(path.join(OUT, 'archives.html'), buildArchivesPage(posts));
   await write(path.join(OUT, 'tags.html'), buildTagsPage());
-  /* ---------- ★ 改动处 2：调用时传入 posts ---------- */
   await write(path.join(OUT, 'music.html'), buildMusicPage(posts));
-  /* ---------- ★ 改动结束 ---------- */
   await write(path.join(OUT, 'gallery.html'), buildGalleryPage());
   await write(path.join(OUT, 'about.html'), buildAboutPage());
   await write(path.join(OUT, '404.html'), build404Page());
