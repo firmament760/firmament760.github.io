@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>课堂随机抽学号</title>
+    <style>
+        body {
+            font-family: "Microsoft YaHei", sans-serif;
+            background: #f2f4f8;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+        .box {
+            background: #fff;
+            padding: 30px;
+            border-radius: 14px;
+            text-align: center;
+            box-shadow: 0 0 15px rgba(0,0,0,0.1);
+            width: 320px;
+        }
+        h1 {
+            margin-bottom: 20px;
+        }
+        #number {
+            font-size: 48px;
+            color: #e74c3c;
+            margin: 20px 0;
+            min-height: 60px;
+        }
+        button {
+            padding: 10px 20px;
+            margin: 8px;
+            font-size: 16px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+        #drawBtn {
+            background: #2ecc71;
+            color: white;
+        }
+        #resetBtn {
+            background: #3498db;
+            color: white;
+        }
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        .info {
+            color: #666;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="box">
+    <h1>课堂随机抽学号</h1>
+
+    <div id="number">准备开始</div>
+
+    <button id="drawBtn">抽一个学号</button>
+    <button id="resetBtn">重置</button>
+
+    <p class="info">
+        剩余人数：<span id="remain">45</span>
+    </p>
+</div>
+
+<script>
+    // 初始化 1-45 号
+    let students = [];
+    function initStudents() {
+        students = [];
+        for (let i = 1; i <= 45; i++) {
+            students.push(i);
+        }
+    }
+
+    initStudents();
+
+    const numberDiv = document.getElementById("number");
+    const drawBtn = document.getElementById("drawBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const remain = document.getElementById("remain");
+
+    // 抽学号
+    drawBtn.onclick = () => {
+        if (students.length === 0) {
+            numberDiv.textContent = "已抽完";
+            drawBtn.disabled = true;
+            return;
+        }
+
+        const index = Math.floor(Math.random() * students.length);
+        const selected = students.splice(index, 1)[0];
+
+        numberDiv.textContent = selected;
+        remain.textContent = students.length;
+
+        if (students.length === 0) {
+            drawBtn.disabled = true;
+        }
+    };
+
+    // 重置
+    resetBtn.onclick = () => {
+        initStudents();
+        numberDiv.textContent = "准备开始";
+        remain.textContent = students.length;
+        drawBtn.disabled = false;
+    };
+</script>
+
+</body>
+</html>

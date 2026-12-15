@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>凸透镜成像原理 · 交互示意图</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+    background: linear-gradient(135deg, #1a2a3a 0%, #0f1820 100%);
+    color: #e8eef4;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px;
+  }
+  h1 {
+    font-size: 22px;
+    font-weight: 600;
+    margin-bottom: 4px;
+    letter-spacing: 1px;
+  }
+  .subtitle { font-size: 13px; color: #8aa0b4; margin-bottom: 16px; }
+
+  .panel {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 16px;
+    padding: 16px;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.3);
+  }
+
+  canvas {
+    display: block;
+    border-radius: 10px;
+    cursor: crosshair;
+    touch-action: none;
+  }
+
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 18px;
+    margin-top: 16px;
+    justify-content: center;
+    max-width: 900px;
+  }
+  .ctrl-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 180px;
+  }
+  .ctrl-group label {
+    font-size: 13px;
+    color: #a9bdd0;
+    display: flex;
+    justify-content: space-between;
+  }
+  .ctrl-group label span { color: #4fc3f7; font-weight: 600; }
+
+  input[type=range] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 6px;
+    border-radius: 3px;
+    background: #2a3d4f;
+    outline: none;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    background: #4fc3f7;
+    cursor: pointer;
+    box-shadow: 0 0 6px rgba(79,195,247,0.6);
+  }
+
+  .buttons { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 6px; }
+  button {
+    background: #2a3d4f;
+    color: #e8eef4;
+    border: 1px solid rgba(255,255,255,0.1);
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all .2s;
+  }
+  button:hover { background: #3a5468; }
+  button.active { background: #4fc3f7; color: #0f1820; border-color: #4fc3f7; }
+
+  .info-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    justify-content: center;
+    margin-top: 16px;
+    max-width: 900px;
+  }
+  .info-card {
+    background: rgba(79,195,247,0.08);
+    border: 1px solid rgba(79,195,247,0.2);
+    border-radius: 10px;
+    padding: 10px 16px;
+    text-align: center;
+    min-width: 120px;
+  }
+  .info-card .k { font-size: 12px; color: #8aa0b4; }
+  .info-card .v { font-size: 16px; font-weight: 600; margin-top: 3px; color: #4fc3f7; }
+  .info-card .v.real { color: #66bb6a; }
+  .info-card .v.virtual { color: #ffa726; }
+
+  .tip { font-size: 12px; color: #6b8299; margin-top: 14px; text-align: center; max-width: 860px; line-height: 1.6; }
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; margin-top: 10px; font-size: 12px; }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .legend i { width: 22px; height: 3px; border-radius: 2px; display: inline-block; }
+</style>
+</head>
+<body>
+  <h1>🔍 凸透镜成像原理</h1>
+  <div class="subtitle">拖动蜡烛或透镜，观察成像变化 · 光线实时演示</div>
+
+  <div class="panel">
+    <canvas id="cv" width="880" height="420"></canvas>
+  </div>
+
+  <div class="controls panel">
+    <div class="ctrl-group">
+      <label>焦距 f <span id="fVal">80</span> px</label>
+      <input type="range" id="fRange" min="50" max="140" value="80">
+    </div>
+    <div class="ctrl-group">
+      <label>物体高度 <span id="hVal">70</span> px</label>
+      <input type="range" id="hRange" min="20" max="130" value="70">
+    </div>
+    <div class="ctrl-group">
+      <label>物体位置（距透镜）<span id="uVal">200</span> px</label>
+      <input type="range" id="uRange" min="20" max="420" value="200">
+    </div>
+    <div class="buttons">
+      <button id="toggleRays" class="active">光线：开</button>
+      <button id="preset1">u &gt; 2f</button>
+      <button id="preset2">u = 2f</button>
+      <button id="preset3">f &lt; u &lt; 2f</button>
+      <button id="preset4">u &lt; f</button>
+    </div>
+  </div>
+
+  <div class="info-bar">
+    <div class="info-card"><div class="k">物距 u</div><div class="v" id="uShow">200</div></div>
+    <div class="info-card"><div class="k">像距 v</div><div class="v" id="vShow">—</div></div>
+    <div class="info-card"><div class="k">像的性质</div><div class="v" id="nature">—</div></div>
+    <div class="info-card"><div class="k">放大率</div><div class="v" id="mag">—</div></div>
+  </div>
+
+  <div class="legend">
+    <span><i style="background:#ff5252"></i>平行光（折射后过焦点）</span>
+    <span><i style="background:#4caf50"></i>过光心（直线传播）</span>
+    <span><i style="background:#ab47bc"></i>过焦点（折射后平行）</span>
+  </div>
+
+  <div class="tip">
+    操作提示：用鼠标<strong>拖动蜡烛</strong>可改变物距，<strong>拖动透镜（蓝色竖线）</strong>可移动透镜位置；也可用上方滑块精确调节。
+    当成实像时，像呈现在透镜另一侧（倒立）；当 u &lt; f 时成虚像（正立放大，与物同侧）。
+  </div>
+
+<script>
+const cv = document.getElementById("cv");
+const ctx = cv.getContext("2d");
+const W = cv.width, H = cv.height;
+const axisY = H / 2 + 40;      // 主光轴 y 坐标
+const SCALE = 1;               // 1px = 1px
+
+// 状态
+let state = {
+  lensX: W / 2 + 60,   // 透镜中心 x
+  objX: 200,           // 蜡烛 x（相对画布）
+  f: 80,               // 焦距
+  objH: 70,            // 物体高度
+  showRays: true
+};
+
+const fRange = document.getElementById("fRange");
+const hRange = document.getElementById("hRange");
+const uRange = document.getElementById("uRange");
+const fVal = document.getElementById("fVal");
+const hVal = document.getElementById("hVal");
+const uVal = document.getElementById("uVal");
+
+// 滑块同步
+function syncSlidersFromState() {
+  fRange.value = state.f; fVal.textContent = state.f;
+  hRange.value = state.objH; hVal.textContent = state.objH;
+  // 物距 = 透镜 - 物体
+  let u = state.lensX - state.objX;
+  u = Math.max(20, Math.min(420, u));
+  uRange.value = u; uVal.textContent = u;
+}
+uRange.addEventListener("input", () => {
+  state.objX = state.lensX - parseInt(uRange.value);
+  uVal.textContent = uRange.value;
+  draw();
+});
+fRange.addEventListener("input", () => { state.f = parseInt(fRange.value); fVal.textContent = state.f; draw(); });
+hRange.addEventListener("input", () => { state.objH = parseInt(hRange.value); hVal.textContent = state.objH; draw(); });
+
+// ===== 拖动交互 =====
+let dragging = null; // 'obj' | 'lens'
+function getPos(e) {
+  const rect = cv.getBoundingClientRect();
+  const cx = (e.touches ? e.touches[0].clientX : e.clientX) - rect.left;
+  const cy = (e.touches ? e.touches[0].clientY : e.clientY) - rect.top;
+  return { x: cx * (W / rect.width), y: cy * (H / rect.height) };
+}
+function hitTest(p) {
+  // 透镜判定
+  if (Math.abs(p.x - state.lensX) < 14) return 'lens';
+  // 蜡烛判定
+  if (Math.abs(p.x - state.objX) < 22 && p.y > axisY - state.objH - 20) return 'obj';
+  return null;
+}
+function onDown(e) {
+  const p = getPos(e);
+  dragging = hitTest(p);
+  if (dragging) { e.preventDefault(); cv.style.cursor = "grabbing"; }
+}
+function onMove(e) {
+  const p = getPos(e);
+  if (!dragging) {
+    cv.style.cursor = hitTest(p) ? "grab" : "crosshair";
+    return;
+  }
+  e.preventDefault();
+  if (dragging === 'obj') {
+    state.objX = Math.max(20, Math.min(state.lensX - 20, p.x));
+  } else if (dragging === 'lens') {
+    const nl = Math.max(state.objX + 20, Math.min(W - 40, p.x));
+    state.lensX = nl;
+  }
+  syncSlidersFromState();
+  draw();
+}
+function onUp() { dragging = null; cv.style.cursor = "crosshair"; }
+cv.addEventListener("mousedown", onDown);
+window.addEventListener("mousemove", onMove);
+window.addEventListener("mouseup", onUp);
+cv.addEventListener("touchstart", onDown, {passive:false});
+cv.addEventListener("touchmove", onMove, {passive:false});
+cv.addEventListener("touchend", onUp);
+
+// 光线开关
+const toggleRays = document.getElementById("toggleRays");
+toggleRays.addEventListener("click", () => {
+  state.showRays = !state.showRays;
+  toggleRays.classList.toggle("active", state.showRays);
+  toggleRays.textContent = "光线：" + (state.showRays ? "开" : "关");
+  draw();
+});
+
+// 预设
+document.getElementById("preset1").onclick = () => { state.objX = state.lensX - 2*state.f - 40; syncSlidersFromState(); draw(); };
+document.getElementById("preset2").onclick = () => { state.objX = state.lensX - 2*state.f; syncSlidersFromState(); draw(); };
+document.getElementById("preset3").onclick = () => { state.objX = state.lensX - 1.5*state.f; syncSlidersFromState(); draw(); };
+document.getElementById("preset4").onclick = () => { state.objX = state.lensX - 0.6*state.f; syncSlidersFromState(); draw(); };
+
+// ===== 绘制 =====
+function drawGrid() {
+  ctx.strokeStyle = "rgba(255,255,255,0.04)";
+  ctx.lineWidth = 1;
+  for (let x = 0; x < W; x += 40) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke(); }
+  for (let y = 0; y < H; y += 40) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+}
+
+function drawLens(x) {
+  // 透镜（双凸形状）
+  ctx.save();
+  ctx.beginPath();
+  const top = axisY - 130, bot = axisY + 130, midW = 26;
+  ctx.moveTo(x, top);
+  ctx.quadraticCurveTo(x + midW, axisY, x, bot);
+  ctx.quadraticCurveTo(x - midW, axisY, x, top);
+  ctx.closePath();
+  const g = ctx.createLinearGradient(x-midW, 0, x+midW, 0);
+  g.addColorStop(0, "rgba(79,195,247,0.15)");
+  g.addColorStop(0.5, "rgba(79,195,247,0.45)");
+  g.addColorStop(1, "rgba(79,195,247,0.15)");
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.strokeStyle = "#4fc3f7";
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+  // 上下箭头表示会聚
+  ctx.strokeStyle = "#4fc3f7";
+  ctx.lineWidth = 2;
+  [top, bot].forEach(yy => {
+    ctx.beginPath();
+    const dir = yy < axisY ? 1 : -1;
+    ctx.moveTo(x-6, yy); ctx.lineTo(x, yy - dir*10); ctx.lineTo(x+6, yy);
+    ctx.stroke();
+  });
+  ctx.restore();
+}
+
+function drawCandle(x, h, color, label) {
+  // 火焰
+  ctx.save();
+  const topY = axisY - h;
+  ctx.beginPath();
+  ctx.moveTo(x, topY - 18);
+  ctx.quadraticCurveTo(x+8, topY-6, x, topY);
+  ctx.quadraticCurveTo(x-8, topY-6, x, topY-18);
+  ctx.closePath();
+  ctx.fillStyle = color === "obj" ? "#ffca28" : "rgba(255,120,120,0.7)";
+  ctx.fill();
+  // 蜡烛身
+  ctx.fillStyle = color === "obj" ? "#eceff1" : "rgba(200,200,200,0.5)";
+  ctx.fillRect(x-6, topY, 12, h);
+  // 物体箭头（从轴指向顶）
+  ctx.strokeStyle = color === "obj" ? "#ffca28" : "#ef5350";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(x, axisY);
+  ctx.lineTo(x, topY - 22);
+  ctx.moveTo(x-6, topY-14); ctx.lineTo(x, topY-22); ctx.lineTo(x+6, topY-14);
+  ctx.stroke();
+  ctx.fillStyle = color === "obj" ? "#ffca28" : "#ef5350";
+  ctx.font = "13px sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(label, x, axisY + 20);
+  ctx.restore();
+}
+
+function drawAxisAndMarks() {
+  // 主光轴
+  ctx.strokeStyle = "rgba(255,255,255,0.35)";
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([6,5]);
+  ctx.beginPath(); ctx.moveTo(10, axisY); ctx.lineTo(W-10, axisY); ctx.stroke();
+  ctx.setLineDash([]);
+
+  const lx = state.lensX, f = state.f;
+  const marks = [
+    { x: lx - 2*f, t: "2F", c: "#78909c" },
+    { x: lx - f,   t: "F",  c: "#4fc3f7" },
+    { x: lx + f,   t: "F",  c: "#4fc3f7" },
+    { x: lx + 2*f, t: "2F", c: "#78909c" },
+    { x: lx,       t: "O",  c: "#ffffff" },
+  ];
+  ctx.textAlign = "center";
+  ctx.font = "12px sans-serif";
+  marks.forEach(m => {
+    if (m.x < 5 || m.x > W-5) return;
+    ctx.fillStyle = m.c;
+    ctx.beginPath(); ctx.arc(m.x, axisY, 3, 0, 7); ctx.fill();
+    ctx.fillText(m.t, m.x, axisY + 16);
+  });
+}
+
+function line(p1, p2, color, dashed) {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.6;
+  if (dashed) ctx.setLineDash([6,4]);
+  ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+  ctx.restore();
+}
+
+function draw() {
+  ctx.clearRect(0,0,W,H);
+  drawGrid();
+  drawAxisAndMarks();
+
+  const lx = state.lensX, f = state.f;
+  const objTop = { x: state.objX, y: axisY - state.objH };
+  const u = lx - state.objX; // 物距
+
+  // 计算像（薄透镜公式 1/f = 1/u + 1/v）
+  let v = null, imgH = null, real = true;
+  if (u > f) {
+    v = (u * f) / (u - f);          // 实像，透镜右侧
+    imgH = -state.objH * (v / u);   // 倒立
+    real = true;
+  } else if (Math.abs(u - f) < 0.5) {
+    v = Infinity; // 不成像
+  } else {
+    v = -(u * f) / (f - u);         // 虚像，与物同侧（左侧），v 取负表示同侧
+    imgH = state.objH * (Math.abs(v) / u); // 正立
+    real = false;
+  }
+
+  const imgX = real ? lx + v : lx - Math.abs(v);
+  const imgTopY = axisY - imgH; // imgH 负则倒立（在轴下方）
+
+  // ---- 光线 ----
+  if (state.showRays) {
+    // 光线1：从物顶平行主光轴 → 到透镜后过右焦点
+    // 光线2：从物顶过光心 → 直线
+    // 光线3：从物顶过左焦点 → 透镜后平行
+    const Pobj = objTop;
+
+    if (u > f && isFinite(v)) {
+      // 实像会聚点
+      const imgPt = { x: imgX, y: imgTopY };
+      // 光线1：水平到透镜，再折向像点（经过右焦点方向，最终到像点）
+      const hit1 = { x: lx, y: Pobj.y };
+      line(Pobj, hit1, "#ff5252");
+      line(hit1, imgPt, "#ff5252");
+      // 光线2：过光心
+      const O = { x: lx, y: axisY };
+      line(Pobj, O, "#4caf50");
+      line(O, imgPt, "#4caf50");
+      // 光线3：过左焦点到透镜，再水平到像点
+      const leftF = { x: lx - f, y: axisY };
+      // 求与透镜交点：沿 Pobj->leftF 方向延长到 x=lx
+      const t = (lx - Pobj.x) / (leftF.x - Pobj.x);
+      const hit3y = Pobj.y + t * (leftF.y - Pobj.y);
+      const hit3 = { x: lx, y: hit3y };
+      line(Pobj, hit3, "#ab47bc");
+      line(hit3, { x: imgX, y: hit3y }, "#ab47bc");
+      line({ x: imgX, y: hit3y }, imgPt, "#ab47bc");
+    } else if (u < f) {
+      // 虚像：折射光发散，反向延长线交于同侧虚像点
+      const imgPt = { x: imgX, y: imgTopY }; // 同侧、正立
+      // 光线1：水平到透镜
+      const hit1 = { x: lx, y: Pobj.y };
+      line(Pobj, hit1, "#ff5252");
+      // 折射后过右焦点（向右下发散）
+      const rightF = { x: lx + f, y: axisY };
+      const ext1end = { x: lx + 160, y: Pobj.y + 160*(axisY-Pobj.y)/(rightF.x-lx) };
+      line(hit1, ext1end, "#ff5252");
+      // 反向延长线（虚线）到虚像点
+      line(hit1, imgPt, "#ff5252", true);
+      // 光线2：过光心
+      const O = { x: lx, y: axisY };
+      const oEnd = { x: lx + 120, y: axisY - 120*(Pobj.y-axisY)/(O.x-Pobj.x)*-1 };
+      line(Pobj, O, "#4caf50");
+      line(O, { x: O.x + 120, y: O.y + 120*(axisY - Pobj.y)/(lx - state.objX) }, "#4caf50");
+      // 反向延长
+      line(O, imgPt, "#4caf50", true);
+    }
+  }
+
+  // ---- 光心 ----
+  ctx.fillStyle = "#fff";
+  ctx.beginPath(); ctx.arc(lx, axisY, 3.5, 0, 7); ctx.fill();
+
+  // ---- 物体 ----
+  drawCandle(state.objX, state.objH, "obj", "物体");
+
+  // ---- 像 ----
+  if (isFinite(v) && imgX > 5 && imgX < W-5) {
+    if (real) {
+      drawCandle(imgX, imgH, "img", "实像");
+    } else {
+      // 虚像用虚线框
+      ctx.save();
+      ctx.setLineDash([5,4]);
+      ctx.strokeStyle = "#ef5350";
+      ctx.lineWidth = 2;
+      const topY = axisY - imgH;
+      ctx.beginPath(); ctx.moveTo(imgX, axisY); ctx.lineTo(imgX, topY);
+      ctx.moveTo(imgX-6, topY+8); ctx.lineTo(imgX, topY); ctx.lineTo(imgX+6, topY+8);
+      ctx.stroke();
+      ctx.fillStyle = "#ef5350"; ctx.font="13px sans-serif"; ctx.textAlign="center";
+      ctx.fillText("虚像", imgX, topY - 8);
+      ctx.restore();
+    }
+  }
+
+  // ---- 透镜最后绘制（盖住光线交点更自然）----
+  drawLens(lx);
+
+  // ---- 更新信息卡 ----
+  document.getElementById("uShow").textContent = u.toFixed(0);
+  const vShow = document.getElementById("vShow");
+  const nature = document.getElementById("nature");
+  const mag = document.getElementById("mag");
+  if (!isFinite(v) || Math.abs(u-f) < 0.5) {
+    vShow.textContent = "∞";
+    nature.textContent = "不成像";
+    nature.className = "v";
+    mag.textContent = "—";
+  } else {
+    vShow.textContent = (real ? "+" : "−") + Math.abs(v).toFixed(0);
+    const m = Math.abs(imgH / state.objH);
+    mag.textContent = m.toFixed(2) + "×";
+    if (real) {
+      nature.textContent = "倒立 · 实像";
+      nature.className = "v real";
+    } else {
+      nature.textContent = "正立 · 虚像";
+      nature.className = "v virtual";
+    }
+  }
+}
+
+// 初始化滑块位置
+syncSlidersFromState();
+draw();
+</script>
+</body>
+</html>

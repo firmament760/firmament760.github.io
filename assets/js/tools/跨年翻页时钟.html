@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>跨年翻页时钟</title>
+<style>
+  :root{
+    /* 木纹主题（默认） */
+    --bg-1:#2b1d14;
+    --bg-2:#1a110b;
+    --wood-1:#4a3324;
+    --wood-2:#3a2718;
+    --wood-edge:#5c4130;
+    --card-top:#2a2a2c;
+    --card-bottom:#1c1c1e;
+    --card-face:#202022;
+    --num-color:#c9ccd1;
+    --num-shadow:rgba(0,0,0,.55);
+    --divider:rgba(0,0,0,.6);
+    --date-color:#e8d9c5;
+    --date-sub:#b79b78;
+    --glow:rgba(255,196,120,.0);
+  }
+  /* ===== 尺寸模式：由 body[data-size] 切换，设置面板可手动覆盖 ===== */
+  :root{
+    --card-w:150px; --card-h:210px; --card-radius:16px;
+    --num-fs:124px; --num-pt:34px;
+    --group-gap:20px; --card-gap:10px; --colon-fs:64px;
+    --date-fs:22px; --lunar-fs:16px; --ampm-fs:20px; --ampm-mr:52px;
+    --wrap-gap:46px; --stage-max:900px; --stage-pad:32px;
+  }
+  /* 手机尺寸：卡片更瘦长、字更紧，整体按竖屏比例排布 */
+  body[data-size="phone"]{
+    --card-w:58px;  --card-h:84px;  --card-radius:8px;
+    --num-fs:50px;  --num-pt:11px;
+    --group-gap:8px;--card-gap:4px; --colon-fs:26px;
+    --date-fs:14px; --lunar-fs:11px;--ampm-fs:11px;--ampm-mr:22px;
+    --wrap-gap:20px;--stage-max:360px;--stage-pad:12px;
+  }
+  /* 手机横屏时压低高度，避免卡片超出可视区 */
+  @media (orientation:landscape) and (max-height:500px){
+    body[data-size="phone"]{
+      --card-w:48px;--card-h:66px;--num-fs:40px;--num-pt:8px;
+      --group-gap:7px;--card-gap:3px;--colon-fs:22px;--wrap-gap:12px;
+    }
+  }
+
+  /* 暗黑主题 */
+  [data-theme="dark"]{
+    --bg-1:#0d0f14;
+    --bg-2:#050608;
+    --wood-1:#161a22;
+    --wood-2:#10131a;
+    --wood-edge:#232835;
+    --card-top:#15171c;
+    --card-bottom:#0c0d11;
+    --card-face:#111217;
+    --num-color:#aeb4c0;
+    --divider:rgba(0,0,0,.7);
+    --date-color:#cdd3e0;
+    --date-sub:#7f879a;
+  }
+  /* 极简主题 */
+  [data-theme="minimal"]{
+    --bg-1:#f4f5f7;
+    --bg-2:#e9ebef;
+    --wood-1:#ffffff;
+    --wood-2:#f2f3f5;
+    --wood-edge:#dfe2e8;
+    --card-top:#ffffff;
+    --card-bottom:#f6f7f9;
+    --card-face:#fbfbfc;
+    --num-color:#2c2f36;
+    --num-shadow:rgba(0,0,0,.08);
+    --divider:rgba(0,0,0,.08);
+    --date-color:#3a3f4a;
+    --date-sub:#9aa0ac;
+  }
+
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;}
+  body{
+    font-family:"SF Pro Display","Helvetica Neue","PingFang SC","Microsoft YaHei",sans-serif;
+    background:radial-gradient(circle at 50% 30%,var(--bg-1),var(--bg-2));
+    color:var(--date-color);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    min-height:100vh;
+    overflow:hidden;
+    transition:background .6s ease;
+    position:relative;
+  }
+
+  /* 木纹质感叠层（仅木纹主题明显） */
+  body::before{
+    content:"";
+    position:fixed;inset:0;
+    pointer-events:none;
+    opacity:var(--wood-overlay,.5);
+    background:
+      repeating-linear-gradient(90deg,
+        rgba(0,0,0,.04) 0px,
+        rgba(0,0,0,.04) 2px,
+        rgba(255,255,255,.015) 3px,
+        rgba(255,255,255,.015) 6px),
+      repeating-linear-gradient(91deg,
+        rgba(0,0,0,.03) 0px,
+        rgba(0,0,0,.03) 7px,
+        rgba(255,255,255,.01) 9px,
+        rgba(255,255,255,.01) 14px);
+    transition:opacity .6s ease;
+  }
+  [data-theme="dark"]{--wood-overlay:.15;}
+  [data-theme="minimal"]{--wood-overlay:0;}
+
+  .clock-wrap{
+    position:relative;
+    z-index:2;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:var(--wrap-gap);
+    padding:24px;
+    /* 窄屏整体等比缩放，替代负边距方案，杜绝横向溢出 */
+    width:100%;
+    max-width:100vw;
+  }
+
+  /* 日期 + 农历 */
+  .date-bar{
+    text-align:center;
+    line-height:1.5;
+    user-select:none;
+  }
+  .date-bar .solar{
+    font-size:var(--date-fs);
+    letter-spacing:.06em;
+    color:var(--date-color);
+    font-weight:500;
+  }
+  .date-bar .lunar{
+    font-size:var(--lunar-fs);
+    letter-spacing:.14em;
+    color:var(--date-sub);
+    margin-top:4px;
+  }
+
+  /* 翻页钟主体 */
+  .clock{
+    position:relative;
+    display:flex;
+    align-items:center;
+    gap:var(--group-gap);
+    perspective:1400px;
+    /* 缩放由 JS fitScale() 精确计算并写入 transform */
+    transform-origin:center center;
+  }
+  .flip-group{
+    display:flex;
+    gap:var(--card-gap);
+  }
+  .flip-group:last-of-type{
+    margin-right:var(--ampm-mr);   /* 给绝对定位的 AM/PM 让位 */
+  }
+  .flip{
+    position:relative;
+    width:var(--card-w);
+    height:var(--card-h);
+    border-radius:var(--card-radius);
+    font-weight:700;
+    color:var(--num-color);
+    text-shadow:0 2px 6px var(--num-shadow);
+    filter:drop-shadow(0 14px 22px rgba(0,0,0,.45));
+  }
+  /* 上下固定半卡 */
+  .flip .top,.flip .bottom{
+    position:absolute;left:0;right:0;
+    height:50%;
+    overflow:hidden;
+    background:linear-gradient(180deg,var(--card-top),var(--card-face));
+    backface-visibility:hidden;
+  }
+  .flip .top{
+    top:0;border-radius:clamp(10px,1.4vw,16px) clamp(10px,1.4vw,16px) 0 0;
+    border-bottom:1px solid var(--divider);
+  }
+  .flip .bottom{
+    bottom:0;border-radius:0 0 clamp(10px,1.4vw,16px) clamp(10px,1.4vw,16px);
+    background:linear-gradient(180deg,var(--card-face),var(--card-bottom));
+  }
+  /* 上下半卡共用：数字层固定为「整卡高度」，再各自上移/下移半卡，
+     使同一个字形在中缝处精确拼接，既不会重影也不会被吃掉 */
+  .flip .top .num,.flip .bottom .num{
+    position:absolute;left:0;right:0;
+    height:200%;
+    display:flex;justify-content:center;
+    line-height:1;
+    padding-top:var(--num-pt);
+    font-size:var(--num-fs);
+  }
+  /* 上半卡：数字顶格，底边正好落在中缝 */
+  .flip .top .num{top:0;align-items:flex-start;}
+  /* 下半卡：整字上移一整个半卡(-100%)，只露出中缝以下的部分 */
+  .flip .bottom .num{top:-100%;align-items:flex-start;}
+  /* 中间分割线 */
+  .flip .hinge{
+    position:absolute;top:50%;left:0;right:0;height:2px;
+    transform:translateY(-1px);
+    background:var(--divider);
+    z-index:6;
+  }
+
+  /* 翻转叶片 */
+  .flip .fold-top,.flip .fold-bottom{
+    position:absolute;left:0;right:0;height:50%;
+    overflow:hidden;
+    backface-visibility:hidden;
+    z-index:5;
+    display:none;
+    visibility:hidden;   /* 静止时彻底不参与渲染，避免叶片残影 */
+  }
+  .flip.animating .fold-top,
+  .flip.animating .fold-bottom{visibility:visible;}
+  .flip .fold-top{
+    top:0;
+    transform-origin:bottom;
+    border-radius:clamp(10px,1.4vw,16px) clamp(10px,1.4vw,16px) 0 0;
+    background:linear-gradient(180deg,var(--card-top),var(--card-face));
+    border-bottom:1px solid var(--divider);
+  }
+  .flip .fold-bottom{
+    top:50%;
+    transform-origin:top;
+    border-radius:0 0 clamp(10px,1.4vw,16px) clamp(10px,1.4vw,16px);
+    background:linear-gradient(180deg,var(--card-face),var(--card-bottom));
+    transform:rotateX(-90deg);
+  }
+  /* 叶片仍用整字裁切，保证翻页过程中的字形连续 */
+  /* 叶片与静态半卡用完全相同的定位，保证翻转全程字形不跳 */
+  .flip .fold-top .num,.flip .fold-bottom .num{
+    position:absolute;left:0;right:0;height:200%;
+    display:flex;align-items:flex-start;justify-content:center;
+    line-height:1;padding-top:var(--num-pt);
+    font-size:var(--num-fs);
+  }
+  .flip .fold-top .num{top:0;}
+  .flip .fold-bottom .num{top:-100%;}
+  .flip.animating .fold-top,
+  .flip.animating .fold-bottom{display:block;}
+
+  @keyframes foldTop{
+    0%{transform:rotateX(0deg);}
+    100%{transform:rotateX(-90deg);}
+  }
+  @keyframes foldBottom{
+    0%{transform:rotateX(90deg);}
+    100%{transform:rotateX(0deg);}
+  }
+  .flip.animating .fold-top{animation:foldTop .3s ease-in forwards;}
+  .flip.animating .fold-bottom{animation:foldBottom .3s .18s ease-out forwards;}
+
+  /* 翻页时的阴影扫过 */
+  .flip .shade{
+    position:absolute;inset:0;z-index:7;border-radius:var(--card-radius);
+    pointer-events:none;opacity:0;
+    background:linear-gradient(180deg,rgba(0,0,0,.35),rgba(0,0,0,0) 60%);
+  }
+  .flip.animating .shade{animation:shade .48s ease;}
+  @keyframes shade{0%{opacity:1;}100%{opacity:0;}}
+
+  /* 秒与分之间的冒号感（用间隔代替），标签 */
+  .colon{
+    font-size:var(--colon-fs);
+    color:var(--date-sub);
+    font-weight:700;
+    transform:translateY(-6%);
+    user-select:none;
+    animation:blink 1s steps(1) infinite;
+  }
+  @keyframes blink{50%{opacity:.25;}}
+
+  /* 12小时制 AM/PM 标记 */
+  .ampm{
+    /* 脱离 flex 流：flex 容器会把它压成 0 宽高导致看不见 */
+    position:absolute;
+    right:0;
+    bottom:clamp(10px,2vw,22px);
+    white-space:nowrap;
+    line-height:1;
+    font-size:var(--ampm-fs);
+    color:var(--date-sub);
+    letter-spacing:.1em;
+    user-select:none;
+  }
+
+  /* 控制面板 */
+  .panel-toggle{
+    position:fixed;right:22px;bottom:22px;z-index:50;
+    width:44px;height:44px;border-radius:50%;
+    border:1px solid rgba(255,255,255,.12);
+    background:rgba(255,255,255,.05);
+    color:var(--date-sub);
+    display:flex;align-items:center;justify-content:center;
+    cursor:pointer;
+    opacity:.28;
+    transition:opacity .3s,transform .3s,background .3s;
+    backdrop-filter:blur(6px);
+  }
+  .panel-toggle:hover{opacity:1;transform:rotate(45deg);}
+  .panel-toggle svg{width:20px;height:20px;}
+
+  .panel{
+    position:fixed;right:22px;bottom:76px;z-index:50;
+    background:rgba(30,30,34,.82);
+    backdrop-filter:blur(14px);
+    border:1px solid rgba(255,255,255,.1);
+    border-radius:16px;
+    padding:18px;
+    width:236px;
+    display:flex;flex-direction:column;gap:16px;
+    box-shadow:0 18px 40px rgba(0,0,0,.5);
+    transform:translateY(14px) scale(.96);
+    opacity:0;pointer-events:none;
+    transition:opacity .28s ease,transform .28s ease;
+  }
+  [data-theme="minimal"] .panel{background:rgba(255,255,255,.9);border-color:rgba(0,0,0,.08);}
+  .panel.open{opacity:1;pointer-events:auto;transform:translateY(0) scale(1);}
+  .panel h4{
+    font-size:12px;letter-spacing:.16em;text-transform:uppercase;
+    color:var(--date-sub);font-weight:600;
+  }
+  .panel .group{display:flex;flex-direction:column;gap:8px;}
+  .seg{
+    display:flex;background:rgba(0,0,0,.22);border-radius:10px;padding:3px;gap:3px;
+  }
+  [data-theme="minimal"] .seg{background:rgba(0,0,0,.05);}
+  .seg button{
+    flex:1;border:none;background:transparent;cursor:pointer;
+    color:var(--date-sub);
+    padding:8px 4px;border-radius:8px;font-size:13px;
+    transition:all .2s;font-family:inherit;
+  }
+  .seg button.active{
+    background:var(--wood-edge);
+    color:var(--date-color);
+    box-shadow:0 2px 8px rgba(0,0,0,.25);
+  }
+  [data-theme="minimal"] .seg button.active{background:#fff;color:#2c2f36;box-shadow:0 2px 6px rgba(0,0,0,.1);}
+
+  /* 跨年氛围 */
+  #fx{position:fixed;inset:0;z-index:40;pointer-events:none;overflow:hidden;}
+  .newyear-flash{
+    position:fixed;inset:0;z-index:39;pointer-events:none;
+    background:radial-gradient(circle,rgba(255,215,140,.5),transparent 70%);
+    opacity:0;
+  }
+  .newyear-flash.go{animation:flash 2.4s ease forwards;}
+  @keyframes flash{0%{opacity:0;}15%{opacity:1;}100%{opacity:0;}}
+  .nye-title{
+    position:fixed;top:16%;left:50%;transform:translateX(-50%) scale(.6);
+    z-index:41;pointer-events:none;
+    font-size:clamp(28px,7vw,72px);font-weight:800;letter-spacing:.1em;
+    background:linear-gradient(90deg,#ffd700,#ff9d5c,#ffd700);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    text-shadow:0 0 30px rgba(255,200,120,.4);
+    opacity:0;white-space:nowrap;
+  }
+  .nye-title.go{animation:titlePop 3s ease forwards;}
+  @keyframes titlePop{
+    0%{opacity:0;transform:translateX(-50%) scale(.6);}
+    20%{opacity:1;transform:translateX(-50%) scale(1.05);}
+    80%{opacity:1;transform:translateX(-50%) scale(1);}
+    100%{opacity:0;transform:translateX(-50%) scale(1);}
+  }
+  .confetti{
+    position:absolute;width:10px;height:16px;opacity:.9;
+    will-change:transform;
+  }
+  @keyframes fall{
+    0%{transform:translate(var(--x0),-10vh) rotate(0deg);opacity:1;}
+    100%{transform:translate(var(--x1),105vh) rotate(var(--rot));opacity:.9;}
+  }
+
+  .tip{
+    position:fixed;left:50%;bottom:26px;transform:translateX(-50%);
+    z-index:30;color:var(--date-sub);font-size:12px;letter-spacing:.1em;
+    opacity:.4;pointer-events:none;user-select:none;
+  }
+</style>
+</head>
+<body data-theme="wood">
+
+  <div class="clock-wrap">
+    <div class="date-bar">
+      <div class="solar" id="solar">--</div>
+      <div class="lunar" id="lunar">--</div>
+    </div>
+
+    <div class="clock" id="clock">
+      <div class="flip-group" id="hourGroup"></div>
+      <span class="colon">:</span>
+      <div class="flip-group" id="minGroup"></div>
+      <span class="colon">:</span>
+      <div class="flip-group" id="secGroup"></div>
+      <span class="ampm" id="ampm" style="display:none"></span>
+    </div>
+  </div>
+
+  <!-- 控制面板开关 -->
+  <button class="panel-toggle" id="panelToggle" title="设置" aria-label="设置">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="3"/>
+      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+    </svg>
+  </button>
+
+  <!-- 控制面板 -->
+  <div class="panel" id="panel">
+    <h4>背景主题</h4>
+    <div class="group">
+      <div class="seg" data-opt="theme">
+        <button data-val="wood" class="active">木纹</button>
+        <button data-val="dark">暗黑</button>
+        <button data-val="minimal">极简</button>
+      </div>
+    </div>
+    <h4>时间制式</h4>
+    <div class="group">
+      <div class="seg" data-opt="hour">
+        <button data-val="24" class="active">24 小时</button>
+        <button data-val="12">12 小时</button>
+      </div>
+    </div>
+    <h4>显示尺寸</h4>
+    <div class="group">
+      <div class="seg" data-opt="size">
+        <button data-val="auto" class="active">自适应</button>
+        <button data-val="desktop">电脑</button>
+        <button data-val="phone">手机</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="tip">点击右下角齿轮进行设置</div>
+
+  <div class="newyear-flash" id="nyeFlash"></div>
+  <div class="nye-title" id="nyeTitle">🎉 新年快乐 HAPPY NEW YEAR 🎉</div>
+  <canvas id="fx"></canvas>
+
+<script>
+/* =========================================================
+   农历模块（精简版，覆盖 1900-2100，含 2026）
+   数据源：常用 lunarInfo 压缩表
+   ========================================================= */
+const Lunar = (function(){
+  const lunarInfo = [
+    0x04bd8,0x04ae0,0x0a570,0x054d5,0x0d260,0x0d950,0x16554,0x056a0,0x09ad0,0x055d2,
+    0x04ae0,0x0a5b6,0x0a4d0,0x0d250,0x1d255,0x0b540,0x0d6a0,0x0ada2,0x095b0,0x14977,
+    0x04970,0x0a4b0,0x0b4b5,0x06a50,0x06d40,0x1ab54,0x02b60,0x09570,0x052f2,0x04970,
+    0x06566,0x0d4a0,0x0ea50,0x06e95,0x05ad0,0x02b60,0x186e3,0x092e0,0x1c8d7,0x0c950,
+    0x0d4a0,0x1d8a6,0x0b550,0x056a0,0x1a5b4,0x025d0,0x092d0,0x0d2b2,0x0a950,0x0b557,
+    0x06ca0,0x0b550,0x15355,0x04da0,0x0a5b0,0x14573,0x052b0,0x0a9a8,0x0e950,0x06aa0,
+    0x0aea6,0x0ab50,0x04b60,0x0aae4,0x0a570,0x05260,0x0f263,0x0d950,0x05b57,0x056a0,
+    0x096d0,0x04dd5,0x04ad0,0x0a4d0,0x0d4d4,0x0d250,0x0d558,0x0b540,0x0b5a0,0x195a6,
+    0x095b0,0x049b0,0x0a974,0x0a4b0,0x0b27a,0x06a50,0x06d40,0x0af46,0x0ab60,0x09570,
+    0x04af5,0x04970,0x064b0,0x074a3,0x0ea50,0x06b58,0x055c0,0x0ab60,0x096d5,0x092e0,
+    0x0c960,0x0d954,0x0d4a0,0x0da50,0x07552,0x056a0,0x0abb7,0x025d0,0x092d0,0x0cab5,
+    0x0a950,0x0b4a0,0x0baa4,0x0ad50,0x055d9,0x04ba0,0x0a5b0,0x15176,0x052b0,0x0a930,
+    0x07954,0x06aa0,0x0ad50,0x05b52,0x04b60,0x0a6e6,0x0a4e0,0x0d260,0x0ea65,0x0d530,
+    0x05aa0,0x076a3,0x096d0,0x04afb,0x04ad0,0x0a4d0,0x1d0b6,0x0d250,0x0d520,0x0dd45,
+    0x0b5a0,0x056d0,0x055b2,0x049b0,0x0a577,0x0a4b0,0x0aa50,0x1b255,0x06d20,0x0ada0,
+    0x14b63,0x09370,0x049f8,0x04970,0x064b0,0x168a6,0x0ea50,0x06b20,0x1a6c4,0x0aae0,
+    0x0a2e0,0x0d2e3,0x0c960,0x0d557,0x0d4a0,0x0da50,0x05d55,0x056a0,0x0a6d0,0x055d4,
+    0x052d0,0x0a9b8,0x0a950,0x0b4a0,0x0b6a6,0x0ad50,0x055a0,0x0aba4,0x0a5b0,0x052b0,
+    0x0b273,0x06930,0x07337,0x06aa0,0x0ad50,0x14b55,0x04b60,0x0a570,0x054e4,0x0d160,
+    0x0e968,0x0d520,0x0daa0,0x16aa6,0x056d0,0x04ae0,0x0a9d4,0x0a2d0,0x0d150,0x0f252,
+    0x0d520
+  ];
+  const Gan="甲乙丙丁戊己庚辛壬癸";
+  const Zhi="子丑寅卯辰巳午未申酉戌亥";
+  const Animals="鼠牛虎兔龙蛇马羊猴鸡狗猪";
+  const nStr1="日一二三四五六七八九十";
+  const nStr2="初十廿卅";
+  const monthName=["正","二","三","四","五","六","七","八","九","冬","腊"];
+
+  function lYearDays(y){
+    let sum=348;
+    for(let i=0x8000;i>0x8;i>>=1) sum+=(lunarInfo[y-1900]&i)?1:0;
+    return sum+leapDays(y);
+  }
+  function leapMonth(y){return lunarInfo[y-1900]&0xf;}
+  function leapDays(y){
+    if(leapMonth(y)) return (lunarInfo[y-1900]&0x10000)?30:29;
+    return 0;
+  }
+  function monthDays(y,m){
+    return (lunarInfo[y-1900]&(0x10000>>m))?30:29;
+  }
+  function toLunar(date){
+    let i,leap=0,temp=0;
+    let baseDate=new Date(1900,0,31);
+    let offset=Math.floor((date-baseDate)/86400000);
+    for(i=1900;i<2101&&offset>0;i++){
+      temp=lYearDays(i);
+      offset-=temp;
+    }
+    if(offset<0){offset+=temp;i--;}
+    let year=i;
+    leap=leapMonth(year);
+    let isLeap=false;
+    for(i=1;i<13&&offset>0;i++){
+      if(leap>0&&i==(leap+1)&&!isLeap){
+        --i;isLeap=true;temp=leapDays(year);
+      }else{
+        temp=monthDays(year,i);
+      }
+      if(isLeap&&i==(leap+1)) isLeap=false;
+      offset-=temp;
+    }
+    if(offset==0&&leap>0&&i==leap+1){
+      if(isLeap) isLeap=false; else {isLeap=true;--i;}
+    }
+    if(offset<0){offset+=temp;--i;}
+    let month=i;
+    let day=offset+1;
+    return {year,month,day,isLeap};
+  }
+  function dayStr(d){
+    let s;
+    switch(d){
+      case 10:s="初十";break;
+      case 20:s="二十";break;
+      case 30:s="三十";break;
+      default:s=nStr2[Math.floor(d/10)]+nStr1[d%10];
+    }
+    return s;
+  }
+  function format(date){
+    const l=toLunar(date);
+    return (l.isLeap?"闰":"")+monthName[l.month-1]+"月"+dayStr(l.day);
+  }
+  return {format,toLunar};
+})();
+
+/* =========================================================
+   翻页卡片：为单个数字位管理翻页动画
+   ========================================================= */
+function createFlip(initial){
+  const el=document.createElement("div");
+  el.className="flip";
+  el.innerHTML=`
+    <div class="top"><span class="num">${initial}</span></div>
+    <div class="bottom"><span class="num">${initial}</span></div>
+    <div class="fold-top"><span class="num">${initial}</span></div>
+    <div class="fold-bottom"><span class="num">${initial}</span></div>
+    <div class="shade"></div>
+    <div class="hinge"></div>`;
+  const topNum=el.querySelector(".top .num");
+  const botNum=el.querySelector(".bottom .num");
+  const foldTopNum=el.querySelector(".fold-top .num");
+  const foldBotNum=el.querySelector(".fold-bottom .num");
+  let current=initial;
+  let timer=null;
+
+  function set(v){
+    current=v;
+    topNum.textContent=v;
+    botNum.textContent=v;
+    foldTopNum.textContent=v;
+    foldBotNum.textContent=v;
+  }
+  let animating=false;
+  function paint(t,b,ft,fb){
+    topNum.textContent=t;
+    botNum.textContent=b;
+    foldTopNum.textContent=ft;
+    foldBotNum.textContent=fb;
+  }
+  function flipTo(v){
+    if(v===current) return;
+    if(animating){ // 动画未结束又来新值：直接落值，不叠加第二层翻页
+      clearTimeout(timer);
+      current=v; paint(v,v,v,v);
+      el.classList.remove("animating");animating=false;
+      return;
+    }
+    const prev=current;
+    animating=true;
+    /* 关键：上半静态卡也直接显示【新】数字。
+       叶片(旧数字上半)会盖在它上面一起往下翻，翻走后露出的正是新数字，
+       因此不会出现「旧→新」的二次跳动，数字 1 这类窄字形也不会有卡顿感 */
+    paint(v,v,prev,v);
+
+    el.classList.remove("animating");
+    void el.offsetWidth; // reflow 重启动画
+    el.classList.add("animating");
+
+    clearTimeout(timer);
+    timer=setTimeout(()=>{
+      paint(v,v,v,v);
+      el.classList.remove("animating");
+      current=v;
+      animating=false;
+    },480);
+  }
+  return {el,set,flipTo,get value(){return current;}};
+}
+
+/* =========================================================
+   时钟主体
+   ========================================================= */
+const state={hourMode:24,theme:"wood",sizeMode:"auto"};
+const hourGroup=document.getElementById("hourGroup");
+const minGroup=document.getElementById("minGroup");
+const secGroup=document.getElementById("secGroup");
+const solarEl=document.getElementById("solar");
+const lunarEl=document.getElementById("lunar");
+const ampmEl=document.getElementById("ampm");
+
+const WEEK=["周日","周一","周二","周三","周四","周五","周六"];
+
+function pad(n){return n<10?"0"+n:""+n;}
+
+// 6 张卡片各管一位（时十位/时个位/分十位/分个位/秒十位/秒个位），
+// 全程只创建一次 DOM，之后任何操作都只改值不重建——
+// 因而“哪一位变了，才只有那一张卡翻页”。
+let hTens,hOnes,mTens,mOnes,sTens,sOnes;
+let built=false;
+function buildDigits(){
+  // 制式切换等后续调用：只同步 AM/PM 显隐，绝不重建 DOM
+  if(built){ syncAmpm(); requestAnimationFrame(fitScale); return; }
+  hTens=createFlip("0");hOnes=createFlip("0");
+  hourGroup.appendChild(hTens.el);hourGroup.appendChild(hOnes.el);
+  mTens=createFlip("0");mOnes=createFlip("0");
+  minGroup.appendChild(mTens.el);minGroup.appendChild(mOnes.el);
+  sTens=createFlip("0");sOnes=createFlip("0");
+  secGroup.appendChild(sTens.el);secGroup.appendChild(sOnes.el);
+  built=true;
+  syncAmpm();
+  requestAnimationFrame(fitScale);
+}
+function syncAmpm(){
+  ampmEl.style.display=String(state.hourMode)==="12"?"block":"none";
+}
+
+/* 响应式：JS 精确等比缩放时钟主体。
+   纯 CSS clamp() 在 390px 等窄屏上 6 张卡横向仍然放不下，
+   这里按实际可用宽度反算 scale，保证任何屏幕都不溢出、且整体等比。 */
+const clockEl=document.getElementById("clock");
+const stageEl=document.querySelector(".clock-wrap");
+const SIZE_MODE={auto:{max:900,pad:32},desktop:{max:900,pad:32},phone:{max:360,pad:12}};
+
+/* 响应式缩放：
+   auto    —— 跟随屏幕，大屏放大、窄屏整体等比缩小（原行为）
+   desktop —— 固定按电脑版式排版，小屏上等比缩小但保持电脑比例
+   phone   —— 切到手机版式（瘦长卡片），大屏上等比放大但保持手机比例 */
+function fitScale(){
+  clockEl.style.transform="none";
+  const natural=clockEl.getBoundingClientRect().width||760;
+  const cfg=SIZE_MODE[state.sizeMode]||SIZE_MODE.auto;
+  let avail=Math.min(window.innerWidth-cfg.pad, cfg.max);
+  if(state.sizeMode==="auto") avail=Math.min(avail,900);
+  const sc=natural>avail ? avail/natural : 1;
+  clockEl.style.transform=sc<1?`scale(${sc.toFixed(4)})`:"";
+  const h=clockEl.getBoundingClientRect().height;
+  clockEl.style.marginBottom=sc<1?`${(-h*(1-sc)).toFixed(1)}px`:"";
+  // 手机版式下收紧整体最大宽度，日期栏与时钟对齐
+  stageEl.style.maxWidth = state.sizeMode==="phone" ? "360px"
+                         : state.sizeMode==="desktop" ? "900px" : "none";
+}
+
+function applySizeMode(mode){
+  state.sizeMode=mode;
+  if(mode==="auto"){
+    // 自动：按屏幕宽度判定当前该用哪套版式变量
+    const phone = window.matchMedia("(max-width:560px)").matches;
+    document.body.setAttribute("data-size", phone?"phone":"desktop");
+  }else{
+    document.body.setAttribute("data-size",mode);
+  }
+  requestAnimationFrame(fitScale);
+}
+buildDigits();
+
+let lastDateKey="";
+let nyTriggeredYear=-1;
+
+function update(){
+  const now=new Date();
+  let h=now.getHours();
+  const m=now.getMinutes();
+  const s=now.getSeconds();
+
+  // 跨年检测：12月31日 23:59:59
+  if(now.getMonth()===11&&now.getDate()===31&&h===23&&m===59&&s===59){
+    if(nyTriggeredYear!==now.getFullYear()){
+      nyTriggeredYear=now.getFullYear();
+      triggerNewYear();
+    }
+  }
+
+  // 小时显示
+  let dispH=h,ampm="";
+  if(String(state.hourMode)==="12"){
+    ampm=h>=12?"PM":"AM";
+    dispH=h%12;if(dispH===0)dispH=12;
+    ampmEl.textContent=ampm;
+  }
+  // 统一补零到两位：1 → "01"，确保时/分/秒恒为两位数
+  const hs=pad(dispH);   // 小时补零（24制 0-23；12制 01-12）
+  const ms=pad(m);       // 分钟补零
+  const ss=pad(s);       // 秒补零
+  hTens.flipTo(hs[0]);
+  hOnes.flipTo(hs[1]);
+  mTens.flipTo(ms[0]);
+  mOnes.flipTo(ms[1]);
+  sTens.flipTo(ss[0]);
+  sOnes.flipTo(ss[1]);
+
+  // 日期栏（每秒刷新但只在日期变化时重算农历，省性能）
+  const dateKey=`${now.getFullYear()}-${now.getMonth()}-${now.getDate()}`;
+  if(dateKey!==lastDateKey){
+    lastDateKey=dateKey;
+    const y=now.getFullYear(),mo=now.getMonth()+1,d=now.getDate();
+    const wk=WEEK[now.getDay()];
+    solarEl.textContent=`${y}年${mo}月${d}日 ${wk}`;
+    lunarEl.textContent=Lunar.format(now);
+  }
+}
+
+// 用秒级别节奏驱动，避免高频无效渲染
+let lastSec=-1;
+function loop(){
+  const s=new Date().getSeconds();
+  if(s!==lastSec){lastSec=s;update();}
+  requestAnimationFrame(loop);
+}
+// 首帧也走 rAF：确保脚本（含跨年动效的依赖）全部求值完成后再执行，
+// 避免跨年瞬间首帧调用 triggerNewYear 触及尚未初始化的变量
+requestAnimationFrame(()=>{ update(); requestAnimationFrame(loop); });
+
+/* =========================================================
+   控制面板交互
+   ========================================================= */
+const panel=document.getElementById("panel");
+document.getElementById("panelToggle").addEventListener("click",()=>{
+  panel.classList.toggle("open");
+});
+document.addEventListener("click",e=>{
+  if(!panel.contains(e.target)&&!e.target.closest(".panel-toggle")){
+    panel.classList.remove("open");
+  }
+});
+
+document.querySelectorAll(".seg").forEach(seg=>{
+  const opt=seg.dataset.opt;
+  seg.querySelectorAll("button").forEach(btn=>{
+    btn.addEventListener("click",()=>{
+      seg.querySelectorAll("button").forEach(b=>b.classList.remove("active"));
+      btn.classList.add("active");
+      const val=btn.dataset.val;
+      if(opt==="theme"){
+        state.theme=val;
+        document.body.setAttribute("data-theme",val);
+      }else if(opt==="hour"){
+        state.hourMode=Number(val);
+        buildDigits();
+        lastDateKey=""; // 强制刷新日期栏
+        update();
+      }else if(opt==="size"){
+        applySizeMode(val);
+        try{localStorage.setItem("fc_size",val);}catch(e){}
+      }
+    });
+  });
+});
+
+/* =========================================================
+   跨年动效：金色闪光 + 标题 + canvas 彩带
+   ========================================================= */
+const fxCanvas=document.getElementById("fx");
+const ctx=fxCanvas.getContext("2d");
+let confettiPieces=[];
+let fxRunning=false;
+
+function resizeCanvas(){
+  fitScale();
+  fxCanvas.width=window.innerWidth;
+  fxCanvas.height=window.innerHeight;
+}
+window.addEventListener("resize",()=>{if(state.sizeMode==="auto")applySizeMode("auto");else resizeCanvas();});
+window.addEventListener("orientationchange",()=>setTimeout(()=>applySizeMode(state.sizeMode),200));
+resizeCanvas();
+(function(){
+  let saved="auto";
+  try{saved=localStorage.getItem("fc_size")||"auto";}catch(e){}
+  state.sizeMode=saved;
+  applySizeMode(saved);
+  document.querySelectorAll('.seg[data-opt="size"] button').forEach(b=>{
+    b.classList.toggle("active", b.dataset.val===saved);
+  });
+})();
+
+function triggerNewYear(){
+  document.getElementById("nyeFlash").classList.add("go");
+  const title=document.getElementById("nyeTitle");
+  title.classList.add("go");
+
+  // 生成彩带
+  const colors=["#ffd700","#ff9d5c","#ff5c8a","#5cd1ff","#7cff8a","#c77dff"];
+  confettiPieces=[];
+  for(let i=0;i<160;i++){
+    confettiPieces.push({
+      x:Math.random()*fxCanvas.width,
+      y:-Math.random()*fxCanvas.height-20,
+      w:8+Math.random()*8,
+      h:12+Math.random()*10,
+      color:colors[Math.floor(Math.random()*colors.length)],
+      vy:2+Math.random()*4,
+      vx:-2+Math.random()*4,
+      rot:Math.random()*360,
+      vr:-6+Math.random()*12,
+      el:null
+    });
+  }
+  fxRunning=true;
+  requestAnimationFrame(drawConfetti);
+
+  setTimeout(()=>{
+    document.getElementById("nyeFlash").classList.remove("go");
+    title.classList.remove("go");
+  },3000);
+  setTimeout(()=>{fxRunning=false;confettiPieces=[];ctx.clearRect(0,0,fxCanvas.width,fxCanvas.height);},5000);
+}
+
+function drawConfetti(){
+  if(!fxRunning)return;
+  ctx.clearRect(0,0,fxCanvas.width,fxCanvas.height);
+  confettiPieces.forEach(p=>{
+    p.y+=p.vy;p.x+=p.vx;p.rot+=p.vr;
+    if(p.y>fxCanvas.height+20){p.y=-20;p.x=Math.random()*fxCanvas.width;}
+    ctx.save();
+    ctx.translate(p.x,p.y);
+    ctx.rotate(p.rot*Math.PI/180);
+    ctx.fillStyle=p.color;
+    ctx.fillRect(-p.w/2,-p.h/2,p.w,p.h);
+    ctx.restore();
+  });
+  requestAnimationFrame(drawConfetti);
+}
+</script>
+</body>
+</html>
