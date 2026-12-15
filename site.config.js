@@ -35,6 +35,7 @@ module.exports = {
     { text: '标签', href: 'tags.html', icon: 'tag' },
     { text: '音乐', href: 'music.html', icon: 'music' },
     { text: '相册', href: 'gallery.html', icon: 'image' },
+    { text: '实用工具', href: 'tools.html', icon: 'tools' },   // ← 新增
     { text: '关于', href: 'about.html', icon: 'user' }
   ],
 
