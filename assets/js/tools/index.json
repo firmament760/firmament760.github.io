@@ -2,11 +2,11 @@
   "_comment": "工具大全😁",
   "tools": [
     {
-      "id": "New Year's Eve Flip Clock",
+      "id": "flipclock",
       "name": "高级感时钟",
       "desc": "具有高级感的时钟，出片就用它！",
-      "icon": "i-code",
-      "file": "跨年翻页时钟.html"
+      "icon": "i-clock",
+      "file": "flipclock.js"
     }
   ]
 }
