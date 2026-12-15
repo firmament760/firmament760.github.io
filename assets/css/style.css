@@ -896,4 +896,182 @@ body[data-slug="music"] .music-embed { display: none !important; }
 .player, .player * {
   writing-mode: horizontal-tb !important;
   text-orientation: mixed !important;
+
+/* ============================================================
+   ★★★ 实用工具页样式（方块列表 + 详情面板）暮色极光基调 ★★★
+   ============================================================ */
+
+/* ---------- 工具网格：方块列表 ---------- */
+.tools-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: var(--gap);
+}
+
+/* 单个工具方块 */
+.tool-card {
+  padding: 1.3rem 1.25rem 1.15rem;
+  display: flex; flex-direction: column; align-items: flex-start; gap: .55rem;
+  cursor: pointer;
+  min-width: 0;
+  outline: none;
+}
+.tool-card:focus-visible { border-color: var(--violet-soft); box-shadow: var(--shadow); }
+
+/* 方块左上角图标 */
+.tool-icon {
+  width: 42px; height: 42px; border-radius: 13px;
+  display: grid; place-items: center;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--violet) 16%, transparent), color-mix(in srgb, var(--teal) 16%, transparent));
+  color: var(--accent);
+  box-shadow: 0 4px 14px var(--glow-1);
+  transition: transform var(--fast);
+}
+.tool-icon svg { width: 20px; height: 20px; }
+.tool-card:hover .tool-icon { transform: scale(1.06) rotate(-3deg); }
+
+.tool-name {
+  font-family: var(--font-serif);
+  font-size: 1.08rem; margin: .2rem 0 0;
+}
+.tool-desc {
+  font-size: .84rem; color: var(--ink-3); line-height: 1.75; margin: 0;
+  display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.tool-open {
+  margin-top: auto; padding-top: .4rem;
+  font-size: .8rem; color: var(--accent);
+  transition: transform var(--fast);
+}
+.tool-card:hover .tool-open { transform: translateX(3px); }
+
+/* ---------- 工具详情面板 ---------- */
+.tool-panel { padding: clamp(1.4rem, 3.5vw, 2.2rem); }
+.tool-panel-head {
+  display: flex; align-items: center; gap: .9rem; flex-wrap: wrap;
+  margin-bottom: .5rem;
+}
+.tool-panel-title {
+  font-family: var(--font-serif);
+  font-size: clamp(1.2rem, 2.4vw, 1.5rem);
+  margin: 0; display: flex; align-items: center; gap: .55rem;
+}
+.tool-panel-title svg { width: 19px; height: 19px; color: var(--accent); }
+.tool-panel-desc { color: var(--ink-2); font-size: .9rem; margin: 0 0 1.4rem; }
+.tool-panel-foot {
+  margin: 1.6rem 0 0; padding-top: 1rem;
+  border-top: 1px solid var(--line-2);
+  font-size: .78rem; color: var(--ink-3);
+}
+.tool-back {
+  padding: .4rem .85rem; border-radius: 99px; cursor: pointer;
+  border: 1px solid var(--line); background: transparent;
+  color: var(--ink-2); font-size: .82rem; font-family: inherit;
+  transition: all var(--fast);
+}
+.tool-back:hover { color: var(--ink); border-color: var(--ink-3); transform: translateX(-2px); }
+
+/* 工具本体容器 */
+.tool-panel-body { display: block; }
+.tool-panel-body > * { max-width: 100%; }
+
+/* ---------- 工具内表单控件 ---------- */
+.tool-label {
+  display: block; font-size: .8rem; color: var(--ink-3);
+  letter-spacing: .5px; margin: 0 0 .45rem;
+}
+.tool-panel-body textarea,
+.tool-panel-body input[type="text"],
+.tool-panel-body select {
+  width: 100%;
+  font-family: var(--font-mono);
+  font-size: .88rem; line-height: 1.7;
+  color: var(--ink);
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: .7rem .85rem;
+  outline: none;
+  transition: border-color var(--fast), box-shadow var(--fast);
+  min-height: 96px; resize: vertical;
+}
+.tool-panel-body input[type="text"] { min-height: 0; }
+.tool-panel-body select { min-height: 0; cursor: pointer; font-family: var(--font-sans); }
+.tool-panel-body textarea:focus,
+.tool-panel-body input[type="text"]:focus,
+.tool-panel-body select:focus {
+  border-color: var(--violet-soft);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--violet) 14%, transparent);
+}
+
+/* 按钮行 */
+.tool-actions {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .5rem;
+  margin: .9rem 0 1.15rem;
+}
+.tool-actions .btn { padding: .5rem 1.05rem; font-size: .85rem; }
+.tool-actions select {
+  width: auto; min-width: 110px; padding: .5rem .7rem; font-size: .85rem;
+}
+.tool-inline {
+  display: inline-flex; align-items: center; gap: .4rem;
+  font-size: .82rem; color: var(--ink-3);
+}
+
+/* 结果输出区 */
+.tool-panel-body pre {
+  margin: 0;
+  padding: 1rem 1.1rem;
+  min-height: 90px; max-height: 420px; overflow: auto;
+  font-family: var(--font-mono);
+  font-size: .84rem; line-height: 1.75;
+  color: var(--ink);
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  white-space: pre-wrap; word-break: break-all;
+}
+
+/* 提示行 */
+.tool-tip {
+  font-size: .8rem; color: var(--ink-3); line-height: 1.8;
+  margin: .7rem 0 0;
+}
+.tool-tip[data-ok="1"] { color: var(--teal); }
+.tool-tip[data-ok="0"] { color: var(--blush); }
+.tool-panel-body code {
+  font-family: var(--font-mono); font-size: .82em;
+  padding: .12em .4em; border-radius: 5px;
+  background: var(--paper-3); color: var(--violet);
+  border: 1px solid var(--line-2);
+}
+
+/* ---------- 二维码输出 ---------- */
+.qr-out {
+  display: flex; flex-direction: column; align-items: center; gap: .7rem;
+  padding: 1.1rem;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--paper-2);
+}
+.qr-out canvas {
+  background: #fff;
+  border-radius: 10px;
+  padding: 8px;
+  box-shadow: var(--shadow-sm);
+  max-width: 100%; height: auto;
+}
+
+/* ---------- 窄屏适配 ---------- */
+@media (max-width: 560px) {
+  .tools-grid { grid-template-columns: 1fr; }
+  .tool-actions { gap: .4rem; }
+  .tool-actions .btn { flex: 1 1 auto; justify-content: center; }
+}
+
+/* ---------- 打印时隐藏工具交互区 ---------- */
+@media print {
+  .tool-actions, .tool-back, .tool-panel-foot { display: none !important; }
+}
 }
