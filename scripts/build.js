@@ -180,18 +180,28 @@ function buildGalleryPage() {
   return tpl.page({ title: '相册', depth: 0, canonical: 'gallery.html', body });
 }
 
-/* ========== ★★★ 新增：实用工具页 ★★★ ========== */
+/* ========== ★★★ 实用工具页：读 tools/index.json 注入清单 ★★★ ========== */
 function buildToolsPage() {
+  let manifest = { tools: [] };
+  try {
+    const raw = fs.readFileSync(path.join(ROOT, 'assets/js/tools/index.json'), 'utf8');
+    manifest = JSON.parse(raw);
+    if (!Array.isArray(manifest.tools)) manifest.tools = [];
+    log('已加载工具清单：' + manifest.tools.length + ' 个');
+  } catch (e) {
+    warn('读取 assets/js/tools/index.json 失败：' + e.message + '（工具页会是空的）');
+  }
   const body = `
   ${tpl.pageHead('', { crumb: '实用工具', title: '实用工具', desc: '一堆纯前端小工具，不依赖服务器，数据不上传，关掉页面就清空。点开即用。' })}
   <section class="section" style="padding-top:2rem">
     <div class="wrap">
       <div class="tools-grid" id="toolsGrid"></div>
     </div>
-  </section>`;
+  </section>
+  <script>window.TOOLS_MANIFEST = ${JSON.stringify(manifest)};</script>`;
   return tpl.page({ title: '实用工具', depth: 0, canonical: 'tools.html', body });
 }
-/* ========== ★★★ 新增结束 ★★★ ========== */
+/* ========== ★★★ 结束 ★★★ ========== */
 
 function buildAboutPage() {
   const body = `
