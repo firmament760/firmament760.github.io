@@ -2,8 +2,8 @@
 /* =========================================================
  *  build.js —— 把 posts/*.md 编译成纯静态站点
  *  产物：
- *    index.html / archives.html / tags.html / music.html / gallery.html / about.html / 404.html
- *    gallery.html / about.html / 404.html / post/*.html
+ *    index.html / archives.html / tags.html / music.html / gallery.html / tools.html / about.html / 404.html
+ *    post/*.html
  *    assets/js/posts-data.js  文章数据（前端渲染）
  *    assets/js/site-data.js   配置注入
  *    search-index.json / feed.xml / sitemap.xml
@@ -180,6 +180,19 @@ function buildGalleryPage() {
   return tpl.page({ title: '相册', depth: 0, canonical: 'gallery.html', body });
 }
 
+/* ========== ★★★ 新增：实用工具页 ★★★ ========== */
+function buildToolsPage() {
+  const body = `
+  ${tpl.pageHead('', { crumb: '实用工具', title: '实用工具', desc: '一堆纯前端小工具，不依赖服务器，数据不上传，关掉页面就清空。点开即用。' })}
+  <section class="section" style="padding-top:2rem">
+    <div class="wrap">
+      <div class="tools-grid" id="toolsGrid"></div>
+    </div>
+  </section>`;
+  return tpl.page({ title: '实用工具', depth: 0, canonical: 'tools.html', body });
+}
+/* ========== ★★★ 新增结束 ★★★ ========== */
+
 function buildAboutPage() {
   const body = `
   ${tpl.pageHead('', { crumb: '关于', title: '关于这里', desc: '' })}
@@ -205,6 +218,7 @@ function buildAboutPage() {
         <li><b>评论</b>：giscus（GitHub Discussions），登录 GitHub 就能留言，数据存在你自己的仓库里。</li>
         <li><b>主题</b>：右上角可切深色「夜航」模式，会记住选择；也跟随系统偏好。</li>
         <li><b>音乐</b>：自托管音频播放器在页底，翻页不中断；正文用 <code>:::music 0</code> 就能插一首歌。</li>
+        <li><b>工具</b>：<a href="tools.html">实用工具</a>全是纯前端实现，不上传任何数据。</li>
         <li><b>搜索</b>：全站离线索引，Ctrl / ⌘ + K 唤起，不依赖任何搜索服务。</li>
         <li><b>订阅</b>：<a href="feed.xml">RSS</a> 随时可得。</li>
       </ul>
@@ -356,7 +370,8 @@ ${items}
 }
 function sitemap(posts) {
   const site = cfg.siteUrl.replace(/\/$/, '');
-  const pages = ['index.html', 'archives.html', 'tags.html', 'music.html', 'gallery.html', 'about.html']
+  /* ★ 改动：pages 里加了 tools.html */
+  const pages = ['index.html', 'archives.html', 'tags.html', 'music.html', 'gallery.html', 'tools.html', 'about.html']
     .map(u => `  <url><loc>${site}/${u}</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>`);
   const ps = posts.filter(p => !p.draft).map(p =>
     `  <url><loc>${site}/${p.url}</loc><lastmod>${new Date(p.updated || p.date).toISOString().slice(0, 10)}</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>`);
@@ -449,9 +464,10 @@ async function main() {
   await write(path.join(OUT, 'tags.html'), buildTagsPage());
   await write(path.join(OUT, 'music.html'), buildMusicPage(posts));
   await write(path.join(OUT, 'gallery.html'), buildGalleryPage());
+  await write(path.join(OUT, 'tools.html'), buildToolsPage());     /* ★ 新增 */
   await write(path.join(OUT, 'about.html'), buildAboutPage());
   await write(path.join(OUT, '404.html'), build404Page());
-  ok('生成页面：首页 / 归档 / 标签 / 音乐 / 相册 / 关于 / 404');
+  ok('生成页面：首页 / 归档 / 标签 / 音乐 / 相册 / 工具 / 关于 / 404');
 
   for (const p of pub) {
     await write(path.join(OUT, 'post', p.slug + '.html'), buildPostPage(p));
