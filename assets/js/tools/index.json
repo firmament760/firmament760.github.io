@@ -1,6 +1,12 @@
 {
-  "_comment": "工具清单。加工具：丢一个 js 文件，在这里追加一项即可。",
+  "_comment": "工具大全😁",
   "tools": [
-    { "id": "qrcode",    "name": "二维码生成",     "desc": "文字/网址画成二维码，纯前端绘制不调接口。",     "icon": "i-qr",     "file": "qrcode.js" }
+    {
+      "id": "New Year's Eve Flip Clock",
+      "name": "高级感时钟",
+      "desc": "具有高级感的时钟，出片就用它！",
+      "icon": "i-code",
+      "file": "跨年翻页时钟.html"
+    }
   ]
 }
