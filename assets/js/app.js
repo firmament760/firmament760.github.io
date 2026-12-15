@@ -1,7 +1,8 @@
 /* =========================================================
- *  app.js —— 列表页 / 文章页渲染
+ *  app.js —— 列表页 / 列表页 / 文章页渲染
  *  数据来源：构建产物 assets/js/posts-data.js（window.POSTS）
  *  支持：分页、标签筛选、归档时间线、TOC、音乐卡片、giscus 评论、上下篇、灯箱
+ *        实用工具（工具本体在 assets/js/tools/*.js，本文件只做按需加载器）★
  * ========================================================= */
 (function () {
   'use strict';
@@ -376,7 +377,7 @@
   function renderGallery() {
     const g = $('#gallery'); if (!g) return;
     const photos = (window.PHOTOS || []).map((ph, i) => ({
-      src: base + ph.src.replace(/^\.?\//, ''),
+      src: base + String(ph.src || '').replace(/^\.?\//, ''),
       cap: ph.cap || '',
       alt: ph.alt || ph.cap || '照片 ' + (i + 1)
     }));
@@ -388,6 +389,81 @@
       </figure>`).join('');
     window.BLOG.initReveal && window.BLOG.initReveal();
   }
+
+  /* =========================================================
+   *  ★★★ 新增：实用工具页（只做方块列表 + 按需加载，工具本体在 assets/js/tools/*.js）
+   *  工具文件约定：window.TOOLS['id'] = { title, render(root) }
+   * ========================================================= */
+  function renderToolsPage() {
+    const grid = $('#toolsGrid'); if (!grid) return;
+    const manifest = (window.TOOLS_MANIFEST && window.TOOLS_MANIFEST.tools) || [];
+    const toolsDir = (cfg().toolsDir || 'assets/js/tools/');
+    const cache = {};
+
+    /* 列表视图：一个小方块一个工具 */
+    function listView() {
+      if (!manifest.length) { grid.innerHTML = empty('还没有登记工具'); return; }
+      grid.innerHTML = manifest.map((t, i) => `
+        <article class="card tool-card hover-lift reveal" data-tool="${esc(t.id)}" data-delay="${(i % 4) * 70}"
+                 tabindex="0" role="button" aria-label="打开${esc(t.name || t.id)}">
+          <div class="tool-icon">${svg(t.icon || 'i-code')}</div>
+          <h3 class="tool-name">${esc(t.name || t.id)}</h3>
+          <p class="tool-desc">${esc(t.desc || '')}</p>
+          <span class="tool-open">打开 →</span>
+        </article>`).join('');
+      window.BLOG.initReveal && window.BLOG.initReveal();
+    }
+
+    /* 详情视图：点开才加载对应 js */
+    function openView(id) {
+      const t = manifest.find(x => x.id === id); if (!t) return;
+      grid.innerHTML = `
+        <div class="card tool-panel reveal">
+          <div class="tool-panel-head">
+            <button class="tool-back" type="button" id="toolBack">← 返回工具列表</button>
+            <h2 class="tool-panel-title">${svg(t.icon || 'i-code')}${esc(t.name || t.id)}</h2>
+          </div>
+          <p class="tool-panel-desc">${esc(t.desc || '')}</p>
+          <div class="tool-panel-body" id="toolBody"><p class="tool-tip">加载中…</p></div>
+          <p class="tool-panel-foot">全程在浏览器本地运行，不上传、不记录、不联网。</p>
+        </div>`;
+      window.BLOG.initReveal && window.BLOG.initReveal();
+      const body = grid.querySelector('#toolBody');
+      grid.querySelector('#toolBack').addEventListener('click', () => {
+        listView(); history.replaceState(null, '', 'tools.html');
+      });
+
+      const boot = () => {
+        const mod = window.TOOLS && window.TOOLS[id];
+        if (!mod || typeof mod.render !== 'function') {
+          body.innerHTML = '<p class="tool-tip">❌ 工具没导出 render()：' + esc(t.file) + '</p>'; return;
+        }
+        try { body.innerHTML = ''; mod.render(body); }
+        catch (err) { body.innerHTML = '<p class="tool-tip">❌ 工具运行出错：' + esc(err.message || err) + '</p>'; }
+      };
+      if (cache[id]) return boot();
+      if (window.TOOLS && window.TOOLS[id]) { cache[id] = 1; return boot(); }
+      const s = document.createElement('script');
+      s.src = base + toolsDir + t.file;
+      s.onload = () => { cache[id] = 1; boot(); };
+      s.onerror = () => { body.innerHTML = '<p class="tool-tip">❌ 找不到工具文件 <code>' + esc(toolsDir + t.file) + '</code></p>'; };
+      document.head.appendChild(s);
+    }
+
+    grid.addEventListener('click', (e) => {
+      const c = e.target.closest('.tool-card'); if (!c) return;
+      openView(c.dataset.tool); history.replaceState(null, '', 'tools.html#' + c.dataset.tool);
+    });
+    grid.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const c = e.target.closest('.tool-card'); if (!c) return;
+      e.preventDefault(); openView(c.dataset.tool); history.replaceState(null, '', 'tools.html#' + c.dataset.tool);
+    });
+
+    const h = decodeURIComponent((location.hash || '').replace('#', ''));
+    if (h && manifest.some(t => t.id === h)) openView(h); else listView();
+  }
+  /* ========== ★★★ 工具页结束 ★★★ ========== */
 
   function empty(text) {
     return `<div class="empty-state"><div class="big">${esc(text)}</div><div>写点什么放进来吧 ✨</div></div>`;
@@ -402,6 +478,7 @@
     renderPost();
     renderMusicPage();
     renderGallery();
+    renderToolsPage();   /* ★ 新增 */
     renderComments();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
