@@ -7,6 +7,13 @@
       "desc": "具有高级感的时钟，出片就用它！",
       "icon": "i-clock",
       "file": "flipclock.js"
+    },
+    {
+      "id": "lens-lab",
+      "name": "凸透镜成像规律演示",
+      "desc": "拖动蜡烛和透镜，像的变化实时可见，不用再背表。",
+      "icon": "i-flask",
+      "file": "lens-lab.js"
     }
   ]
 }
