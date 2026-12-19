@@ -494,6 +494,8 @@ const C = {
          passSha:'0c469ee79e8c4e48f7f14205e5d9715b5248bfacee525c0318cb9d1d98e1869f',
          site:'https://firmament760.github.io' }
 };
+window.diagSha=()=>API.diag();
+window.APIx=API;
 
 /* =============================================================
    §02  工具函数
@@ -574,10 +576,50 @@ const API={
   },
   /* 写文件：sha 传 null 为新建 */
   async put(p,content,msg,sha){
+    const url='/repos/'+C.owner+'/'+C.repo+'/contents/'+p;
+    /* 健壮写入：sha 缺失时自动补取；仍失败则给出可执行的排查信息 */
+    if(!sha){
+      try{ const j=await gh(url+'?ref='+C.branch); sha=j.sha||null; }
+      catch(e){ if(e.status!==404&&e.status!==409) throw e; }
+    }
     const b={message:msg,content:b64u(content),branch:C.branch};
     if(sha) b.sha=sha;
-    return gh('/repos/'+C.owner+'/'+C.repo+'/contents/'+p,{method:'PUT',
-      headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
+    try{
+      return await gh(url,{method:'PUT',
+        headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
+    }catch(e){
+      if(/sha/.test(e.message||'')){
+        let cur='unknown';
+        try{ const j=await gh(url+'?ref='+C.branch); cur=j.sha||'none'; }catch(_){ cur='读取失败'; }
+        let head='unknown';
+        try{ const r=await gh('/repos/'+C.owner+'/'+C.repo+'/git/refs/heads/'+C.branch); head=r.object.sha; }catch(_){}
+        throw new Error('提交被拒（sha）。
+路径: '+p+'
+分支: '+C.branch+'
+本地sha: '+(sha||'(空)')+'
+线上sha: '+cur+'
+分支HEAD: '+head+'
+
+排查：1) Token 是否 classic 且勾选 repo；2) 分支名是否正确；3) 控制台跑 diagSha()');
+      }
+      throw e;
+    }
+  },
+  /* 诊断：对比本地缓存 sha 与线上真实 sha */
+  async diag(p){
+    p=p||C.paths.announce;
+    const url='/repos/'+C.owner+'/'+C.repo+'/contents/'+p;
+    let local='(未取)', online='(读取失败)', size='-', head='-';
+    try{ local=Ann.sha||'(空)'; }catch(e){}
+    try{ const j=await gh(url+'?ref='+C.branch); online=j.sha||'(无)'; size=(j.size!=null?j.size+'B':'-'); }catch(e){ online='HTTP '+e.status+' '+e.message; }
+    try{ const r=await gh('/repos/'+C.owner+'/'+C.repo+'/git/refs/heads/'+C.branch); head=r.object.sha; }catch(e){ head='HTTP '+e.status; }
+    console.log('%c[诊断] '+p,'color:#0cf;font-weight:bold');
+    console.log('  分支        :', C.branch, ' HEAD =', head);
+    console.log('  本地缓存 sha:', local);
+    console.log('  线上真实 sha:', online, ' 大小:', size);
+    console.log('  Token 前缀  :', TK? TK.slice(0,7)+'...' : '(未加载)');
+    console.log(local===online&&local!=='(空)' ? '%c  ✅ 一致，可以提交' : '%c  ⚠️ 不一致，提交会被 422 拒绝','color:#f93');
+    return {local,online,head};
   },
   async del(p,msg,sha){
     return gh('/repos/'+C.owner+'/'+C.repo+'/contents/'+p,{method:'DELETE',
