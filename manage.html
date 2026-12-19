@@ -253,6 +253,33 @@ textarea.inp{resize:vertical;min-height:60px;line-height:1.6}
   border-top-color:transparent;border-radius:50%;animation:sp .7s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
 
+/* ==== 歌单播放模式标记 ==== */
+.tag-ext,.tag-loc{display:inline-block;font-size:11px;line-height:1.5;padding:1px 6px;
+  border-radius:4px;margin-right:4px;vertical-align:middle;cursor:default;white-space:nowrap}
+.tag-ext{background:rgba(255,170,0,.15);color:#f0b400;border:1px solid rgba(255,170,0,.3)}
+.tag-loc{background:rgba(0,200,150,.13);color:#2ec4a0;border:1px solid rgba(0,200,150,.28)}
+/* ==== 文章插入图片面板 ==== */
+#ins-wrap{margin-top:8px}
+#ins-list{max-height:260px;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));
+  gap:6px;padding:6px;background:rgba(0,0,0,.2);border:1px solid var(--bd,#333);border-radius:6px}
+#ins-list .it{position:relative;aspect-ratio:1/1;overflow:hidden;border-radius:4px;cursor:pointer;
+  border:2px solid transparent;background:rgba(255,255,255,.04)}
+#ins-list .it:hover{border-color:#4da3ff}
+#ins-list .it.on{border-color:#2ec4a0;box-shadow:0 0 0 2px rgba(46,196,160,.25)}
+#ins-list .it img{width:100%;height:100%;object-fit:cover;display:block}
+#ins-list .it span{position:absolute;left:0;right:0;bottom:0;font-size:9px;line-height:1.3;
+  padding:1px 3px;background:rgba(0,0,0,.66);color:#ddd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ins-bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.ins-bar .inp{flex:1;min-width:90px}
+#ins-prev{font-size:11px;color:#8ab4f8;word-break:break-all;margin-top:5px;min-height:15px}
+/* ==== 外链播放按钮 ==== */
+.mup .mup-n{font-size:12px;opacity:.75;margin-top:6px;line-height:1.5}
+.mup .mup-d{font-style:normal;font-size:11px;opacity:.6;margin-left:6px}
+.mup-go{display:block;text-align:center;padding:9px 10px;margin-top:6px;border-radius:6px;
+  background:linear-gradient(135deg,#f0b400,#ff9800);color:#231a00!important;
+  font-weight:600;font-size:13px;text-decoration:none!important}
+.mup-go:hover{filter:brightness(1.08)}
+.mup.ext .mup-h{padding-bottom:2px}
 </style>
 </head>
 <body>
@@ -344,7 +371,37 @@ textarea.inp{resize:vertical;min-height:60px;line-height:1.6}
             <div class="fld" style="flex:1"><label>日期</label><input class="inp" type="date" id="p-d"></div>
             <div class="fld" style="flex:1"><label>标签（逗号分隔）</label><input class="inp" id="p-g" placeholder="前端, 随笔"></div>
           </div>
-          <div class="fld"><label>正文</label><textarea class="inp" id="p-c" rows="10" placeholder="Markdown 正文"></textarea></div>
+          <div class="fld"><label>正文</label>
+        <div class="ins-box" style="margin-bottom:6px;display:flex;gap:5px;flex-wrap:wrap">
+          <button class="mini" onclick="Ins.toggle()">🖼 插入图片</button>
+          <button class="mini" onclick="Ins.at('link')">🔗 链接</button>
+          <button class="mini" onclick="Ins.at('code')">`<>代码</button>
+          <button class="mini" onclick="Ins.at('img')">🖼![图]</button>
+          <button class="mini" onclick="Ins.at('table')">▦ 表格</button>
+          <span class="hint" style="margin:0 0 0 auto">选中文字再点按钮可包裹</span>
+        </div>
+        <div id="ins-wrap" style="display:none">
+          <div class="ins-bar">
+            <input class="inp" id="ins-q" placeholder="搜索图片…" oninput="Ins.render()">
+            <select class="inp" id="ins-size" style="max-width:104px" onchange="Ins.upd()">
+              <option value="">原始尺寸</option>
+              <option value="600">宽 600</option>
+              <option value="800" selected>宽 800</option>
+              <option value="1000">宽 1000</option>
+            </select>
+            <label class="hint" style="margin:0;white-space:nowrap">
+              <input type="checkbox" id="ins-caption" checked onchange="Ins.upd()"> 带图注
+            </label>
+            <button class="mini" onclick="Ins.pick()">↺ 刷新</button>
+          </div>
+          <div id="ins-list"></div>
+          <div id="ins-prev"></div>
+          <div style="margin-top:6px;display:flex;gap:5px">
+            <button class="btn pri" style="flex:1" onclick="Ins.insert()">⬇ 插入到正文光标处</button>
+            <button class="btn" onclick="Ins.close()">收起</button>
+          </div>
+        </div>
+        <textarea class="inp" id="p-c" rows="10" placeholder="Markdown 正文"></textarea></div>
           <div class="row">
             <button class="btn pri" onclick="Post.create()">📄 提交新文章</button>
             <button class="btn" onclick="Post.draft()">💾 存草稿</button>
@@ -367,6 +424,7 @@ textarea.inp{resize:vertical;min-height:60px;line-height:1.6}
           <pre id="mu-diag" style="display:none;margin:8px 0;padding:10px;background:#0b1220;border:1px solid #1e3a5f;border-radius:6px;color:#7dd3fc;font:12px/1.6 Consolas,Menlo,monospace;white-space:pre-wrap;max-height:340px;overflow:auto"></pre>
           <div class="row" style="margin-top:9px">
             <button class="btn" onclick="Music.add()">＋ 添加歌曲</button>
+          <button class="btn" onclick="Music.addExt()" title="不存音频文件，点播放跳转平台">🔗 加外链曲</button>
             <button class="btn pri" onclick="Music.save()">💾 保存歌单</button>
             <button class="btn gh" onclick="Music.load()">↺ 重新拉取</button>
             <button class="btn gh" onclick="Music.diag()">🔍 诊断</button>
@@ -1011,27 +1069,93 @@ const Music={
     $('mu-list').innerHTML=this.arr.map((s,i)=>
       '<div class="li"><span class="badge num">'+(i+1)+'</span><div class="g">'+
       '<div class="t">'+esc(s.name||s.title||'未命名')+'</div>'+
-      '<div class="s">'+esc(s.artist||s.singer||'—')+(s.url?' · '+esc(s.url):'')+'</div></div>'+
-      '<div class="act"><button class="mini" onclick="Music.up('+i+')">↑</button>'+
+      '<div class="s">'+esc(s.artist||s.singer||'—')+
+        (s.url?' · '+(Music.isExt(s.url)?esc(s.platform||Music.platOf(s.url)):esc(s.url)):'')+
+        (s.note?' · 💬':'')+(s.duration?' · '+esc(s.duration):'')+'</div></div>'+
+      '<div class="act"><span class="'+(Music.isExt(s.url)?'tag-ext':'tag-loc')+'" title="'+
+        (Music.isExt(s.url)?'外链模式：点播放跳转平台':'本地音频：站内播放')+'">'+
+        (Music.isExt(s.url)?'🔗':'📀')+'</span>'+
+      '<button class="mini" onclick="Music.up('+i+')">↑</button>'+
       '<button class="mini" onclick="Music.edit('+i+')">改</button>'+
       '<button class="mini d" onclick="Music.rm('+i+')">删</button></div></div>').join('');
   },
+  /* ===== 播放模式：本地音频 vs 外链跳转 ===== */
+  EXT:[/^https?:\/\//i],
+  PLAT:[[/y\.qq\.com|qqmusic/i,'QQ音乐'],[/music\.163\.com|netease/i,'网易云音乐'],
+        [/bilibili\.com|b23\.tv/i,'哔哩哔哩'],[/xiami\.com/i,'虾米音乐'],
+        [/kugou\.com/i,'酷狗音乐'],[/kuwo\.cn/i,'酷我音乐'],[/spotify\.com/i,'Spotify'],
+        [/music\.apple\.com/i,'Apple Music'],[/youtube\.com|youtu\.be/i,'YouTube']],
+  isExt(u){ if(!u) return false; const t=String(u);
+    if(/^(assets?|\.?\/|posts?\/)/i.test(t)) return false;
+    return /^https?:\/\//i.test(t); },
+  platOf(u){ const h=String(u||'');
+    for(let i=0;i<this.PLAT.length;i++){ if(this.PLAT[i][0].test(h)) return this.PLAT[i][1]; }
+    try{ return new URL(h).hostname.replace(/^www\./,''); }catch(e){ return '平台'; } },
+  onModeChange(){
+    const m=$('e-m')?$('e-m').value:'local';
+    const ex=(m==='external');
+    const u=$('e-u'),lab=$('e-u-lab'),hint=$('e-m-hint'),wp=$('e-plat-wrap');
+    if(lab) lab.textContent=ex?'歌曲页链接':'音频地址';
+    if(u) u.placeholder=ex?'https://y.qq.com/n/ryqq/songDetail/xxxx':'assets/music/xxx.mp3';
+    if(hint) hint.textContent=ex
+      ?'外链模式：站点不托管音频文件，点播放新标签打开平台页面，规避版权风险'
+      :'本地模式：站内直接播放，音频文件需在仓库内（mp3 等）';
+    if(wp) wp.style.display=ex?'':'none';
+    /* 切换时把已有值做一次智能转换，省得手改 */
+    if(u){ const v=u.value.trim();
+      if(ex && v && !this.isExt(v)) u.dataset.bk=v;
+      if(!ex && this.isExt(v)){ u.value=(u.dataset.bk&&!this.isExt(u.dataset.bk))?u.dataset.bk:''; }
+      else if(ex && !v && u.dataset.bk && !this.isExt(u.dataset.bk)){ u.value=u.dataset.bk; }
+    }
+  },
   add(){ this.arr.push({name:'新歌曲',artist:'',url:'',cover:''}); this.render(); },
+  /* 快捷添加外链曲：不往仓库塞音频，点播放跳平台 */
+  addExt(){
+    const u=(prompt('粘贴歌曲页链接（QQ音乐 / 网易云 / B站 等）：','https://y.qq.com/n/ryqq/songDetail/')||'').trim();
+    if(!u) return;
+    if(!/^https?:\/\//i.test(u)){ toast('请填完整 http(s) 链接','warn'); return; }
+    let host=''; try{ host=new URL(u).hostname.replace(/^www\./,''); }catch(e){}
+    this.arr.push({name:'新歌曲（外链）',artist:'',url:u,
+      platform:this.platOf(u),cover:''});
+    this.render();
+    toast('已加外链曲（'+host+'），点「改」补全歌名歌手','ok');
+  },
   up(i){ if(i>0){ const t=this.arr[i]; this.arr[i]=this.arr[i-1]; this.arr[i-1]=t; this.render(); } },
   rm(i){ confirmDo('删掉「'+(this.arr[i].name||'')+'」？',()=>{ this.arr.splice(i,1); this.render(); }); },
   edit(i){
     const s=this.arr[i]||{};
-    const h='<div class="fld"><label>歌名</label><input class="inp" id="e-n" value="'+esc(s.name||s.title||'')+'"></div>'+
+    const mode=s.url&&Music.isExt(s.url)?'external':'local';
+    const h='<div class="fld"><label>播放模式</label>'+
+      '<select class="inp" id="e-m" onchange="Music.onModeChange()">'+
+        '<option value="local"'+(mode==='local'?' selected':'')+'>📀 本地音频（mp3/仓库文件，站内播放）</option>'+
+        '<option value="external"'+(mode==='external'?' selected':'')+'>🔗 外链跳转（不存音频，跳平台收听）</option>'+
+      '</select>'+
+      '<div class="hint" style="margin:4px 0 0" id="e-m-hint">'+
+        (mode==='external'?'外链模式：站点不托管音频文件，点播放新标签打开平台页面，规避版权风险':'本地模式：站内直接播放，音频文件需在仓库内（mp3 等）')+
+      '</div></div>'+
+      '<div class="fld"><label>歌名</label><input class="inp" id="e-n" value="'+esc(s.name||s.title||'')+'"></div>'+
       '<div class="fld"><label>歌手</label><input class="inp" id="e-a" value="'+esc(s.artist||s.singer||'')+'"></div>'+
-      '<div class="fld"><label>音频地址</label><input class="inp" id="e-u" value="'+esc(s.url||s.src||'')+'"></div>'+
+      '<div class="fld"><label id="e-u-lab">'+(mode==='external'?'歌曲页链接':'音频地址')+'</label>'+
+        '<input class="inp" id="e-u" value="'+esc(s.url||s.src||'')+'" placeholder="'+
+        (mode==='external'?'https://y.qq.com/n/ryqq/songDetail/xxxx':'assets/music/xxx.mp3')+'"></div>'+
+      '<div class="fld" id="e-plat-wrap"'+(mode==='external'?'':' style="display:none"')+'><label>平台名称（外链按钮上显示）</label>'+
+        '<input class="inp" id="e-plat" value="'+esc(s.platform||'')+'" placeholder="QQ音乐 / 网易云音乐 / 哔哩哔哩"></div>'+
       '<div class="fld"><label>封面</label><input class="inp" id="e-c" value="'+esc(s.cover||'')+'"></div>'+
+      '<div class="fld"><label>备注 / 提问（可选）</label><input class="inp" id="e-note" value="'+esc(s.note||'')+'" placeholder="显示在播放器下方"></div>'+
+      '<div class="fld"><label>时长（可选）</label><input class="inp" id="e-dur" value="'+esc(s.duration||'')+'" placeholder="03:42"></div>'+
       '<button class="btn pri" onclick="Music.saveEdit('+i+')">保存</button>';
     $('dlg-t').textContent='编辑歌曲'; $('dlg-b').innerHTML=h; $('mask').classList.add('on');
   },
   saveEdit(i){
+    const u=$('e-u').value.trim();
     this.arr[i]=Object.assign({},this.arr[i],
       {name:$('e-n').value.trim(),artist:$('e-a').value.trim(),
-       url:$('e-u').value.trim(),cover:$('e-c').value.trim()});
+       url:u,cover:$('e-c').value.trim(),
+       note:$('e-note')?$('e-note').value.trim():($('e-note')?'':(this.arr[i].note||'')),
+       duration:$('e-dur')?$('e-dur').value.trim():(this.arr[i].duration||''),
+       platform:$('e-plat')?$('e-plat').value.trim():''});
+    /* 外链曲不应带本地音频标记 */
+    if(this.arr[i].url&&this.isExt(this.arr[i].url)){ delete this.arr[i].local; }
     UI.closeDlg(); this.render();
   },
   save(){
@@ -1042,6 +1166,111 @@ const Music={
         toast('已提交，约 1 分钟生效','ok'); await this.load();
       });
     });
+  }
+};
+
+
+/* =============================================================
+   §11.5 文章编辑器：图片选择器（选完直接插正文，不用来回复制）
+   ============================================================= */
+const Ins={
+  files:[], picked:null, pos:0, loaded:false,
+  DIRS:['assets/img','assets/images','assets','public'],
+  EXTS:['.png','.jpg','.jpeg','.webp','.gif','.svg','.avif'],
+  isImg(n){ const t=String(n||'').toLowerCase();
+    return this.EXTS.some(e=>t.indexOf(e)===t.length-e.length); },
+  cdn(u){ const b=(C.site&&C.site.url?String(C.site.url):'').replace(/\/+$/,'');
+    if(/^https?:\/\//i.test(u)) return u;
+    return b+'/'+String(u).replace(/^\/+/,''); },
+  toggle(){ const w=$('ins-wrap'); if(!w) return;
+    if(w.style.display==='none'){ this.open(); } else { this.close(); } },
+  open(){ const w=$('ins-wrap'); if(!w) return;
+    w.style.display='block'; this.pos=($('p-c')?$('p-c').selectionStart:0)||0;
+    if(!this.loaded) this.pick(); else this.render(); },
+  close(){ const w=$('ins-wrap'); if(w) w.style.display='none';
+    this.picked=null; this.render(); },
+  async pick(){
+    const L=$('ins-list'); if(!L) return;
+    L.innerHTML='<div class="empty" style="grid-column:1/-1">扫描中…</div>';
+    this.loaded=true;
+    try{
+      let all=[];
+      for(let i=0;i<this.DIRS.length;i++){
+        try{ const arr=await (typeof Media!=='undefined'&&Media.walk
+                ? Media.walk(this.DIRS[i],[],0) : API.list(this.DIRS[i]));
+          (arr||[]).forEach(f=>{ const pp=f.path||f.name||'';
+            if(f.type==='dir') return;
+            if(this.isImg(pp)) all.push({path:pp,name:(pp.split('/').pop()||pp),
+              size:f.size||0,sha:f.sha||''}); });
+        }catch(e){}
+      }
+      const seen={}; this.files=[];
+      all.forEach(f=>{ if(!seen[f.path]){ seen[f.path]=1; this.files.push(f); } });
+      this.files.sort((a,b)=>String(a.path).localeCompare(String(b.path)));
+      if(!this.files.length){ L.innerHTML='<div class="empty" style="grid-column:1/-1">'+
+        '没扫到图片。可在「媒体库」先上传，或检查图片是否在 assets 目录内</div>'; return; }
+      this.render();
+    }catch(e){
+      L.innerHTML='<div class="empty" style="grid-column:1/-1">读取失败：'+esc(e.message||e)+'</div>';
+    }
+  },
+  render(){
+    const L=$('ins-list'); if(!L) return;
+    const q=($('ins-q')?$('ins-q').value:'').trim().toLowerCase();
+    let a=this.files;
+    if(q) a=a.filter(f=>(f.name+' '+f.path).toLowerCase().indexOf(q)>=0);
+    if(!a.length){ L.innerHTML='<div class="empty" style="grid-column:1/-1">没有匹配的图片</div>'; return; }
+    L.innerHTML=a.slice(0,120).map(f=>{
+      const i=this.files.indexOf(f);
+      return '<div class="it'+(this.picked===i?' on':'')+'" onclick="Ins.sel('+i+')" title="'+esc(f.path)+'">'+
+        '<img src="'+esc(this.cdn(f.path))+'" alt="'+esc(f.name)+'" loading="lazy">'+
+        '<span>'+esc(f.name)+'</span></div>';
+    }).join('')+(a.length>120?'<div class="empty" style="grid-column:1/-1">仅显示前 120 张，用搜索缩小范围</div>':'');
+    this.upd();
+  },
+  sel(i){ this.picked=i; this.render(); },
+  md(f){
+    const w=($('ins-size')?$('ins-size').value:'');
+    const cap=$('ins-caption')?$('ins-caption').checked:true;
+    const alt=(f.name||'图片').replace(/\.[^.]+$/,'').replace(/[-_]+/g,' ');
+    let u=this.cdn(f.path);
+    if(w && !/\.svg$/i.test(f.path)) u+='?w='+w;
+    let t='!['+alt+']('+u+')';
+    if(cap) t+='\n*'+alt+'*';
+    return t;
+  },
+  upd(){
+    const P=$('ins-prev'); if(!P) return;
+    if(this.picked===null||!this.files[this.picked]){ P.textContent='选一张图片，点下方按钮插入'; return; }
+    P.textContent=this.md(this.files[this.picked]);
+  },
+  at(kind){
+    const t=$('p-c'); if(!t) return;
+    const s=t.selectionStart,e=t.selectionEnd,v=t.value,sel=v.slice(s,e);
+    let ins='',cs=s,ce=s;
+    if(kind==='link'){ const u=sel&&/^https?:/i.test(sel)?sel:'https://';
+        ins='['+(sel&&!/^https?:/i.test(sel)?sel:'链接文字')+']('+u+')'; cs=s+1; ce=cs+ins.indexOf('](')-1; }
+    else if(kind==='code'){ ins='`'+sel+'`'; cs=s+1; ce=cs+sel.length; }
+    else if(kind==='img'){ ins='!['+(sel||'图片')+'](https://)'; cs=s+2; ce=cs+(sel||'图片').length; }
+    else if(kind==='table'){ ins='\n| 列1 | 列2 |\n| --- | --- |\n|  |  |\n'; cs=ce=s+ins.length; }
+    t.value=v.slice(0,s)+ins+v.slice(e);
+    t.focus(); try{ t.setSelectionRange(cs,ce); }catch(err){}
+    t.dispatchEvent(new Event('input'));
+  },
+  insert(){
+    const t=$('p-c'); if(!t){ toast('找不到正文框','warn'); return; }
+    if(this.picked===null||!this.files[this.picked]){ toast('先选一张图片','warn'); return; }
+    const f=this.files[this.picked], md=this.md(f);
+    const s=t.selectionStart,e=t.selectionEnd;
+    const block=t.value.slice(Math.max(0,s-2),s);
+    const pre=(s>0&&block.slice(-2)!=='\n\n')?'\n\n':'';
+    const txt=t.value.slice(0,s)+pre+md+t.value.slice(e);
+    t.value=txt;
+    let cur=s+pre.length+md.length;
+    t.focus(); try{ t.setSelectionRange(cur,cur); }catch(err){}
+    t.dispatchEvent(new Event('input'));
+    toast('已插入：'+f.name,'ok');
+    this.close();
   }
 };
 
