@@ -163,6 +163,26 @@ textarea.inp{resize:vertical;min-height:60px;line-height:1.6}
 .empty{padding:16px;text-align:center;font-size:11px;color:var(--tx3);font-family:var(--mono)}
 .badge{font-size:9px;padding:1px 5px;border-radius:3px;font-family:var(--mono);
   border:1px solid var(--line2);color:var(--tx3);white-space:nowrap}
+/* 媒体库：列表选中 + 网格视图 */
+.li.on{background:rgba(0,212,255,.09);box-shadow:inset 2px 0 0 var(--cy)}
+.mlist{border:1px solid var(--line2);border-radius:6px;overflow:hidden}
+.mlist .pk,.mi .pk{display:flex;align-items:center;flex:0 0 auto;cursor:pointer;margin:0}
+.mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(124px,1fr));gap:9px}
+.mi{position:relative;border:1px solid var(--line2);border-radius:7px;padding:6px;
+  background:var(--card2);transition:.15s}
+.mi:hover{border-color:var(--cy)}
+.mi.on{border-color:var(--cy);background:rgba(0,212,255,.08)}
+.mi .thumb{width:100%;aspect-ratio:1/1;border-radius:5px;overflow:hidden;
+  display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.25);margin-bottom:5px}
+.mi .thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.mi .thumb.no{background:rgba(0,0,0,.3)}
+.mi .thumb .fico{font-size:11px;font-family:var(--mono);color:var(--tx3);text-transform:uppercase}
+.mi .nm{font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:1px}
+.mi .sz{font-size:9px;color:var(--tx3);font-family:var(--mono);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:5px}
+.mi .act{display:flex;flex-wrap:wrap;gap:3px}
+.mi .pk{position:absolute;top:11px;left:11px;z-index:2;
+  background:rgba(0,0,0,.55);border-radius:3px;padding:1px}
 .badge.ok{color:var(--ok);border-color:rgba(63,185,80,.3)}
 .badge.w{color:var(--warn);border-color:rgba(240,160,32,.3)}
 .badge.c{color:var(--cy);border-color:var(--line)}
@@ -391,9 +411,31 @@ textarea.inp{resize:vertical;min-height:60px;line-height:1.6}
           <div id="m-ren"></div>
         </div>
         <div class="card">
-          <div class="ct">📁 已上传 <span class="tag" id="m-cnt"></span></div>
-          <div class="row" style="margin-bottom:8px">
-            <button class="btn gh" onclick="Media.load()">↺ 刷新列表</button>
+          <div class="ct">🗂 文件管理 <span class="tag" id="m-cnt"></span></div>
+          <p class="hint">递归扫描整个目录，<b>以前上传的老图片也能改名字、移动、删除</b>。</p>
+          <div class="row" style="margin-bottom:8px;flex-wrap:wrap;gap:6px">
+            <select class="inp" id="m-scan" onchange="Media.load()" style="max-width:170px">
+              <option value="assets/img">assets/img</option>
+              <option value="assets/images">assets/images</option>
+              <option value="assets/music">assets/music</option>
+              <option value="assets">assets（全部）</option>
+            </select>
+            <input class="inp" id="m-q" placeholder="搜索文件名…" oninput="Media.render()"
+              style="max-width:150px">
+            <select class="inp" id="m-sort" onchange="Media.render()" style="max-width:120px">
+              <option value="name">按名称</option>
+              <option value="size">按大小</option>
+              <option value="path">按路径</option>
+            </select>
+            <button class="btn gh" onclick="Media.load()">↺ 刷新</button>
+            <button class="btn gh" onclick="Media.toggleView()" id="m-vbtn">▦ 网格</button>
+          </div>
+          <div id="m-bar" style="display:none;margin-bottom:8px;padding:7px 9px;border:1px solid var(--line,#2b3a4d);border-radius:6px;font-size:12px">
+            <span id="m-selcnt">0</span> 项已选
+            <button class="mini" onclick="Media.copySel()">复制MD</button>
+            <button class="mini" onclick="Media.moveSel()">移动到…</button>
+            <button class="mini d" onclick="Media.delSel()">批量删除</button>
+            <button class="mini" onclick="Media.clearSel()">取消</button>
           </div>
           <div id="m-list"><div class="empty">点刷新加载</div></div>
         </div>
@@ -1020,7 +1062,7 @@ const Media={
     for(const k in this.DICT) s=s.split(k).join(this.DICT[k]+'-');
     /* 剩下非 ASCII：去掉（不想引拼音库，保留数字英文） */
     s=s.replace(/[^\w]+/g,'-').replace(/^-|-$/g,'').toLowerCase();
-    if(!s) s='file';
+    if(!s) s='img-'+Date.now().toString(36);   // 纯中文且词典没命中：用时间戳，不再一律 file
     return s+ext;
   },
   toB64(buf){
@@ -1111,25 +1153,190 @@ const Media={
       box.appendChild(row);
     });
   },
-  async load(){
-    try{
-      const [a,b]=await Promise.allSettled([API.list(C.dirs.img),API.list(C.dirs.music)]);
-      const arr=[].concat(a.value.value||[],b.value.value||[]);
-      $('m-cnt').textContent=arr.length+' 个文件';
-      if(!arr.length){ $('m-list').innerHTML='<div class="empty">目录为空</div>'; return; }
-      $('m-list').innerHTML=arr.map(f=>{
-        const raw='https://raw.githubusercontent.com/'+C.owner+'/'+C.repo+'/'+C.branch+'/'+f.path;
-        const isI=/\.(png|jpe?g|webp|gif|svg|avif)$/i.test(f.name);
-        const cdn='https://'+C.owner+'.github.io/'+f.path.replace(/^assets\//,'assets/');
-        return '<div class="li"><span class="badge">'+(f.type==='dir'?'目录':(f.size/1024).toFixed(0)+'K')+'</span>'+
-          (isI?'<img src="'+esc(cdn)+'" alt="" style="width:38px;height:38px;object-fit:cover;border-radius:5px;flex:0 0 auto" loading="lazy" onerror="this.style.display=\'none\'">':'')+
-          '<div class="g"><div class="t">'+esc(f.name)+'</div><div class="s">'+esc(f.path)+'</div></div>'+
-          '<div class="act">'+(isI?'<button class="mini" onclick="UI.copy(\'!['+esc(f.name).replace(/'/g,"")+']('+esc(cdn)+')\')">MD</button>':'')+
-          '<button class="mini" onclick="UI.copy(\''+esc(raw)+'\')">路径</button>'+
-          '<button class="mini d" onclick="Media.del(\''+esc(f.path)+'\')">删</button></div></div>';
-      }).join('');
-    }catch(e){ $('m-list').innerHTML='<div class="empty">读取失败：'+esc(e.message)+'</div>'; }
+  /* ===== 文件管理：递归扫描 + 重命名 + 移动 + 批量 ===== */
+  all:[], view:'list', sel:null,   /* sel 在下面 initSel() 里建，避免 TDZ 崩脚本 */
+  IMGEXT:/\.(png|jpe?g|webp|gif|svg|avif|bmp)$/i,
+  cdn(p){ return 'https://'+C.owner+'.github.io/'+p; },
+  raw(p){ return 'https://raw.githubusercontent.com/'+C.owner+'/'+C.repo+'/'+C.branch+'/'+p; },
+  isImg(n){ return this.IMGEXT.test(n||''); },
+  S(){ if(!this.sel){ try{ this.sel=new Set(); }catch(e){ this.sel={_a:[],add(x){if(this._a.indexOf(x)<0)this._a.push(x)},delete(x){this._a=this._a.filter(v=>v!==x)},has(x){return this._a.indexOf(x)>=0},clear(){this._a=[]},get size(){return this._a.length}}; } } return this.sel; },
+
+  /* 递归列出目录下所有文件（含子文件夹），带深度保护 */
+  async walk(dir,out,depth){
+    out=out||[]; depth=depth||0;
+    if(depth>5) return out;
+    let arr=[];
+    try{ arr=await API.list(dir); }catch(e){ return out; }
+    for(const f of (arr||[])){
+      if(f.type==='dir'){ await this.walk(f.path,out,depth+1); }
+      else out.push(f);
+    }
+    return out;
   },
+
+  async load(){
+    const box=$('m-list');
+    if(!box) return;
+    box.innerHTML='<div class="empty">扫描中…</div>';
+    try{
+      const dir=($('m-scan')||{}).value||'assets/img';
+      let files=await this.walk(dir,[],0);
+      /* 扫描范围是 assets 根时，排除音乐目录避免列表过长 */
+      if(dir==='assets') files=files.filter(f=>!/^assets\/music\//i.test(f.path));
+      this.all=files.map(f=>Object.assign({},f,{
+        name:f.name||f.path.split('/').pop(),
+        ext:(f.name||'').split('.').pop().toLowerCase()
+      }));
+      try{ this.S().clear(); }catch(e){}
+      $('m-cnt').textContent=this.all.length+' 个文件';
+      this.render();
+    }catch(e){
+      box.innerHTML='<div class="empty">读取失败：'+esc(e.message)+'</div>';
+    }
+  },
+
+  render(){
+    const box=$('m-list'); if(!box||!this.all) return;
+    const q=(($('m-q')||{}).value||'').trim().toLowerCase();
+    const sort=($('m-sort')||{}).value||'name';
+    let arr=this.all.slice();
+    if(q) arr=arr.filter(f=>(f.name+' '+f.path).toLowerCase().indexOf(q)>=0);
+    arr.sort((a,b)=>{
+      if(sort==='size') return (b.size||0)-(a.size||0);
+      if(sort==='path') return a.path.localeCompare(b.path);
+      return a.name.localeCompare(b.name);
+    });
+    if(!arr.length){ box.innerHTML='<div class="empty">'+(q?'没匹配到文件':'目录为空')+'</div>'; this.bar(); return; }
+    const grid=this.view==='grid';
+    box.className=grid?'mgrid':'mlist';
+    box.innerHTML=arr.map(f=>{
+      const isI=this.isImg(f.name), cdn=this.cdn(f.path), sel=this.S().has(f.path);
+      const sub=f.path.split('/').slice(0,-1).join('/')||'(根)';
+      const act='<div class="act">'+
+        (isI?'<button class="mini" onclick="UI.copy(\'!['+esc(f.name).replace(/'/g,'')+']('+esc(cdn)+')\')">MD</button>'+
+             '<button class="mini" onclick="UI.copy(\''+esc(cdn)+'\')">CDN</button>':'')+
+        '<button class="mini" onclick="Media.ren(\''+esc(f.path)+'\',\''+esc(f.name)+'\')">改名</button>'+
+        '<button class="mini" onclick="Media.mv(\''+esc(f.path)+'\')">移动</button>'+
+        '<button class="mini d" onclick="Media.del(\''+esc(f.path)+'\')">删</button></div>';
+      if(grid){
+        return '<div class="mi'+(sel?' on':'')+'" data-p="'+esc(f.path)+'">'+
+          '<div class="thumb">'+(isI
+            ?'<img src="'+esc(cdn)+'" alt="" loading="lazy" onerror="this.parentNode.classList.add(\'no\')">'
+            :'<span class="fico">'+esc((f.ext||'?').slice(0,4))+'</span>')+'</div>'+
+          '<div class="nm" title="'+esc(f.name)+'">'+esc(f.name)+'</div>'+
+          '<div class="sz">'+((f.size||0)/1024).toFixed(0)+'K · '+esc(sub)+'</div>'+
+          '<label class="pk" onclick="event.stopPropagation()"><input type="checkbox" '+(sel?'checked':'')+
+            ' onchange="Media.pick(\''+esc(f.path)+'\',this.checked)"></label>'+act+'</div>';
+      }
+      return '<div class="li'+(sel?' on':'')+'">'+
+        '<label class="pk"><input type="checkbox" '+(sel?'checked':'')+
+          ' onchange="Media.pick(\''+esc(f.path)+'\',this.checked)"></label>'+
+        (isI?'<img src="'+esc(cdn)+'" alt="" style="width:38px;height:38px;object-fit:cover;border-radius:5px;flex:0 0 auto" loading="lazy" onerror="this.style.display=\'none\'">'
+            :'<span class="badge">'+esc((f.ext||'?').slice(0,4))+'</span>')+
+        '<div class="g"><div class="t">'+esc(f.name)+'</div><div class="s">'+esc(f.path)+'</div></div>'+
+        act+'</div>';
+    }).join('');
+    this.bar();
+  },
+
+  pick(p,on){ if(on) this.S().add(p); else this.S().delete(p); this.render(); },
+  clearSel(){ try{ this.S().clear(); }catch(e){} this.render(); },
+  bar(){
+    const b=$('m-bar'); if(!b) return;
+    let n=0; try{ n=this.S().size; }catch(e){}
+    b.style.display=n?'':'none';
+    if(n) $('m-selcnt').textContent=n;
+  },
+  toggleView(){
+    this.view=this.view==='grid'?'list':'grid';
+    const b=$('m-vbtn'); if(b) b.textContent=this.view==='grid'?'▤ 列表':'▦ 网格';
+    this.render();
+  },
+
+  /* 重命名：同目录内改文件名，自动保留扩展名 */
+  ren(p,old){
+    const dot=old.lastIndexOf('.'), base=dot>0?old.slice(0,dot):old, ext=dot>0?old.slice(dot):'';
+    const nv=prompt('新文件名（不含扩展名）：',base);
+    if(nv===null) return;
+    const nn=(nv||'').trim().replace(/[^\w\u4e00-\u9fa5\-]+/g,'-').replace(/^-|-$/g,'');
+    if(!nn){ toast('名字不能为空','err'); return; }
+    const final=nn+ext, dir=p.split('/').slice(0,-1).join('/');
+    if(final===old){ toast('名字没变'); return; }
+    confirmDo('把「'+old+'」改名为「'+final+'」？\n引用这个图的老文章链接会失效。',async()=>{
+      await safe('重命名',async()=>{
+        const f=await API.file(p);
+        const np=dir+'/'+final;
+        await API.put(np,f.content||'', 'chore: 重命名 '+old+' → '+final, null);
+        await API.del(p,'chore: 删除旧文件 '+old,f.sha);
+        toast('已改名为 '+final,'ok');
+        this.load();
+      });
+    });
+  },
+
+  /* 移动到别的目录（可在仓库内已有目录里挑） */
+  async mv(p){
+    const dirs=['assets/img','assets/images','assets/music','assets','posts','public'];
+    const cur=p.split('/').slice(0,-1).join('/');
+    const list=dirs.filter(d=>d!==cur).concat(cur+'（当前）');
+    const msg='移动到哪个目录？\n\n'+list.map((d,i)=>(i+1)+'. '+d).join('\n')+'\n\n输入序号（1-'+list.length+'）：';
+    const v=prompt(msg,'1');
+    if(v===null) return;
+    const i=parseInt(v,10)-1;
+    if(!(i>=0 && i<dirs.length)){ toast('序号不对','err'); return; }
+    const target=dirs[i], nn=p.split('/').pop();
+    if(target===cur){ toast('就是当前目录'); return; }
+    confirmDo('把「'+nn+'」移到 '+target+' ？链接会变。',async()=>{
+      await safe('移动',async()=>{
+        const f=await API.file(p);
+        await API.put(target+'/'+nn, f.content||'', 'chore: 移动 '+nn+' → '+target, null);
+        await API.del(p,'chore: 移出 '+p, f.sha);
+        toast('已移到 '+target,'ok');
+        this.load();
+      });
+    });
+  },
+
+  copySel(){
+    const md=Array.from(this.S()).map(p=>this.isImg(p)?'![](/'+p+')':'').filter(Boolean).join('\n');
+    if(!md){ toast('选中的没有图片','err'); return; }
+    UI.copy(md);
+  },
+  moveSel(){
+    const n=this.S().size; if(!n) return;
+    const v=prompt('把 '+n+' 个文件移动到（填目录路径）：','assets/img');
+    if(!v||!v.trim()) return;
+    const target=v.trim().replace(/^\/|\/$/g,'');
+    confirmDo('移动 '+n+' 个文件到 '+target+' ？链接会变，不可撤销。',async()=>{
+      await safe('批量移动',async()=>{
+        let ok=0;
+        for(const p of Array.from(this.S())){
+          try{
+            const f=await API.file(p);
+            await API.put(target+'/'+p.split('/').pop(), f.content||'', 'chore: 移动 '+p, null);
+            await API.del(p,'chore: 移出 '+p, f.sha);
+            ok++;
+          }catch(e){}
+        }
+        toast('已移动 '+ok+'/'+n+' 个','ok');
+        this.load();
+      });
+    });
+  },
+  delSel(){
+    const n=this.S().size; if(!n) return;
+    confirmDo('删除选中的 '+n+' 个文件？不可恢复。',async()=>{
+      await safe('批量删除',async()=>{
+        let ok=0;
+        for(const p of Array.from(this.S())){
+          try{ const f=await API.file(p); await API.del(p,'chore: 删除 '+p,f.sha); ok++; }catch(e){}
+        }
+        toast('已删除 '+ok+'/'+n+' 个','ok');
+        this.load();
+      });
+    });
+  },
+
   del(p){
     confirmDo('删除 '+p+' ？此操作不可恢复。',async()=>{
       await safe('删除',async()=>{
