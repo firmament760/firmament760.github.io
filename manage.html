@@ -343,10 +343,12 @@ textarea.inp{resize:vertical;min-height:60px;line-height:1.6}
         <div class="card">
           <div class="ct">🎵 歌单 <span class="tag" id="mu-cnt">0 首</span></div>
           <div id="mu-list"><div class="empty">加载中…</div></div>
+          <pre id="mu-diag" style="display:none;margin:8px 0;padding:10px;background:#0b1220;border:1px solid #1e3a5f;border-radius:6px;color:#7dd3fc;font:12px/1.6 Consolas,Menlo,monospace;white-space:pre-wrap;max-height:340px;overflow:auto"></pre>
           <div class="row" style="margin-top:9px">
             <button class="btn" onclick="Music.add()">＋ 添加歌曲</button>
             <button class="btn pri" onclick="Music.save()">💾 保存歌单</button>
             <button class="btn gh" onclick="Music.load()">↺ 重新拉取</button>
+            <button class="btn gh" onclick="Music.diag()">🔍 诊断</button>
           </div>
         </div>
       </div>
@@ -889,14 +891,59 @@ const Post={
    §11  面板：音乐歌单（playlist.json）
    ============================================================= */
 const Music={
-  sha:null, arr:[],
+  sha:null, arr:[], obj:null, lastRaw:'',
   async load(){
     try{
       const f=await API.file(C.paths.playlist); this.sha=f.sha;
-      let j=[]; try{ j=JSON.parse(f.content); }catch(e){ j=[]; }
-      this.arr=Array.isArray(j)?j:(j.list||j.songs||[]);
+      let raw=f.content||'';
+      raw=raw.replace(/^\uFEFF/,'').replace(/^[\s\uFEFF\u200B-\u200D\u00A0]+/,'').trim();
+      this.lastRaw=raw;
+      let j=[]; let perr=null;
+      try{ j=JSON.parse(raw); }catch(e){ perr=e; j=[]; }
+      this.obj=Array.isArray(j)?null:j;
+      this.arr=Array.isArray(j)?j:(j.tracks||j.list||j.songs||j.music||[]);
+      this._perr=perr;
       this.render();
     }catch(e){ $('mu-list').innerHTML='<div class="empty">读取失败：'+esc(e.message)+'</div>'; }
+  },
+  /* ★ 一键诊断：把读取全过程摊开 */
+  async diag(){
+    const L=[]; const P=C.paths.playlist;
+    const say=t=>{ L.push(t); };
+    say('【歌单诊断】');
+    say('配置路径: '+P);
+    let f=null;
+    try{ f=await API.file(P);
+      say('API读取 : ✅ 成功  size='+(f.content?f.content.length:0)+'  sha='+(f.sha||'(空)'));
+    }catch(e){ say('API读取 : ❌ 失败  '+e.status+' '+(e.message||'')); }
+    if(f){
+      const raw=f.content||'';
+      const b3=[...raw.slice(0,3)].map(c=>c.charCodeAt(0).toString(16)).join(' ');
+      say('前3字节 : '+b3+(b3.indexOf('ef bb bf')===0?'  ← 有BOM（新版已自动剥离）':'  （无BOM）'));
+      say('内容前120字: '+JSON.stringify(raw.slice(0,120)));
+      const t=raw.replace(/^\uFEFF/,'').trim();
+      try{ const o=JSON.parse(t);
+        const ks=Object.keys(o);
+        say('JSON解析: ✅ 成功');
+        say('顶层类型: '+Array.isArray(o?'x':'')+ (Array.isArray(o)?'array':typeof o)+'  keys='+(Array.isArray(o)?'(数组)':ks.join(',')));
+        let hit='',n=-1;
+        ['tracks','list','songs','music'].forEach(k=>{ if(!Array.isArray(o)&&Array.isArray(o[k])){ hit=k; n=o[k].length; } });
+        if(Array.isArray(o)){ hit='(顶层即数组)'; n=o.length; }
+        say('数组定位: '+(hit?hit+' → '+n+' 首':'❌ 没找到数组字段（tracks/list/songs/music 都没有）'));
+        if(n>0&&hit&&hit!=='(顶层即数组)'){
+          say('第一首  : '+JSON.stringify(o[hit][0]).slice(0,160));
+        }
+      }catch(e){ say('JSON解析: ❌ 失败  '+e.message); }
+    }
+    say('页面解析: tracks='+this.arr.length+' 首  sha='+(this.sha||'(空)'));
+    say('版本自检: '+(typeof this.diag==='function'?'✅ 新版':'❌ 旧版'));
+    say('C.paths : '+JSON.stringify(C.paths));
+    const msg=L.join('\n');
+    console.log(msg);
+    const box=$('mu-diag');
+    if(box){ box.style.display='block'; box.textContent=msg; }
+    else{ alert(msg); }
+    return msg;
   },
   render(){
     if(!this.arr.length){ $('mu-list').innerHTML='<div class="empty">歌单为空</div>';
