@@ -615,7 +615,7 @@ async function doLogin(){
   if(!ok){
     $('l-btn').disabled=false; $('l-btn').textContent='登 录';
     ER.innerHTML = cryptoOK
-      ? '密码不对<br><span style="opacity:.7">默认密码就是用户名本身；忘了就点下方「重置登录配置」</span>'
+      ? '密码不对<br><span style="opacity:.7">；忘了请重置密码</span>'
       : '密码校验不可用（当前环境无 crypto.subtle）<br><span style="opacity:.7">建议用 http(s) 打开，而非 file://</span>';
     return;
   }
