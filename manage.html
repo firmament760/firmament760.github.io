@@ -311,7 +311,7 @@ textarea.inp{resize:vertical;min-height:60px;line-height:1.6}
     <span class="pill" id="p-branch">main</span>
     <span class="sp"></span>
     <button class="btn-x" onclick="Build.trigger()">▶ 构建</button>
-    <button class="btn-x" onclick="UI.cmd()">⌘K</button>
+    <button class="btn-x" onclick="toast('命令面板已并入各面板快捷按钮','ok')">⌘K</button>
     <span class="pill" id="p-user">—</span>
     <button class="btn-x g" onclick="doLogout()">退出</button>
   </div>
@@ -588,7 +588,7 @@ textarea.inp{resize:vertical;min-height:60px;line-height:1.6}
 <div class="mask" id="mask">
   <div class="dlg">
     <div class="dh"><h4 id="dlg-t">提示</h4><span class="sp" style="flex:1"></span>
-      <button class="mini" onclick="UI.closeDlg()">✕</button></div>
+      <button class="mini" onclick="$('mask').classList.remove('on')">✕</button></div>
     <div id="dlg-b"></div>
   </div>
 </div>
@@ -630,6 +630,7 @@ function timeAgo(t){ if(!t) return '—';
   const h=Math.floor(m/60); if(h<24) return h+'小时前';
   return Math.floor(h/24)+'天前';
 }
+function cp(t){(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('已复制到剪贴板','ok')).catch(()=>toast('复制失败，请手动复制','err'));}
 function toast(msg,type){
   const d=document.createElement('div');
   d.className='tst'+(type?' '+type:''); d.innerHTML=msg;
@@ -1156,7 +1157,7 @@ const Music={
        platform:$('e-plat')?$('e-plat').value.trim():''});
     /* 外链曲不应带本地音频标记 */
     if(this.arr[i].url&&this.isExt(this.arr[i].url)){ delete this.arr[i].local; }
-    UI.closeDlg(); this.render();
+    $('mask').classList.remove('on'); this.render();
   },
   save(){
     confirmDo('保存歌单到 '+C.paths.playlist+' ？',async()=>{
@@ -1442,8 +1443,8 @@ const Media={
       const isI=this.isImg(f.name), cdn=this.cdn(f.path), sel=this.S().has(f.path);
       const sub=f.path.split('/').slice(0,-1).join('/')||'(根)';
       const act='<div class="act">'+
-        (isI?'<button class="mini" onclick="UI.copy(\'!['+esc(f.name).replace(/'/g,'')+']('+esc(cdn)+')\')">MD</button>'+
-             '<button class="mini" onclick="UI.copy(\''+esc(cdn)+'\')">CDN</button>':'')+
+        (isI?'<button class="mini" onclick="cp(\'!['+esc(f.name).replace(/'/g,'')+']('+esc(cdn)+')\')">MD</button>'+
+             '<button class="mini" onclick="cp(\''+esc(cdn)+'\')">CDN</button>':'')+
         '<button class="mini" onclick="Media.ren(\''+esc(f.path)+'\',\''+esc(f.name)+'\')">改名</button>'+
         '<button class="mini" onclick="Media.mv(\''+esc(f.path)+'\')">移动</button>'+
         '<button class="mini d" onclick="Media.del(\''+esc(f.path)+'\')">删</button></div>';
@@ -1529,7 +1530,7 @@ const Media={
   copySel(){
     const md=Array.from(this.S()).map(p=>this.isImg(p)?'![](/'+p+')':'').filter(Boolean).join('\n');
     if(!md){ toast('选中的没有图片','err'); return; }
-    UI.copy(md);
+    (navigator.clipboard?navigator.clipboard.writeText(md):Promise.reject()).then(()=>toast('已复制 '+this.S().size+' 张图的 Markdown','ok')).catch(()=>toast('复制失败，请手动复制','err'));
   },
   moveSel(){
     const n=this.S().size; if(!n) return;
@@ -1645,7 +1646,7 @@ const Files={
     const txt=fm?('---\n'+fm+'\n---\n\n'+bd.replace(/^\n+/,'')):bd;
     await safe('保存',async()=>{
       await API.put(p,txt,'post: 编辑 '+p.split('/').pop(),this._sha);
-      toast('已保存','ok'); UI.closeDlg(); this.load();
+      toast('已保存','ok'); $('mask').classList.remove('on'); this.load();
     });
   },
   del(p){
