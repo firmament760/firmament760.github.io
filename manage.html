@@ -3,87 +3,1109 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>后台管理 · 天穹博客</title>
-<link rel="stylesheet" href="assets/css/admin.css">
+<title>控制台 · 天穹博客</title>
+<style>
+/* =============================================================
+   天穹控制台 Console · B2 深色主题
+   单文件 · 零依赖 · 仅 GitHub API（无后端）
+   -------------------------------------------------------------
+   导航索引
+   CSS : §C1登录 §C2顶栏 §C3布局 §C4指标 §C5卡片 §C6表单
+         §C7跳转卡 §C8列表 §C9上传 §C10时间线 §C11预览
+         §C12状态条 §C13命令面板 §C14弹层
+   JS  : §01配置 §02工具 §03存储 §04API §05登录 §06启动
+         §07标签 §08指标 §09公告 §10文章 §11音乐 §12媒体
+         §13构建 §14清单 §15设置 §16命令
+   -------------------------------------------------------------
+   ★ 以后改仓库名 / 分支 / 工作流名 / 目录路径，只动 §01 的 C
+ ============================================================== */
+
+/* §C1 登录页 */
+:root{
+  --bg:#0a0e17; --card:#111926; --card2:#0f1622;
+  --line:rgba(0,212,255,.14); --line2:rgba(255,255,255,.06);
+  --cy:#00d4ff; --cy2:#38e1ff;
+  --ok:#3fb950; --warn:#f0a020; --err:#f85149; --pur:#a371f7;
+  --tx:#e6edf3; --tx2:#8b949e; --tx3:#5c6672;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  --r:8px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:
+    radial-gradient(1200px 600px at 12% -8%,rgba(0,212,255,.07),transparent 60%),
+    radial-gradient(900px 500px at 88% 0%,rgba(163,113,247,.05),transparent 60%),
+    var(--bg);
+  color:var(--tx);font-family:var(--sans);font-size:13px;line-height:1.6;
+  overflow:hidden;-webkit-font-smoothing:antialiased;
+}
+input,textarea,button,select{font-family:inherit;font-size:inherit;color:inherit;outline:none}
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-thumb{background:rgba(0,212,255,.18);border-radius:4px}
+::-webkit-scrollbar-thumb:hover{background:rgba(0,212,255,.32)}
+::-webkit-scrollbar-track{background:transparent}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+#login-screen{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:99;
+  background:radial-gradient(800px 400px at 50% 0%,rgba(0,212,255,.08),transparent 70%),var(--bg)}
+#login-screen.on{display:flex}
+.login-box{width:340px;padding:28px;border:1px solid var(--line);border-radius:12px;
+  background:linear-gradient(180deg,rgba(17,25,38,.95),rgba(10,14,23,.95));
+  box-shadow:0 0 40px rgba(0,212,255,.08)}
+.login-box h1{font-size:17px;font-weight:600;margin-bottom:4px}
+.login-sub{font-size:11px;color:var(--tx3);margin-bottom:18px;font-family:var(--mono)}
+.login-box input{width:100%;padding:9px 11px;margin-bottom:10px;background:rgba(0,0,0,.3);
+  border:1px solid var(--line2);border-radius:6px;transition:border-color .2s}
+.login-box input:focus{border-color:var(--cy)}
+.login-box button{width:100%;padding:9px;background:linear-gradient(135deg,rgba(0,212,255,.16),rgba(0,212,255,.06));
+  border:1px solid var(--cy);border-radius:6px;color:var(--cy);font-weight:600;cursor:pointer;transition:.2s}
+.login-box button:hover{background:rgba(0,212,255,.22)}
+.login-tip{font-size:11px;color:var(--tx3);margin-top:10px;line-height:1.6}
+.err{color:var(--err);font-size:11px;min-height:16px;margin-top:6px}
+
+/* §C2 顶栏 */
+#admin-screen{display:none;height:100%;flex-direction:column}
+#admin-screen.on{display:flex}
+.top{height:46px;flex:0 0 46px;display:flex;align-items:center;gap:14px;padding:0 14px;
+  border-bottom:1px solid var(--line);background:linear-gradient(90deg,rgba(0,212,255,.05),transparent 40%)}
+.top .logo{font-size:13px;font-weight:600;white-space:nowrap}
+.top .logo b{color:var(--cy)}
+.top .sp{flex:1}
+.pill{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;font-size:11px;
+  font-family:var(--mono);border:1px solid var(--line2);border-radius:20px;color:var(--tx2);white-space:nowrap}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--ok);box-shadow:0 0 6px currentColor}
+.dot.b{background:var(--cy)}.dot.w{background:var(--warn)}.dot.e{background:var(--err)}
+.dot.p{background:var(--pur)}.dot.idle{background:var(--tx3);box-shadow:none}
+.btn-x{padding:4px 10px;font-size:11px;background:rgba(0,212,255,.1);border:1px solid var(--line);
+  border-radius:5px;color:var(--cy);cursor:pointer;transition:.15s;white-space:nowrap}
+.btn-x:hover{background:rgba(0,212,255,.2)}
+.btn-x.g{color:var(--tx2);border-color:var(--line2)}
+.btn-x.g:hover{color:var(--tx)}
+
+/* §C3 主体布局 / 侧栏导航 */
+.body{flex:1;display:flex;min-height:0}
+.side{width:132px;flex:0 0 132px;border-right:1px solid var(--line2);padding:8px 6px;overflow:auto}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav button{display:flex;align-items:center;gap:7px;padding:7px 9px;text-align:left;background:none;
+  border:1px solid transparent;border-radius:6px;color:var(--tx2);cursor:pointer;font-size:12px;transition:.15s}
+.nav button:hover{background:rgba(0,212,255,.06);color:var(--tx)}
+.nav button.on{background:rgba(0,212,255,.1);border-color:var(--line);color:var(--cy)}
+.nav .ico{width:14px;text-align:center;font-size:12px}
+.nav .grp{font-size:9px;color:var(--tx3);padding:8px 9px 3px;letter-spacing:1px;font-family:var(--mono)}
+.main{flex:1;overflow:auto;padding:14px 16px 40px}
+.panel{display:none}.panel.on{display:block}
+h3{font-size:14px;font-weight:600;margin-bottom:3px}
+.hint{font-size:11px;color:var(--tx3);margin-bottom:12px;line-height:1.6}
+h4{font-size:12px;font-weight:600;margin:14px 0 7px;color:var(--tx2)}
+
+/* §C4 指标条 */
+.metrics{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:14px}
+.m{padding:9px 10px;border:1px solid var(--line2);border-radius:var(--r);background:var(--card);
+  position:relative;overflow:hidden;transition:border-color .2s}
+.m:hover{border-color:var(--line)}
+.m::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(0,212,255,.5),transparent)}
+.m .k{font-size:10px;color:var(--tx3);margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m .v{font-family:var(--mono);font-size:19px;font-weight:600;line-height:1.15}
+.m .u{font-size:10px;color:var(--tx3);font-family:var(--mono);margin-left:2px;font-weight:400}
+.m .d{font-size:9px;color:var(--tx3);font-family:var(--mono);margin-top:2px}
+.m .v.up{color:var(--ok)}.m .v.dn{color:var(--err)}.m .v.cy{color:var(--cy)}
+
+/* §C5 卡片 */
+.card{border:1px solid var(--line2);border-radius:var(--r);background:var(--card);padding:12px;margin-bottom:12px}
+.card>.ct{font-size:12px;font-weight:600;margin-bottom:9px;display:flex;align-items:center;gap:6px}
+.card>.ct .tag{font-size:9px;font-family:var(--mono);color:var(--tx3);font-weight:400}
+.row{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+
+/* §C6 表单 */
+.fld{margin-bottom:9px}
+.fld label{display:block;font-size:10px;color:var(--tx3);margin-bottom:3px;font-family:var(--mono)}
+.inp,textarea.inp,select.inp{width:100%;padding:7px 9px;background:rgba(0,0,0,.28);
+  border:1px solid var(--line2);border-radius:5px;transition:border-color .2s;font-size:12px}
+.inp:focus{border-color:var(--cy)}
+textarea.inp{resize:vertical;min-height:60px;line-height:1.6}
+.chk{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--tx2);cursor:pointer}
+.btn{padding:6px 13px;border-radius:5px;border:1px solid var(--line);cursor:pointer;font-size:11px;
+  background:rgba(0,212,255,.1);color:var(--cy);transition:.15s;white-space:nowrap}
+.btn:hover{background:rgba(0,212,255,.2)}
+.btn.pri{background:linear-gradient(135deg,rgba(0,212,255,.2),rgba(0,212,255,.07));font-weight:600}
+.btn.dan{color:var(--err);border-color:rgba(248,81,73,.3)}
+.btn.dan:hover{background:rgba(248,81,73,.15)}
+.btn.gh{color:var(--tx2);border-color:var(--line2)}
+.btn.gh:hover{color:var(--tx);background:rgba(255,255,255,.04)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+
+/* §C7 跳转卡 */
+.jumps{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+.jump{display:flex;gap:9px;align-items:flex-start;padding:10px;border:1px solid var(--line2);
+  border-radius:var(--r);background:var(--card2);text-decoration:none;color:inherit;transition:.18s}
+.jump:hover{border-color:var(--cy);background:rgba(0,212,255,.05);transform:translateY(-1px)}
+.jump .ji{font-size:17px;line-height:1}
+.jump h5{font-size:12px;font-weight:600;margin-bottom:2px}
+.jump p{font-size:10px;color:var(--tx3);font-family:var(--mono);word-break:break-all}
+
+/* §C8 列表 */
+.list{border:1px solid var(--line2);border-radius:6px;overflow:hidden}
+.li{display:flex;align-items:center;gap:8px;padding:7px 9px;border-bottom:1px solid var(--line2);
+  font-size:11px;transition:background .15s}
+.li:last-child{border-bottom:none}
+.li:hover{background:rgba(0,212,255,.04)}
+.li .g{flex:1;min-width:0}
+.li .t{font-size:12px;margin-bottom:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.li .s{font-size:10px;color:var(--tx3);font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.li .act{display:flex;gap:4px;flex:0 0 auto}
+.mini{padding:2px 6px;font-size:10px;border:1px solid var(--line2);border-radius:4px;
+  background:none;color:var(--tx2);cursor:pointer;transition:.15s}
+.mini:hover{border-color:var(--cy);color:var(--cy)}
+.mini.d:hover{border-color:var(--err);color:var(--err)}
+.empty{padding:16px;text-align:center;font-size:11px;color:var(--tx3);font-family:var(--mono)}
+.badge{font-size:9px;padding:1px 5px;border-radius:3px;font-family:var(--mono);
+  border:1px solid var(--line2);color:var(--tx3);white-space:nowrap}
+.badge.ok{color:var(--ok);border-color:rgba(63,185,80,.3)}
+.badge.w{color:var(--warn);border-color:rgba(240,160,32,.3)}
+.badge.c{color:var(--cy);border-color:var(--line)}
+
+/* §C9 上传 */
+.drop{border:1px dashed var(--line);border-radius:var(--r);padding:18px;text-align:center;
+  cursor:pointer;transition:.2s;background:var(--card2)}
+.drop:hover,.drop.hv{border-color:var(--cy);background:rgba(0,212,255,.06)}
+.drop .ic{font-size:22px;margin-bottom:5px;opacity:.7}
+.drop .m1{font-size:12px;margin-bottom:2px}
+.drop .m2{font-size:10px;color:var(--tx3);font-family:var(--mono)}
+.ren{font-family:var(--mono);font-size:10px;color:var(--cy);word-break:break-all}
+.oro{font-family:var(--mono);font-size:10px;color:var(--tx3);text-decoration:line-through;word-break:break-all}
+
+/* §C10 构建时间线 */
+.tl{border-left:1px solid var(--line2);padding-left:11px;margin-left:4px}
+.tl .it{position:relative;padding:0 0 11px 0}
+.tl .it::before{content:'';position:absolute;left:-15px;top:4px;width:7px;height:7px;
+  border-radius:50%;background:var(--cy);box-shadow:0 0 5px var(--cy)}
+.tl .it.f::before{background:var(--err);box-shadow:0 0 5px var(--err)}
+.tl .it.p::before{background:var(--warn);box-shadow:0 0 5px var(--warn);animation:pl 1.4s infinite}
+@keyframes pl{0%,100%{opacity:1}50%{opacity:.35}}
+.tl .th{font-size:11px;font-family:var(--mono);margin-bottom:2px}
+.tl .tm{font-size:10px;color:var(--tx3);font-family:var(--mono)}
+
+/* §C11 预览 */
+.pv{border:1px solid var(--line2);border-radius:6px;padding:9px;background:var(--card2);
+  font-size:11px;color:var(--tx2);max-height:170px;overflow:auto;line-height:1.65}
+.pv[contenteditable=true]{cursor:text}
+.pv[contenteditable=true]:focus{border-color:var(--cy);color:var(--tx)}
+
+/* §C12 底部状态条 */
+.sbar{flex:0 0 24px;height:24px;display:flex;align-items:center;gap:10px;padding:0 12px;
+  border-top:1px solid var(--line2);font-size:10px;font-family:var(--mono);color:var(--tx3);
+  background:linear-gradient(90deg,rgba(0,212,255,.04),transparent)}
+.sbar .mk{flex:1;overflow:hidden;white-space:nowrap}
+.sbar .mk span{display:inline-block;animation:mk 30s linear infinite}
+@keyframes mk{from{transform:translateX(100%)}to{transform:translateX(-100%)}}
+.kbd{font-family:var(--mono);font-size:9px;padding:1px 4px;border:1px solid var(--line2);border-radius:3px}
+
+/* §C13 命令面板 */
+.cm{position:fixed;inset:0;display:none;align-items:flex-start;justify-content:center;padding-top:14vh;
+  background:rgba(0,0,0,.6);z-index:80}
+.cm.on{display:flex}
+.cm .box{width:440px;max-width:92vw;border:1px solid var(--line);border-radius:10px;overflow:hidden;
+  background:linear-gradient(180deg,rgba(17,25,38,.98),rgba(10,14,23,.98));box-shadow:0 12px 40px rgba(0,0,0,.6)}
+.cm input{width:100%;padding:11px 12px;background:none;border:none;border-bottom:1px solid var(--line2);font-size:13px}
+.cm .rs{max-height:260px;overflow:auto;padding:4px}
+.cm .it{display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:5px;cursor:pointer;font-size:12px}
+.cm .it.s,.cm .it:hover{background:rgba(0,212,255,.1)}
+.cm .it .n{flex:1}
+.cm .it .k{font-size:9px;color:var(--tx3);font-family:var(--mono)}
+
+/* §C14 弹层 / Toast */
+.mask{position:fixed;inset:0;display:none;align-items:center;justify-content:center;
+  background:rgba(0,0,0,.62);z-index:70;padding:16px}
+.mask.on{display:flex}
+.dlg{width:100%;max-width:520px;max-height:84vh;overflow:auto;border:1px solid var(--line);
+  border-radius:10px;background:linear-gradient(180deg,rgba(17,25,38,.98),rgba(10,14,23,.98));padding:14px}
+.dlg .dh{display:flex;align-items:center;margin-bottom:10px}
+.dlg .dh h4{margin:0;color:var(--tx);font-size:13px}
+#toasts{position:fixed;bottom:32px;right:14px;z-index:90;display:flex;flex-direction:column;gap:6px}
+.tst{padding:8px 12px;border:1px solid var(--line);border-radius:6px;font-size:11px;
+  background:rgba(17,25,38,.97);box-shadow:0 4px 16px rgba(0,0,0,.4);animation:si .2s;max-width:320px}
+.tst.ok{border-color:rgba(63,185,80,.4)}.tst.err{border-color:rgba(248,81,73,.4)}
+@keyframes si{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:none}}
+.spin{display:inline-block;width:10px;height:10px;border:1.5px solid var(--cy);
+  border-top-color:transparent;border-radius:50%;animation:sp .7s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+</style>
 </head>
 <body>
 
-<div id="login-screen" class="screen active">
+<!-- ========== 登录页 ========== -->
+<div id="login-screen" class="on">
   <div class="login-box">
-    <h1>🔐 后台登录</h1>
-    <p class="login-sub">天穹博客 · 管理面板</p>
-    <div class="form-group"><input type="text" id="login-user" placeholder="用户名" autocomplete="off"></div>
-    <div class="form-group"><input type="password" id="login-pass" placeholder="密码" autocomplete="off"></div>
-    <div class="form-group"><input type="password" id="login-token" placeholder="GitHub Token（仅本次会话，刷新即清除）" autocomplete="off"></div>
-    <button id="login-btn" onclick="admin.login()">登 录</button>
-    <p id="login-error" class="error-msg"></p>
-    <p style="font-size:12px;color:#aaa;margin-top:10px;line-height:1.5;">Token 只存在当前页面内存中，不会写入代码或本地存储。<br>刷新页面后需重新输入。</p>
+    <h1>🔐 控制台</h1>
+    <p class="login-sub">天穹博客 · Console</p>
+    <div class="fld"><input type="text" id="l-user" placeholder="用户名" autocomplete="username"></div>
+    <div class="fld"><input type="password" id="l-pass" placeholder="密码" autocomplete="current-password"></div>
+    <div class="fld"><input type="password" id="l-token" placeholder="GitHub Token（仅存内存，刷新即清）" autocomplete="off"></div>
+    <button id="l-btn" onclick="doLogin()">登 录</button>
+    <p class="err" id="l-err"></p>
+    <p class="login-tip">Token 只在当前页面内存中，不写入代码、不进 localStorage。<br>刷新后需重新输入。需勾选 <b>repo</b> 权限。</p>
   </div>
 </div>
 
-<div id="admin-screen" class="screen">
-  <header class="admin-header">
-    <h2>⚙️ 后台管理</h2>
-    <div class="header-actions">
-      <span id="admin-welcome"></span>
-      <button onclick="admin.logout()" class="btn-logout">退出</button>
+<!-- ========== 主界面 ========== -->
+<div id="admin-screen">
+  <div class="top">
+    <span class="logo">⚙ <b>控制台</b></span>
+    <span class="pill" id="p-build"><i class="dot idle"></i>构建 —</span>
+    <span class="pill" id="p-time">—</span>
+    <span class="pill" id="p-branch">main</span>
+    <span class="sp"></span>
+    <button class="btn-x" onclick="Build.trigger()">▶ 构建</button>
+    <button class="btn-x" onclick="UI.cmd()">⌘K</button>
+    <span class="pill" id="p-user">—</span>
+    <button class="btn-x g" onclick="doLogout()">退出</button>
+  </div>
+
+  <div class="body">
+    <div class="side">
+      <div class="nav" id="nav">
+        <div class="grp">内容</div>
+        <button class="on" data-t="announce"><span class="ico">📢</span>公告</button>
+        <button data-t="posts"><span class="ico">📝</span>文章</button>
+        <button data-t="music"><span class="ico">🎵</span>音乐</button>
+        <button data-t="media"><span class="ico">🖼</span>媒体库</button>
+        <div class="grp">运维</div>
+        <button data-t="build"><span class="ico">🔄</span>构建监视</button>
+        <button data-t="files"><span class="ico">📂</span>内容清单</button>
+        <div class="grp">系统</div>
+        <button data-t="stats"><span class="ico">📊</span>统计</button>
+        <button data-t="set"><span class="ico">⚙️</span>设置</button>
+      </div>
     </div>
-  </header>
 
-  <nav class="admin-nav">
-    <button class="nav-tab active" onclick="admin.switchTab('announce',this)">📢 发公告</button>
-    <button class="nav-tab" onclick="admin.switchTab('posts',this)">📝 编写文章</button>
-    <button class="nav-tab" onclick="admin.switchTab('music',this)">🎵 音乐管理</button>
-  </nav>
+    <div class="main">
 
-  <main class="admin-main">
-
-    <section id="tab-announce" class="tab-panel active">
-      <h3>发布公告</h3>
-      <p class="hint">发布后写入仓库 announce.json，等 GitHub Actions 构建完（约1分钟），全站访客可见。</p>
-      <div class="form-group"><input type="text" id="anno-title" placeholder="公告标题"></div>
-      <div class="form-group"><textarea id="anno-content" rows="5" placeholder="公告内容"></textarea></div>
-      <div class="form-group">
-        <label class="chk"><input type="checkbox" id="anno-pin"> 📌 置顶显示</label>
+      <!-- §09 面板：公告 -->
+      <div class="panel on" id="t-announce">
+        <h3>公告控制台</h3>
+        <p class="hint">发布后写入 <b>announce.json</b>，Actions 构建完（约1分钟）全站可见。</p>
+        <div class="metrics" id="m-bar"></div>
+        <div class="card">
+          <div class="ct">📢 编辑公告 <span class="tag">announce.json</span></div>
+          <div class="fld"><input class="inp" id="a-t" placeholder="公告标题"></div>
+          <div class="fld"><textarea class="inp" id="a-c" rows="5" placeholder="公告内容（支持换行）"></textarea></div>
+          <div class="row">
+            <label class="chk"><input type="checkbox" id="a-p"> 📌 置顶</label>
+            <button class="btn pri" id="a-save" onclick="Ann.save()">发布公告</button>
+            <button class="btn dan" onclick="Ann.clear()">清除公告</button>
+            <button class="btn gh" onclick="Ann.load()">↺ 重新拉取</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="ct">👁 实时预览 <span class="tag">可直接点内容改字</span></div>
+          <div class="pv" id="a-pv" contenteditable="true">加载中…</div>
+          <div class="row" style="margin-top:8px">
+            <button class="btn" onclick="Ann.fromPv()">↑ 用预览内容覆盖输入框</button>
+          </div>
+        </div>
       </div>
-      <button onclick="admin.saveAnnounce()" class="btn-primary" id="anno-btn">📢 发布公告</button>
-      <button onclick="admin.clearAnnounce()" class="btn-danger">清除公告</button>
-      <h4>线上当前公告：</h4>
-      <div id="anno-preview" class="preview-box"><p style="color:#999">加载中…</p></div>
-    </section>
 
-    <section id="tab-posts" class="tab-panel">
-      <h3>编写文章</h3>
-      <p class="hint">点击跳转到 GitHub 直接编辑，保存后自动构建上线。</p>
-      <div class="jump-cards">
-        <a href="https://github.com/firmament760/firmament760.github.io/new/main/posts" target="_blank" class="jump-card">
-          <span class="jump-icon">📄</span><div><h4>新建文章</h4><p>在 posts/ 创建 .md 文件</p></div>
-        </a>
-        <a href="https://github.com/firmament760/firmament760.github.io/tree/main/posts" target="_blank" class="jump-card">
-          <span class="jump-icon">📂</span><div><h4>管理已有文章</h4><p>编辑 / 删除文章</p></div>
-        </a>
-        <a href="https://github.com/firmament760/firmament760.github.io/edit/main/site.config.js" target="_blank" class="jump-card">
-          <span class="jump-icon">⚙️</span><div><h4>编辑站点配置</h4><p>修改 site.config.js</p></div>
-        </a>
+      <!-- §10 面板：文章 -->
+      <div class="panel" id="t-posts">
+        <h3>文章工作台</h3>
+        <p class="hint">草稿存在浏览器本地，攒够了一起提交，省 commit 次数。</p>
+        <div class="card">
+          <div class="ct">✍️ 快速新建 <span class="tag">posts/*.md</span></div>
+          <div class="fld"><label>标题</label><input class="inp" id="p-t" placeholder="文章标题（自动生成文件名）"></div>
+          <div class="row">
+            <div class="fld" style="flex:1"><label>日期</label><input class="inp" type="date" id="p-d"></div>
+            <div class="fld" style="flex:1"><label>标签（逗号分隔）</label><input class="inp" id="p-g" placeholder="前端, 随笔"></div>
+          </div>
+          <div class="fld"><label>正文</label><textarea class="inp" id="p-c" rows="10" placeholder="Markdown 正文"></textarea></div>
+          <div class="row">
+            <button class="btn pri" onclick="Post.create()">📄 提交新文章</button>
+            <button class="btn" onclick="Post.draft()">💾 存草稿</button>
+            <span class="hint" style="margin:0" id="p-st"></span>
+          </div>
+        </div>
+        <div class="card">
+          <div class="ct">🔗 跳转 GitHub <span class="tag">大改还是用官方编辑器顺手</span></div>
+          <div class="jumps" id="post-jump"></div>
+        </div>
       </div>
-    </section>
 
-    <section id="tab-music" class="tab-panel">
-      <h3>音乐管理</h3>
-      <p class="hint">编辑歌单 JSON 或上传 mp3 文件。</p>
-      <div class="jump-cards">
-        <a href="https://github.com/firmament760/firmament760.github.io/edit/main/assets/js/playlist.json" target="_blank" class="jump-card">
-          <span class="jump-icon">🎵</span><div><h4>编辑歌单 playlist.json</h4><p>添加 / 删除歌曲</p></div>
-        </a>
-        <a href="https://github.com/firmament760/firmament760.github.io/tree/main/assets/music" target="_blank" class="jump-card">
-          <span class="jump-icon">📁</span><div><h4>上传音乐文件</h4><p>assets/music/ 目录</p></div>
-        </a>
+      <!-- §11 面板：音乐 -->
+      <div class="panel" id="t-music">
+        <h3>音乐管理</h3>
+        <p class="hint">在线编辑 <b>playlist.json</b>，改完直接提交。音频文件请走「媒体库」上传。</p>
+        <div class="card">
+          <div class="ct">🎵 歌单 <span class="tag" id="mu-cnt">0 首</span></div>
+          <div id="mu-list"><div class="empty">加载中…</div></div>
+          <div class="row" style="margin-top:9px">
+            <button class="btn" onclick="Music.add()">＋ 添加歌曲</button>
+            <button class="btn pri" onclick="Music.save()">💾 保存歌单</button>
+            <button class="btn gh" onclick="Music.load()">↺ 重新拉取</button>
+          </div>
+        </div>
       </div>
-    </section>
 
-  </main>
+      <!-- §12 面板：媒体库 -->
+      <div class="panel" id="t-media">
+        <h3>媒体库</h3>
+        <p class="hint">上传自动把中文名转成英文短横线命名（治文件名踩坑）。</p>
+        <div class="card">
+          <div class="ct">🖼 上传 <span class="tag">assets/img · assets/music</span></div>
+          <div class="drop" id="drop">
+            <div class="ic">⬆</div>
+            <div class="m1">拖文件到这，或点击选择</div>
+            <div class="m2">图片 / mp3 / json，单文件建议 &lt; 25MB</div>
+          </div>
+          <input type="file" id="file" multiple hidden>
+          <div class="fld" style="margin-top:9px">
+            <label>存放目录</label>
+            <select class="inp" id="m-dir">
+              <option value="assets/img">assets/img（图片）</option>
+              <option value="assets/music">assets/music（音频）</option>
+              <option value="assets">assets（根目录）</option>
+            </select>
+          </div>
+          <div id="m-ren"></div>
+        </div>
+        <div class="card">
+          <div class="ct">📁 已上传 <span class="tag" id="m-cnt"></span></div>
+          <div class="row" style="margin-bottom:8px">
+            <button class="btn gh" onclick="Media.load()">↺ 刷新列表</button>
+          </div>
+          <div id="m-list"><div class="empty">点刷新加载</div></div>
+        </div>
+      </div>
+
+      <!-- §13 面板：构建监视 -->
+      <div class="panel" id="t-build">
+        <h3>构建监视</h3>
+        <p class="hint">改完不用盲等，这里看实时状态。每 10 秒自动刷新。</p>
+        <div class="card">
+          <div class="ct">🔄 最近构建 <span class="tag" id="b-cnt"></span></div>
+          <div class="row" style="margin-bottom:9px">
+            <button class="btn pri" onclick="Build.trigger()">▶ 手动触发构建</button>
+            <button class="btn gh" onclick="Build.load()">↺ 刷新</button>
+            <label class="chk"><input type="checkbox" id="b-auto" checked> 自动刷新</label>
+          </div>
+          <div class="tl" id="b-list"><div class="empty">加载中…</div></div>
+        </div>
+      </div>
+
+      <!-- §14 面板：内容清单 -->
+      <div class="panel" id="t-files">
+        <h3>内容清单</h3>
+        <p class="hint">列出 posts/ 下所有文章，可在线改 front matter。</p>
+        <div class="card">
+          <div class="ct">📂 文章 <span class="tag" id="f-cnt"></span></div>
+          <div class="row" style="margin-bottom:8px">
+            <button class="btn gh" onclick="Files.load()">↺ 刷新</button>
+          </div>
+          <div id="f-list"><div class="empty">点刷新加载</div></div>
+        </div>
+      </div>
+
+      <!-- §15 面板：统计 -->
+      <div class="panel" id="t-stats">
+        <h3>仓库统计</h3>
+        <p class="hint">数据来自 GitHub API，实时。</p>
+        <div class="card">
+          <div class="ct">📊 仓库体量</div>
+          <div id="s-box"><div class="empty">加载中…</div></div>
+        </div>
+      </div>
+
+      <!-- §16 面板：设置 -->
+      <div class="panel" id="t-set">
+        <h3>设置</h3>
+        <p class="hint">账号密码存在浏览器本地，Token 不存。</p>
+        <div class="card">
+          <div class="ct">🔑 账号</div>
+          <div class="fld"><label>用户名</label><input class="inp" id="s-u"></div>
+          <div class="fld"><label>新密码</label><input class="inp" type="password" id="s-p" placeholder="留空＝不修改"><p class="hint">只存哈希，源码和本地都不留明文</p></div>
+          <div class="fld"><label>站点地址</label><input class="inp" id="s-site"></div>
+          <button class="btn pri" onclick="Set.save()">💾 保存设置</button>
+        </div>
+        <div class="card">
+          <div class="ct">🔌 连接检测</div>
+          <div class="row">
+            <button class="btn" onclick="Set.test()">测试 Token 与权限</button>
+            <button class="btn gh" onclick="Set.showToken()">查看 Token 信息</button>
+            <button class="btn gh" onclick="Set.exp()">导出文章备份</button>
+          </div>
+          <div class="pv" style="margin-top:9px" id="s-out">未检测</div>
+        </div>
+        <div class="card">
+          <div class="ct">📌 当前配置 <span class="tag">改代码里的 §01 才能换仓库</span></div>
+          <div class="pv" id="s-cfg"></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <div class="sbar">
+    <span class="pill" style="padding:1px 7px" id="s-dot"><i class="dot idle"></i></span>
+    <span id="s-msg">就绪</span>
+    <span class="mk"><span id="s-mk">控制台已就绪 · Ctrl+K 命令面板</span></span>
+    <span class="kbd">Ctrl</span>+<span class="kbd">K</span>
+  </div>
 </div>
 
-<script src="manage.js"></script>
+<!-- 命令面板 -->
+<div class="cm" id="cmd">
+  <div class="box">
+    <input id="cmd-i" placeholder="输入命令…（发布 / 构建 / 刷新 / 新建文章）" autocomplete="off">
+    <div class="rs" id="cmd-r"></div>
+  </div>
+</div>
+
+<!-- 通用弹层 -->
+<div class="mask" id="mask">
+  <div class="dlg">
+    <div class="dh"><h4 id="dlg-t">提示</h4><span class="sp" style="flex:1"></span>
+      <button class="mini" onclick="UI.closeDlg()">✕</button></div>
+    <div id="dlg-b"></div>
+  </div>
+</div>
+
+<div id="toasts"></div>
+
+<script>
+/* =============================================================
+   §01  配置区  ★ 以后只改这里
+   ============================================================= */
+const C = {
+  owner:'firmament760',
+  repo :'firmament760.github.io',
+  branch:'main',
+  api  :'https://api.github.com',
+  workflow:'pages.yml',          // ← 工作流文件名，不对就去仓库 .github/workflows/ 看
+  dirs :{ img:'assets/img', music:'assets/music', posts:'posts' },
+  paths:{ announce:'announce.json', playlist:'assets/js/playlist.json', config:'site.config.js' },
+  acc  :{ user:'anjs121701',
+         /* 密码哈希：SHA-256( 密码 + '|tq-admin' )。源码里不出现明文。
+            例：密码 anjs121701 → 下面这串；要改密码见 §05 的 genHash() */
+         passSha:'bd3cf828ed54d2190609e53a1981824c12ae37f8b096a287554b73c79cea3480',
+         site:'https://firmament760.github.io' }
+};
+
+/* =============================================================
+   §02  工具函数
+   ============================================================= */
+const $  = id => document.getElementById(id);
+const esc = s => String(s==null?'':s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const b64u = s => btoa(unescape(encodeURIComponent(s)));           // UTF-8 → base64
+const dB64 = s => decodeURIComponent(escape(atob((s||'').replace(/\n/g,''))));
+const slug = s => (s||'').toLowerCase().replace(/[^\w\u4e00-\u9fa5]+/g,'-').replace(/^-|-$/g,'')||'untitled';
+const nowISO = () => new Date().toISOString();
+const today  = () => new Date().toISOString().slice(0,10);
+function timeAgo(t){ if(!t) return '—';
+  const d=Date.now()-new Date(t).getTime(), m=Math.floor(d/6e4);
+  if(m<1) return '刚刚'; if(m<60) return m+'分钟前';
+  const h=Math.floor(m/60); if(h<24) return h+'小时前';
+  return Math.floor(h/24)+'天前';
+}
+function toast(msg,type){
+  const d=document.createElement('div');
+  d.className='tst'+(type?' '+type:''); d.innerHTML=msg;
+  $('toasts').appendChild(d);
+  setTimeout(()=>{d.style.opacity=0;d.style.transition='.3s';setTimeout(()=>d.remove(),300);},2600);
+}
+/* 统一错误隔离：任一面板崩了不影响其他 */
+async function safe(name,fn){ try{ return await fn(); }
+  catch(e){ toast(name+' 失败：'+esc(e.message||e),'err'); console.error(name,e); } }
+function confirmDo(msg,fn){ if(confirm(msg)) fn(); }
+
+/* =============================================================
+   §03  本地存储（Token 绝不进这里）
+   ============================================================= */
+const LS='tq_cfg';
+
+/* ---- 密码哈希：SHA-256( 密码 + SALT )。纯前端只能防"源码里直接看到明文"，不是真安全 ---- */
+const SALT='|tq-admin';
+async function sha256(str){
+  const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(str));
+  return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+}
+/* 控制台里跑 genHash('新密码') 即可得到要填进 §01 passSha 的哈希 */
+async function genHash(p){ const h=await sha256(p+SALT); console.log('passSha:',h); return h; }
+function loadCfg(){
+  /* 返回 {user, passSha, site}。localStorage 里若存的是旧版明文 pass，自动转成哈希并回写 */
+  let o={};
+  try{ o=JSON.parse(localStorage.getItem(LS)||'{}'); }catch(e){ o={}; }
+  const r={user:o.user||C.acc.user, passSha:o.passSha||C.acc.passSha, site:o.site||C.acc.site};
+  if(o.pass && !o.passSha){ r.passSha=sha256(o.pass); delete o.pass; saveCfg(r); }
+  return r;
+}
+function saveCfg(o){ try{ localStorage.setItem(LS,JSON.stringify(o)); }catch(e){} }
+
+/* Token 只存内存 */
+let TK='', ME=null;
+
+/* =============================================================
+   §04  GitHub API 封装（所有请求集中在此）
+   ============================================================= */
+async function gh(path,opt){
+  opt=opt||{};
+  const h=Object.assign({'Accept':'application/vnd.github+json'},opt.headers||{});
+  if(TK) h.Authorization='Bearer '+TK;
+  const r=await fetch(C.api+path,Object.assign({},opt,{headers:h}));
+  const t=await r.text(); let j=null; try{ j=JSON.parse(t); }catch(e){ j={raw:t}; }
+  if(!r.ok){
+    const e=new Error(j.message||('HTTP '+r.status));
+    e.status=r.status; e.rl={lim:r.headers.get('x-ratelimit-limit'),rem:r.headers.get('x-ratelimit-remaining')};
+    throw e;
+  }
+  return j;
+}
+const API={
+  me      :()=>gh('/user'),
+  rate    :()=>gh('/rate_limit'),
+  /* 读文件：返回 {content, sha} */
+  async file(p){
+    const j=await gh('/repos/'+C.owner+'/'+C.repo+'/contents/'+p+'?ref='+C.branch);
+    return {content:dB64(j.content), sha:j.sha, raw:j};
+  },
+  /* 写文件：sha 传 null 为新建 */
+  async put(p,content,msg,sha){
+    const b={message:msg,content:b64u(content),branch:C.branch};
+    if(sha) b.sha=sha;
+    return gh('/repos/'+C.owner+'/'+C.repo+'/contents/'+p,{method:'PUT',
+      headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
+  },
+  async del(p,msg,sha){
+    return gh('/repos/'+C.owner+'/'+C.repo+'/contents/'+p,{method:'DELETE',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({message:msg,sha:sha,branch:C.branch})});
+  },
+  list   :p=>gh('/repos/'+C.owner+'/'+C.repo+'/contents/'+p+'?ref='+C.branch),
+  commits:()=>gh('/repos/'+C.owner+'/'+C.repo+'/commits?sha='+C.branch+'&per_page=30'),
+  runs   :()=>gh('/repos/'+C.owner+'/'+C.repo+'/actions/runs?per_page=10'),
+  trigger:()=>gh('/repos/'+C.owner+'/'+C.repo+'/actions/workflows/'+C.workflow+'/dispatches',
+            {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ref:C.branch})}),
+  repo   :()=>gh('/repos/'+C.owner+'/'+C.repo)
+};
+
+/* =============================================================
+   §05  登录 / 退出
+   ============================================================= */
+async function doLogin(){
+  const u=$('l-user').value.trim(), p=$('l-pass').value, t=$('l-token').value.trim();
+  $('l-err').textContent='';
+  const cfg=loadCfg();
+  if(!t){ $('l-err').textContent='请填 GitHub Token'; return; }
+  if(u!==cfg.user){ $('l-err').textContent='账号或密码错误'; return; }
+  $('l-btn').disabled=true; $('l-btn').innerHTML='<span class="spin"></span> 验证中';
+  let ok=false;
+  try{ ok=(await sha256(p+SALT))===cfg.passSha; }
+  catch(e){ /* file:// 等环境若无 crypto.subtle，退回明文比较（仅在设置了明文时） */ ok=(p===cfg.pass); }
+  if(!ok){ $('l-btn').disabled=false; $('l-btn').textContent='登 录'; $('l-err').textContent='账号或密码错误'; return; }
+  TK=t;
+  API.me().then(me=>{
+    ME=me.login;
+    $('login-screen').classList.remove('on');
+    $('admin-screen').classList.add('on');
+    $('p-user').textContent='@'+me.login;
+    boot();
+  }).catch(e=>{
+    TK='';
+    $('l-err').textContent='Token 无效：'+(e.message||e.status);
+  }).finally(()=>{ $('l-btn').disabled=false; $('l-btn').textContent='登 录'; });
+}
+function doLogout(){ TK=''; ME=null;
+  $('admin-screen').classList.remove('on');
+  $('login-screen').classList.add('on');
+  $('l-token').value='';
+}
+
+/* =============================================================
+   §06  启动引导（各面板独立加载，互不影响）
+   ============================================================= */
+function boot(){
+  $('p-branch').textContent=C.branch;
+  $('s-u').value=loadCfg().user; $('s-site').value=loadCfg().site;
+  $('p-d').value=today();
+  $('s-cfg').innerHTML=
+    '仓库：'+esc(C.owner+'/'+C.repo)+'\n分支：'+C.branch+'\n工作流：'+C.workflow+
+    '\n图片目录：'+C.dirs.img+'\n音乐目录：'+C.dirs.music+'\n文章目录：'+C.dirs.posts;
+  buildJumpCards();
+  /* 关键：每个面板各自 safe，一个挂了不影响别的 */
+  safe('指标',Metrics.load);
+  safe('公告',Ann.load);
+  safe('构建',Build.load);
+  setInterval(()=>{ if($('b-auto').checked) safe('构建',Build.load); },10000);
+  setInterval(()=>safe('指标',Metrics.load),60000);
+}
+function buildJumpCards(){
+  const G='https://github.com/'+C.owner+'/'+C.repo;
+  const items=[
+    ['📄','新建文章',  G+'/new/'+C.branch+'/'+C.dirs.posts,      '创建 .md 文件'],
+    ['📂','文章目录',  G+'/tree/'+C.branch+'/'+C.dirs.posts,     '编辑 / 删除'],
+    ['🎵','歌单 JSON', G+'/edit/'+C.branch+'/'+C.paths.playlist, 'playlist.json'],
+    ['⚙️','站点配置',  G+'/edit/'+C.branch+'/'+C.paths.config,   'site.config.js'],
+    ['📁','音乐文件',  G+'/tree/'+C.branch+'/'+C.dirs.music,     'assets/music'],
+    ['🏠','仓库首页',  G,                                        '打开 GitHub']
+  ];
+  $('post-jump').innerHTML=items.map(i=>
+    '<a class="jump" href="'+i[2]+'" target="_blank" rel="noopener"><span class="ji">'+i[0]+'</span>'+
+    '<div><h5>'+i[1]+'</h5><p>'+i[3]+'</p></div></a>').join('');
+}
+
+/* =============================================================
+   §07  标签页切换
+   ============================================================= */
+function switchTab(name,btn){
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('on'));
+  $('t-'+name).classList.add('on');
+  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b===btn));
+  /* 首次切到才拉数据，省 API 额度 */
+  const L={media:()=>Media.load(),build:()=>Build.load(),files:()=>Files.load(),
+           stats:()=>Stats.load(),music:()=>Music.load()};
+  if(L[name]) safe(name,L[name]);
+}
+
+/* =============================================================
+   §08  顶部五大指标（警情台 → 仓库运维）
+   ============================================================= */
+const Metrics={
+  async load(){
+    const box=$('m-bar');
+    const [runs,commits,rl,repo]=await Promise.allSettled([API.runs(),API.commits(),API.rate(),API.repo()]);
+    const R=runs.value&&runs.value.workflow_runs||[];
+    const CM=commits.value.value||[];
+    const day=CM.filter(c=>Date.now()-new Date(c.commit.author.date).getTime()<864e5);
+    const runDay=R.filter(r=>Date.now()-new Date(r.created_at).getTime()<864e5);
+    const last=R[0];
+    const rlV=rl.value;
+    const push=repo.value&&repo.value.pushed_at;
+    const M=[
+      {k:'今日改动', v:runDay.length, u:'次', d:'Actions 触发', c:'up'},
+      {k:'待处理',  v:CM.length-R.length>0?CM.length-R.length:0, u:'项', d:'提交/构建差', c:'cy'},
+      {k:'构建中',  v:R.filter(r=>r.status==='in_progress'||r.status==='queued').length, u:'个', d:'进行中', c:'w'},
+      {k:'已发布',  v:CM.length, u:'次', d:'近30次提交', c:'up'},
+      {k:'API额度', v:rlV?rlV.rate.remaining:'—', u:rlV?'/'+rlV.rate.limit:'', d:rlV?'每小时重置':'无数据',
+       c:rlV&&rlV.rate.remaining<500?'dn':''}
+    ];
+    box.innerHTML=M.map(m=>'<div class="m"><div class="k">'+m.k+'</div>'+
+      '<div class="v num '+m.c+'">'+m.v+'<span class="u">'+m.u+'</span></div>'+
+      '<div class="d">'+m.d+'</div></div>').join('');
+    /* 顶栏 */
+    if(last){
+      const okc=last.conclusion==='success', ing=last.status==='in_progress';
+      $('p-build').innerHTML='<i class="dot '+(ing?'p':okc?'':'e')+'"></i>'+
+        (ing?'构建中':okc?'构建正常':'构建失败');
+      $('p-time').textContent='上次 '+timeAgo(push||last.created_at);
+    }else{ $('p-build').innerHTML='<i class="dot w"></i>无记录'; $('p-time').textContent='—'; }
+    $('s-dot').innerHTML='<i class="dot '+(last&&last.status==='in_progress'?'p':'idle')+'"></i>';
+    $('s-msg').textContent=last?('最近：'+(last.display_title||last.head_commit&&last.head_commit.message||'').slice(0,40)):'就绪';
+    $('s-mk').textContent='今日 '+day.length+' 次提交 · 仓库 '+esc(C.repo)+' · '+C.branch+' 分支 · 构建约需 1 分钟';
+  }
+};
+
+/* =============================================================
+   §09  面板：公告
+   ============================================================= */
+const Ann={
+  sha:null,
+  async load(){
+    try{
+      const f=await API.file(C.paths.announce);
+      this.sha=f.sha;
+      let j={}; try{ j=JSON.parse(f.content); }catch(e){ j={title:'',content:f.content}; }
+      $('a-t').value=j.title||'';
+      $('a-c').value=j.content||'';
+      $('a-p').checked=!!(j.pin||j.pinned);
+      this.render(j);
+    }catch(e){ $('a-pv').innerHTML='<span style="color:var(--tx3)">读取失败：'+esc(e.message)+'</span>'; }
+  },
+  render(j){
+    if(!j||(!j.title&&!j.content)){ $('a-pv').innerHTML='<span style="color:var(--tx3)">（当前无公告）</span>'; return; }
+    $('a-pv').innerHTML='<b style="color:var(--cy)">'+esc(j.title||'公告')+'</b>'+
+      (j.pin||j.pinned?' <span class="badge c">置顶</span>':'')+'\n\n'+esc(j.content||'');
+  },
+  data(){
+    return JSON.stringify({title:$('a-t').value.trim(),content:$('a-c').value.trim(),
+      pin:$('a-p').checked,updated:nowISO()},null,2);
+  },
+  save(){
+    const t=$('a-t').value.trim(); if(!t){ toast('填个标题','err'); return; }
+    confirmDo('发布公告？会直接提交到 '+C.branch+' 分支。',async()=>{
+      $('a-save').disabled=true;
+      await safe('发布公告',async()=>{
+        await API.put(C.paths.announce,this.data(),'chore: 发布公告 '+t,this.sha);
+        toast('已提交，约 1 分钟后生效','ok');
+        await this.load(); Metrics.load();
+      });
+      $('a-save').disabled=false;
+    });
+  },
+  clear(){
+    confirmDo('清除公告？线上公告会立刻撤掉（需等构建）。',async()=>{
+      await safe('清除公告',async()=>{
+        await API.put(C.paths.announce,JSON.stringify({title:'',content:'',pin:false,updated:nowISO()},null,2),
+          'chore: 清除公告',this.sha);
+        $('a-t').value=''; $('a-c').value=''; $('a-p').checked=false;
+        this.render(null); toast('已清除','ok'); Metrics.load();
+      });
+    });
+  },
+  fromPv(){ $('a-c').value=$('a-pv').innerText.replace(/\n\n/,'').trim(); toast('已同步到输入框'); }
+};
+
+/* =============================================================
+   §10  面板：文章
+   ============================================================= */
+const Post={
+  draft(){
+    const d={t:$('p-t').value,d:$('p-d').value,g:$('p-g').value,c:$('p-c').value};
+    try{ localStorage.setItem('tq_draft',JSON.stringify(d)); toast('草稿已存本地','ok'); }
+    catch(e){ toast('存储失败','err'); }
+  },
+  loadDraft(){
+    try{ const d=JSON.parse(localStorage.getItem('tq_draft')||'null');
+      if(d){ $('p-t').value=d.t||''; $('p-d').value=d.d||today();
+             $('p-g').value=d.g||''; $('p-c').value=d.c||'';
+             $('p-st').textContent='已恢复本地草稿'; }
+    }catch(e){}
+  },
+  fm(){
+    const t=$('p-t').value.trim()||'无标题';
+    const g=$('p-g').value.split(/[,，\s]+/).filter(Boolean);
+    return '---\n'+['title: "'+t.replace(/"/g,'\\"')+'"',
+      'date: '+$('p-d').value||today(),
+      'tags: ['+g.map(x=>'"'+x+'"').join(', ')+']',
+      'draft: false'].join('\n')+'\n---\n\n';
+  },
+  create(){
+    const t=$('p-t').value.trim();
+    if(!t){ toast('先填标题','err'); return; }
+    const name=slug(t).replace(/[^\w-]/g,'')||'post';
+    const fn=($('p-d').value||today())+'-'+name+'.md';
+    const body=this.fm()+($('p-c').value.trim()||'（正文）')+'\n';
+    confirmDo('新建文章 '+fn+' ？',async()=>{
+      await safe('新建文章',async()=>{
+        await API.put(C.dirs.posts+'/'+fn,body,'post: 新建 '+t,null);
+        toast('已创建 '+esc(fn),'ok');
+        localStorage.removeItem('tq_draft'); $('p-st').textContent='';
+        $('p-t').value=''; $('p-c').value='';
+        Files.dirty=true;
+      });
+    });
+  }
+};
+
+/* =============================================================
+   §11  面板：音乐歌单（playlist.json）
+   ============================================================= */
+const Music={
+  sha:null, arr:[],
+  async load(){
+    try{
+      const f=await API.file(C.paths.playlist); this.sha=f.sha;
+      let j=[]; try{ j=JSON.parse(f.content); }catch(e){ j=[]; }
+      this.arr=Array.isArray(j)?j:(j.list||j.songs||[]);
+      this.render();
+    }catch(e){ $('mu-list').innerHTML='<div class="empty">读取失败：'+esc(e.message)+'</div>'; }
+  },
+  render(){
+    if(!this.arr.length){ $('mu-list').innerHTML='<div class="empty">歌单为空</div>';
+      $('mu-cnt').textContent='0 首'; return; }
+    $('mu-cnt').textContent=this.arr.length+' 首';
+    $('mu-list').innerHTML=this.arr.map((s,i)=>
+      '<div class="li"><span class="badge num">'+(i+1)+'</span><div class="g">'+
+      '<div class="t">'+esc(s.name||s.title||'未命名')+'</div>'+
+      '<div class="s">'+esc(s.artist||s.singer||'—')+(s.url?' · '+esc(s.url):'')+'</div></div>'+
+      '<div class="act"><button class="mini" onclick="Music.up('+i+')">↑</button>'+
+      '<button class="mini" onclick="Music.edit('+i+')">改</button>'+
+      '<button class="mini d" onclick="Music.rm('+i+')">删</button></div></div>').join('');
+  },
+  add(){ this.arr.push({name:'新歌曲',artist:'',url:'',cover:''}); this.render(); },
+  up(i){ if(i>0){ const t=this.arr[i]; this.arr[i]=this.arr[i-1]; this.arr[i-1]=t; this.render(); } },
+  rm(i){ confirmDo('删掉「'+(this.arr[i].name||'')+'」？',()=>{ this.arr.splice(i,1); this.render(); }); },
+  edit(i){
+    const s=this.arr[i]||{};
+    const h='<div class="fld"><label>歌名</label><input class="inp" id="e-n" value="'+esc(s.name||s.title||'')+'"></div>'+
+      '<div class="fld"><label>歌手</label><input class="inp" id="e-a" value="'+esc(s.artist||s.singer||'')+'"></div>'+
+      '<div class="fld"><label>音频地址</label><input class="inp" id="e-u" value="'+esc(s.url||s.src||'')+'"></div>'+
+      '<div class="fld"><label>封面</label><input class="inp" id="e-c" value="'+esc(s.cover||'')+'"></div>'+
+      '<button class="btn pri" onclick="Music.saveEdit('+i+')">保存</button>';
+    $('dlg-t').textContent='编辑歌曲'; $('dlg-b').innerHTML=h; $('mask').classList.add('on');
+  },
+  saveEdit(i){
+    this.arr[i]=Object.assign({},this.arr[i],
+      {name:$('e-n').value.trim(),artist:$('e-a').value.trim(),
+       url:$('e-u').value.trim(),cover:$('e-c').value.trim()});
+    UI.closeDlg(); this.render();
+  },
+  save(){
+    confirmDo('保存歌单到 '+C.paths.playlist+' ？',async()=>{
+      await safe('保存歌单',async()=>{
+        await API.put(C.paths.playlist,JSON.stringify(this.arr,null,2),
+          'chore: 更新歌单',this.sha);
+        toast('已提交，约 1 分钟生效','ok'); await this.load();
+      });
+    });
+  }
+};
+
+/* =============================================================
+   §12  面板：媒体库（上传 / 中文改名 / 删除）
+   ============================================================= */
+const Media={
+  /* 中文 → 英文映射表：常用词，命中就用，没命中转拼音首字母兜底 */
+  DICT:{'凸透镜':'lens','成像':'imaging','实验':'experiment','电路':'circuit','物理':'physics',
+        '数学':'math','英语':'english','语文':'chinese','化学':'chemistry','封面':'cover',
+        '头像':'avatar','工具':'tool','博客':'blog','公告':'notice','答题卡':'answer-sheet',
+        '试卷':'paper','笔记':'note','教程':'tutorial','截图':'screenshot','图':'img'},
+  en(name){
+    const dot=name.lastIndexOf('.');
+    const base=dot>0?name.slice(0,dot):name, ext=dot>0?name.slice(dot):'';
+    let s=base;
+    /* 先按词典替换 */
+    for(const k in this.DICT) s=s.split(k).join(this.DICT[k]+'-');
+    /* 剩下非 ASCII：去掉（不想引拼音库，保留数字英文） */
+    s=s.replace(/[^\w]+/g,'-').replace(/^-|-$/g,'').toLowerCase();
+    if(!s) s='file';
+    return s+ext;
+  },
+  toB64(buf){
+    const u8=new Uint8Array(buf); let s=''; const CH=8192;
+    for(let i=0;i<u8.length;i+=CH) s+=String.fromCharCode.apply(null,u8.subarray(i,i+CH));
+    return s;   // API.put 内部会再 btoa，这里返回二进制串
+  },
+  init(){
+    const d=$('drop'), f=$('file');
+    if(!d||!f) return;            /* 登录页阶段元素还没渲染，直接跳过 */
+    d.onclick=()=>f.click();
+    d.ondragover=e=>{e.preventDefault();d.classList.add('hv');};
+    d.ondragleave=()=>d.classList.remove('hv');
+    d.ondrop=e=>{e.preventDefault();d.classList.remove('hv');
+      if(e.dataTransfer.files.length) this.up([...e.dataTransfer.files]);};
+    f.onchange=()=>{ if(f.files.length) this.up([...f.files]); f.value=''; };
+  },
+  up(files){
+    const dir=$('m-dir').value, box=$('m-ren');
+    box.innerHTML='<h4>待上传</h4>';
+    files.forEach(file=>{
+      const nn=this.en(file.name);
+      const row=document.createElement('div');
+      row.className='li';
+      row.innerHTML='<div class="g"><div class="ren">'+esc(nn)+'</div>'+
+        (nn!==file.name?'<div class="oro">'+esc(file.name)+'</div>':'')+
+        '<div class="s">'+(file.size/1024).toFixed(0)+' KB</div></div>'+
+        '<button class="mini">上传</button>';
+      row.querySelector('.mini').onclick=async()=>{
+        row.querySelector('.mini').textContent='…';
+        await safe('上传',async()=>{
+          const buf=await file.arrayBuffer();
+          let b64='', CH=8192;
+          const u8=new Uint8Array(buf);
+          for(let i=0;i<u8.length;i+=CH) b64+=String.fromCharCode.apply(null,u8.subarray(i,i+CH));
+          const raw=this.toB64(buf);
+          await API.put(dir+'/'+nn,raw,'chore: 上传 '+nn,null);
+          row.remove(); toast('已上传 '+esc(nn),'ok'); this.load();
+        });
+      };
+      box.appendChild(row);
+    });
+  },
+  async load(){
+    try{
+      const [a,b]=await Promise.allSettled([API.list(C.dirs.img),API.list(C.dirs.music)]);
+      const arr=[].concat(a.value.value||[],b.value.value||[]);
+      $('m-cnt').textContent=arr.length+' 个文件';
+      if(!arr.length){ $('m-list').innerHTML='<div class="empty">目录为空</div>'; return; }
+      $('m-list').innerHTML=arr.map(f=>{
+        const raw='https://raw.githubusercontent.com/'+C.owner+'/'+C.repo+'/'+C.branch+'/'+f.path;
+        return '<div class="li"><span class="badge">'+(f.type==='dir'?'目录':(f.size/1024).toFixed(0)+'K')+'</span>'+
+          '<div class="g"><div class="t">'+esc(f.name)+'</div><div class="s">'+esc(f.path)+'</div></div>'+
+          '<div class="act"><button class="mini" onclick="UI.copy(\''+esc(raw)+'\')">路径</button>'+
+          '<button class="mini d" onclick="Media.del(\''+esc(f.path)+'\')">删</button></div></div>';
+      }).join('');
+    }catch(e){ $('m-list').innerHTML='<div class="empty">读取失败：'+esc(e.message)+'</div>'; }
+  },
+  del(p){
+    confirmDo('删除 '+p+' ？此操作不可恢复。',async()=>{
+      await safe('删除',async()=>{
+        const f=await API.file(p);
+        await API.del(p,'chore: 删除 '+p,f.sha);
+        toast('已删除','ok'); this.load();
+      });
+    });
+  }
+};
+
+/* =============================================================
+   §13  面板：构建监视
+   ============================================================= */
+const Build={
+  async load(){
+    try{
+      const j=await API.runs(), R=j.workflow_runs||[];
+      $('b-cnt').textContent=R.length+' 条';
+      if(!R.length){ $('b-list').innerHTML='<div class="empty">没有构建记录</div>'; return; }
+      $('b-list').innerHTML=R.slice(0,10).map(r=>{
+        const ing=r.status==='in_progress'||r.status==='queued';
+        const cls=ing?'p':(r.conclusion==='success'?'':'f');
+        return '<div class="it '+cls+'"><div class="th">'+
+          '<span class="badge '+(ing?'w':r.conclusion==='success'?'ok':'')+'">'+
+          (ing?'运行中':r.conclusion||r.status)+'</span> '+
+          esc((r.display_title||r.head_commit&&r.head_commit.message||'').split('\n')[0].slice(0,50))+
+          '</div><div class="tm">'+esc(r.name||'')+' · '+timeAgo(r.created_at)+
+          ' · '+esc((r.head_sha||'').slice(0,7))+'</div></div>';
+      }).join('');
+    }catch(e){ $('b-list').innerHTML='<div class="empty">读取失败：'+esc(e.message)+'</div>'; }
+  },
+  trigger(){
+    confirmDo('触发一次构建？（等价于 push 一次空提交）',async()=>{
+      await safe('触发构建',async()=>{
+        await API.trigger();
+        toast('已触发，约 1 分钟','ok'); setTimeout(()=>this.load(),1500);
+      });
+    });
+  }
+};
+
+/* =============================================================
+   §14  面板：内容清单（posts/）
+   ============================================================= */
+const Files={
+  dirty:false,
+  async load(){
+    try{
+      const arr=(await API.list(C.dirs.posts)).filter(f=>/\.(md|markdown|astro)$/i.test(f.name));
+      $('f-cnt').textContent=arr.length+' 篇';
+      if(!arr.length){ $('f-list').innerHTML='<div class="empty">还没有文章</div>'; return; }
+      $('f-list').innerHTML=arr.sort((a,b)=>b.name.localeCompare(a.name)).map(f=>
+        '<div class="li"><span class="badge">'+esc(f.size/1024>1?(f.size/1024).toFixed(0)+'K':'<1K')+'</span>'+
+        '<div class="g"><div class="t">'+esc(f.name.replace(/\.(md|markdown|astro)$/i,''))+'</div>'+
+        '<div class="s">'+esc(f.path)+'</div></div>'+
+        '<div class="act"><button class="mini" onclick="Files.edit(\''+esc(f.path)+'\')">改</button>'+
+        '<button class="mini d" onclick="Files.del(\''+esc(f.path)+'\')">删</button></div></div>').join('');
+    }catch(e){ $('f-list').innerHTML='<div class="empty">读取失败：'+esc(e.message)+'</div>'; }
+  },
+  async edit(p){
+    try{
+      const f=await API.file(p);
+      const m=f.content.match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/);
+      const fm=m?m[1]:'', body=m?m[2]:f.content;
+      const h='<div class="fld"><label>front matter</label><textarea class="inp" id="f-fm" rows="6">'+esc(fm)+'</textarea></div>'+
+        '<div class="fld"><label>正文</label><textarea class="inp" id="f-bd" rows="14">'+esc(body)+'</textarea></div>'+
+        '<button class="btn pri" onclick="Files.save(\''+esc(p)+'\')">保存</button> '+
+        '<a class="btn gh" href="https://github.com/'+C.owner+'/'+C.repo+'/edit/'+C.branch+'/'+encodeURIComponent(p)+
+        '" target="_blank">去 GitHub 编辑</a>';
+      this._sha=f.sha;
+      $('dlg-t').textContent='编辑 '+p.split('/').pop(); $('dlg-b').innerHTML=h; $('mask').classList.add('on');
+    }catch(e){ toast('读取失败：'+e.message,'err'); }
+  },
+  async save(p){
+    const fm=$('f-fm').value.trim(), bd=$('f-bd').value;
+    const txt=fm?('---\n'+fm+'\n---\n\n'+bd.replace(/^\n+/,'')):bd;
+    await safe('保存',async()=>{
+      await API.put(p,txt,'post: 编辑 '+p.split('/').pop(),this._sha);
+      toast('已保存','ok'); UI.closeDlg(); this.load();
+    });
+  },
+  del(p){
+    confirmDo('删除文章 '+p+' ？不可恢复。',async()=>{
+      await safe('删除',async()=>{ const f=await API.file(p);
+        await API.del(p,'post: 删除 '+p.split('/').pop(),f.sha);
+        toast('已删除','ok'); this.load(); });
+    });
+  }
+};
+
+/* =============================================================
+   §15  面板：设置
+   ============================================================= */
+const Set={
+  async save(){
+    /* 密码留空 = 不修改；填了才重新哈希。哈希同时写回内存里的 C.acc.passSha，本次会话立即生效 */
+    const o={user:$('s-u').value.trim(),site:$('s-site').value.trim()};
+    const np=$('s-p').value;
+    if(np){ try{ o.passSha=await sha256(np+SALT); }catch(e){ toast('哈希失败，密码未改','err'); return; } }
+    else { o.passSha=(loadCfg().passSha)||C.acc.passSha; }
+    saveCfg(o); C.acc.user=o.user; C.acc.site=o.site; C.acc.passSha=o.passSha;
+    $('s-p').value=''; toast('设置已存本地','ok');
+  },
+  async test(){
+    $('s-out').textContent='检测中…';
+    await safe('检测',async()=>{
+      const [me,rl,rp]=await Promise.allSettled([API.me(),API.rate(),API.repo()]);
+      $('s-out').textContent=
+        'Token：'+(me.value?'✓ 有效 '+me.value.login:'✗ '+(me.reason&&me.reason.message))+'\n'+
+        '额度：'+(rl.value?rl.value.rate.remaining+' / '+rl.value.rate.limit:'—')+'\n'+
+        '仓库：'+(rp.value?'✓ '+rp.value.full_name+' ('+(rp.value.private?'私有':'公开')+')':'✗ '+(rp.reason&&rp.reason.message))+'\n'+
+        '权限：'+(rp.value&&rp.value.permissions&&rp.value.permissions.push?'✓ 可写':'✗ 只读（需 repo 权限）');
+    });
+  },
+  showToken(){
+    if(!TK){ $('s-out').textContent='未登录'; return; }
+    $('s-out').textContent='Token 前 6 位：'+TK.slice(0,6)+'****（仅内存，不落盘）\n长度：'+TK.length;
+  },
+  async exp(){
+    await safe('导出',async()=>{
+      const arr=await API.list(C.dirs.posts);
+      const md=arr.filter(f=>/\.md$/i.test(f.name)).map(f=>'--- FILE: '+f.path+' ---\n'+dB64(f.content?f.content:'')).join('\n\n');
+      const b=new Blob([md],{type:'text/markdown'});
+      const a=document.createElement('a');
+      a.href=URL.createObjectURL(b); a.download='posts-backup-'+today()+'.md';
+      a.click(); URL.revokeObjectURL(a.href); toast('已导出','ok');
+    });
+  }
+};
+
+/* =============================================================
+   §16  命令面板（Ctrl+K）
+   ============================================================= */
+const UI={
+  cmds:[
+    ['发布公告','公告',()=>{switchTab('announce',document.querySelector('[data-t=announce]'));Ann.save();}],
+    ['新建文章','文章',()=>{switchTab('posts',document.querySelector('[data-t=posts]'));$('p-t').focus();}],
+    ['保存草稿','文章',()=>Post.draft()],
+    ['触发构建','运维',()=>Build.trigger()],
+    ['刷新构建','运维',()=>Build.load()],
+    ['刷新内容清单','运维',()=>Files.load()],
+    ['上传媒体','内容',()=>{switchTab('media',document.querySelector('[data-t=media]'));$('file').click();}],
+    ['刷新指标','系统',()=>Metrics.load()],
+    ['检测连接','系统',()=>{switchTab('set',document.querySelector('[data-t=set]'));Set.test();}],
+    ['退出登录','系统',()=>doLogout()]
+  ],
+  cmd(){ $('cmd').classList.add('on'); $('cmd-i').value=''; this.cmdR(''); $('cmd-i').focus(); },
+  cmdR(q){
+    q=(q||'').toLowerCase();
+    $('cmd-r').innerHTML=this.cmds.filter(c=>!q||c[0].toLowerCase().includes(q)||c[1].includes(q))
+      .map((c,i)=>'<div class="it" data-i="'+this.cmds.indexOf(c)+'"><span>⚡</span>'+
+        '<span class="n">'+c[0]+'</span><span class="k">'+c[1]+'</span></div>').join('')
+      ||'<div class="empty">无匹配命令</div>';
+    $('cmd-r').querySelectorAll('.it').forEach(el=>{
+      el.onclick=()=>{ const c=this.cmds[+el.dataset.i]; this.closeCmd(); c[2](); };
+    });
+  },
+  closeCmd(){ $('cmd').classList.remove('on'); },
+  closeDlg(){ $('mask').classList.remove('on'); },
+  copy(t){
+    navigator.clipboard?navigator.clipboard.writeText(t).then(()=>toast('已复制路径','ok'))
+      :toast('浏览器不支持剪贴板','err');
+  }
+};
+
+/* 全局事件 */
+document.addEventListener('keydown',e=>{
+  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){ e.preventDefault();
+    $('cmd').classList.contains('on')?UI.closeCmd():UI.cmd(); }
+  if(e.key==='Escape'){ UI.closeCmd(); UI.closeDlg(); }
+});
+$('cmd-i')&&($('cmd-i').oninput=e=>UI.cmdR(e.target.value));
+$('mask')&&($('mask').onclick=e=>{ if(e.target===$('mask')) UI.closeDlg(); });
+$('cmd')&&($('cmd').onclick=e=>{ if(e.target===$('cmd')) UI.closeCmd(); });
+
+/* 启动：每个初始化单独兜底，任何一个报错都不会让整页白屏 */
+safe('媒体库',()=>Media.init());
+safe('草稿',()=>Post.loadDraft());
+safe('登录页',()=>{ const u=$('l-user'); u&&u.focus(); });
+</script>
 </body>
 </html>
