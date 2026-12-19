@@ -485,7 +485,7 @@ const C = {
   repo :'firmament760.github.io',
   branch:'main',
   api  :'https://api.github.com',
-  workflow:'pages.yml',          // ← 工作流文件名，不对就去仓库 .github/workflows/ 看
+  workflow:'deploy.yml',          // ← 工作流文件名，不对就去仓库 .github/workflows/ 看
   dirs :{ img:'assets/img', music:'assets/music', posts:'posts' },
   paths:{ announce:'announce.json', playlist:'assets/js/playlist.json', config:'site.config.js' },
   acc  :{ user:'anjs121701',
@@ -593,14 +593,7 @@ const API={
         try{ const j=await gh(url+'?ref='+C.branch); cur=j.sha||'none'; }catch(_){ cur='读取失败'; }
         let head='unknown';
         try{ const r=await gh('/repos/'+C.owner+'/'+C.repo+'/git/refs/heads/'+C.branch); head=r.object.sha; }catch(_){}
-        throw new Error('提交被拒（sha）。
-路径: '+p+'
-分支: '+C.branch+'
-本地sha: '+(sha||'(空)')+'
-线上sha: '+cur+'
-分支HEAD: '+head+'
-
-排查：1) Token 是否 classic 且勾选 repo；2) 分支名是否正确；3) 控制台跑 diagSha()');
+        throw new Error('提交被拒（sha）\n路径: '+p+'\n分支: '+C.branch+'\n本地sha: '+(sha||'(空)')+'\n线上sha: '+cur+'\n分支HEAD: '+head+'\n\n排查：1) Token 是否 classic 且勾选 repo；2) 分支名是否正确；3) 控制台跑 diagSha()');
       }
       throw e;
     }
