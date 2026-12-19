@@ -36,7 +36,6 @@ jobs:
       - name: 复制管理后台文件到 dist
         run: |
           cp manage.html dist/manage.html
-          cp manage.js dist/manage.js
       # ↑↑↑ 新增完毕 ↑↑↑
 
       - name: 上传 Pages 产物
