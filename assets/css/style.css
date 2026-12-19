@@ -896,7 +896,7 @@ body[data-slug="music"] .music-embed { display: none !important; }
 .player, .player * {
   writing-mode: horizontal-tb !important;
   text-orientation: mixed !important;
-
+  }  
 /* ============================================================
    ★★★ 实用工具页样式（方块列表 + 详情面板）暮色极光基调 ★★★
    ============================================================ */
