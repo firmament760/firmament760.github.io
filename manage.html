@@ -490,7 +490,7 @@ const C = {
   paths:{ announce:'announce.json', playlist:'assets/js/playlist.json', config:'site.config.js' },
   acc  :{ user:'anjs121701',
          /* 密码哈希：SHA-256( 密码 + '|tq-admin' )。源码里不出现明文。
-            例：密码 anjs121701 → 下面这串；要改密码见 §05 的 genHash() */
+            生成方式：F12 控制台跑 genHash('你的密码')，把打印出的串贴到下面 */
          passSha:'bd3cf828ed54d2190609e53a1981824c12ae37f8b096a287554b73c79cea3480',
          site:'https://firmament760.github.io' }
 };
@@ -641,11 +641,11 @@ function togglePw(){
   const on=$('l-show').checked;
   ['l-pass','l-token'].forEach(id=>{ const e=$(id); if(e) e.type=on?'text':'password'; });
 }
-/* 清掉 localStorage 里的登录配置，回到代码里的默认账号密码（anjs121701 / anjs121701） */
+/* 清掉 localStorage 里的登录配置，让代码里的账号设置重新生效（不回显任何凭据） */
 function resetLoginCfg(){
   if(!confirm('将清除本机保存的账号/密码/站点设置，恢复为代码里的默认值。\n（你的 Token 本来就没存，不受影响）\n\n确定继续？')) return;
   try{ localStorage.removeItem(LS); }catch(e){}
-  alert('已重置。请用默认账号密码登录：\nanjs121701 / anjs121701');
+  alert('本地登录配置已清除。\n\n请使用你自己的账号密码登录。');
   location.reload();
 }
 
