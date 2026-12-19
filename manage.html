@@ -494,8 +494,6 @@ const C = {
          passSha:'0c469ee79e8c4e48f7f14205e5d9715b5248bfacee525c0318cb9d1d98e1869f',
          site:'https://firmament760.github.io' }
 };
-window.diagSha=()=>API.diag();
-window.APIx=API;
 
 /* =============================================================
    §02  工具函数
@@ -688,6 +686,7 @@ function resetLoginCfg(){
    §06  启动引导（各面板独立加载，互不影响）
    ============================================================= */
 function boot(){
+  try{ window.diagSha=()=>API.diag(); window.APIx=API; }catch(e){}
   $('p-branch').textContent=C.branch;
   $('s-u').value=loadCfg().user; $('s-site').value=loadCfg().site;
   $('p-d').value=today();
