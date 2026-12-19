@@ -604,7 +604,7 @@ async function doLogin(){
   if(!u){ ER.textContent='请填用户名'; return; }
   if(!p){ ER.textContent='请填密码'; return; }
   if(!t){ ER.innerHTML='请填 GitHub Token<br><span style="opacity:.7">需勾选 repo 权限，仅在本次会话内存中</span>'; return; }
-  if(u!==cfg.user){ ER.innerHTML='用户名不对<br><span style="opacity:.7">当前配置的用户名是 '+esc(cfg.user)+'</span>'; return; }
+  if(u!==cfg.user){ ER.innerHTML='用户名不对'; return; }
   $('l-btn').disabled=true; $('l-btn').innerHTML='<span class="spin"></span> 验证中';
   let ok=false, cryptoOK=true;
   try{ ok=(await sha256(p+SALT))===cfg.passSha; }
@@ -615,7 +615,7 @@ async function doLogin(){
   if(!ok){
     $('l-btn').disabled=false; $('l-btn').textContent='登 录';
     ER.innerHTML = cryptoOK
-      ? '密码不对<br><span style="opacity:.7">；忘了请重置密码</span>'
+      ? '密码不对'
       : '密码校验不可用（当前环境无 crypto.subtle）<br><span style="opacity:.7">建议用 http(s) 打开，而非 file://</span>';
     return;
   }
@@ -694,6 +694,15 @@ function switchTab(name,btn){
            stats:()=>Stats.load(),music:()=>Music.load()};
   if(L[name]) safe(name,L[name]);
 }
+
+/* --- 导航点击绑定（漏了这个导致左侧点不动）--- */
+function bindNav(){
+  document.querySelectorAll('#nav button').forEach(b=>{
+    b.onclick=e=>{ e.preventDefault(); switchTab(b.dataset.t, b); };
+  });
+}
+bindNav();                       /* 首次绑定 */
+document.addEventListener('DOMContentLoaded', bindNav);   /* 兜底：DOM 未就绪时再绑一次 */
 
 /* =============================================================
    §08  顶部五大指标（警情台 → 仓库运维）
