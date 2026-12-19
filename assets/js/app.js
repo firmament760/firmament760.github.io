@@ -9,6 +9,25 @@
   const $ = window.BLOG.$, $$ = window.BLOG.$$, esc = window.BLOG.esc,
     svg = window.BLOG.svg, fmtDate = window.BLOG.fmtDate, base = window.BLOG.base;
 
+  /* ★ 外链曲判定：优先用 core.js 的统一实现，取不到时本地兜底（保证单独加载也不炸） */
+  const AUDIO_EXT_RE = /\.(mp3|m4a|aac|flac|ogg|oga|opus|wav|webm)$/i;
+  const isExt = window.BLOG.isExtTrack || function (t) {
+    if (!t || t.external === false) return false;
+    if (t.external === true) return true;
+    const u = t.url || t.src || '';
+    return /^https?:/i.test(u) && !AUDIO_EXT_RE.test(u.split(/[?#]/)[0]);
+  };
+  const platOf = window.BLOG.platName || function (t) {
+    const u = String((t && (t.url || t.src)) || '');
+    if (/y\.qq\.com|qqmusic/i.test(u)) return 'QQ音乐';
+    if (/music\.163\.com/i.test(u)) return '网易云';
+    if (/bilibili\.com|b23\.tv/i.test(u)) return 'B站';
+    if (/open\.spotify\.com/i.test(u)) return 'Spotify';
+    if (/kugou\.com/i.test(u)) return '酷狗';
+    if (/kuwo\.cn/i.test(u)) return '酷我';
+    return '站外';
+  };
+
   const ALL = (window.POSTS || []).slice().sort((a, b) => new Date(b.date) - new Date(a.date));
   const cfg = () => window.BLOG.config || {};
   const coverOf = (p) => p.cover ? base + p.cover : base + 'assets/img/cover-default.svg';
@@ -75,8 +94,7 @@
         tags.map(t => `<button class="filter-btn" data-tag="${esc(t)}">${esc(t)}</button>`).join('');
       tagBar.addEventListener('click', (e) => {
         const b = e.target.closest('.filter-btn'); if (!b) return;
-        $$
-('.filter-btn', tagBar).forEach(x => x.classList.remove('is-active'));
+        $$('.filter-btn', tagBar).forEach(x => x.classList.remove('is-active'));
         b.classList.add('is-active'); activeTag = b.dataset.tag; page = 1; draw();
       });
     }
@@ -230,24 +248,22 @@
       (prev ? `<a href="${urlOf(prev)}"><div class="dir">← 更早一篇</div><div class="ttl">${esc(prev.title)}</div></a>` : '<span></span>') +
       (next ? `<a class="next" href="${urlOf(next)}"><div class="dir">更新一篇 →</div><div class="ttl">${esc(next.title)}</div></a>` : '<span></span>');
 
-    // 音乐短代码点击
-    $$
-('.music-embed, [data-music-card]').forEach(el => {
-      el.addEventListener('click', (e) => {
-        if (e.target.closest('audio')) return;
-        const i = Number(el.dataset.track || 0);
-        if (window.Player) {
-          if (window.Player.cur === i) window.Player.toggle(); else window.Player.play(i);
-        }
-      });
-    });
-    // 音乐卡片 / 歌单条目点击 → 交给全局播放器
+    /* 音乐短代码点击（文章内嵌卡片）
+     * ★ 外链曲：不进播放器，直接跳平台 */
     $$('.music-embed, [data-music-card]').forEach((el) => {
       el.addEventListener('click', (e) => {
         if (e.target.closest('audio')) return;
+        if (e.target.closest('a')) return;              /* ★ 外链跳转按钮自己处理 */
         const i = Number(el.dataset.track || 0);
-        if (!window.Player) return;
-        if (window.Player.cur === i) window.Player.toggle(); else window.Player.play(i);
+        const m = window.Player && window.Player.list && window.Player.list[i];
+        if (m && isExt(m)) {                            /* ★ 外链曲 → 新标签打开 */
+          const u = m.url || m.src || '';
+          if (u) window.open(u, '_blank', 'noopener');
+          return;
+        }
+        if (window.Player) {
+          if (window.Player.cur === i) window.Player.toggle(); else window.Player.play(i);
+        }
       });
       el.addEventListener('keydown', (e) => {
         if (e.key !== 'Enter' && e.key !== ' ') return;
@@ -255,8 +271,7 @@
       });
     });
     // 文章内链接站外打开
-    $$
-('#prose a[href^="http"]').forEach(a => { a.target = '_blank'; a.rel = 'noopener'; });
+    $$('#prose a[href^="http"]').forEach(a => { a.target = '_blank'; a.rel = 'noopener'; });
     // 图片懒加载 + 优雅降级
     $$('#prose img').forEach(img => { img.loading = 'lazy'; img.addEventListener('error', () => { img.style.opacity = '.35'; }); });
 
@@ -314,13 +329,14 @@
   }
 
   /* =========================================================
-   *  音乐页 ★ 只改了这一行：[] → (window.__PLAYLIST_TRACKS__ || [])
+   *  音乐页 ★ 支持「本地曲 + 外链曲」两种卡片
    * ========================================================= */
   function renderMusicPage() {
     const box = $('#musicList'); if (!box) return;
     const list = (window.Player && window.Player.list && window.Player.list.length)
       ? window.Player.list
       : (window.__PLAYLIST_TRACKS__ || []);
+
     if (!list.length) {
       box.innerHTML = `<div class="empty-state" style="grid-column:1/-1">
         <div class="big">歌单还是空的</div>
@@ -328,19 +344,37 @@
         <code>tracks</code> 里登记一首，刷新就有了。</div>
       </div>`;
     } else {
-      box.innerHTML = list.map((m, i) => `
-        <article class="card music-card hover-lift reveal" data-music-card data-track="${i}" tabindex="0" role="button" aria-label="播放 ${esc(m.title)}">
+      box.innerHTML = list.map((m, i) => {
+        const ext = isExt(m);
+        const plat = ext ? esc(platOf(m)) : '';
+        return `
+        <article class="card music-card hover-lift reveal${ext ? ' is-ext' : ''}" data-music-card data-track="${i}"
+                 tabindex="0" role="button"${ext ? ' data-ext="1"' : ''}
+                 aria-label="${ext ? '在' + plat + '收听 ' : '播放 '}${esc(m.title)}">
           <img class="music-cover" src="${m.cover}" alt="${esc(m.title)}" data-music-cover>
           <div style="min-width:0">
             <h3 class="music-title" data-music-title>${esc(m.title)}</h3>
-            <p class="music-artist" data-music-artist>${esc(m.artist)}</p>
+            <p class="music-artist" data-music-artist>${esc(m.artist)}${ext ? ' · ' + plat : ''}</p>
             ${m.note ? `<p class="music-note">${esc(m.note)}</p>` : ''}
           </div>
-          <div class="music-state" style="margin-left:auto;color:var(--accent);display:flex">${svg('i-play')}</div>
-        </article>`).join('');
+          <div class="music-state" style="margin-left:auto;color:var(--accent);display:flex">
+            ${ext
+              ? `<span class="music-ext-tag" title="${plat}">↗ 站外收听</span>`
+              : svg('i-play')}
+          </div>
+        </article>`;
+      }).join('');
+
       box.addEventListener('click', (e) => {
         const el = e.target.closest('[data-music-card]'); if (!el || !window.Player) return;
         const i = Number(el.dataset.track);
+        const m = window.Player.list[i];
+        /* ★ 外链曲：跳平台，不动播放器 */
+        if (m && isExt(m)) {
+          const u = m.url || m.src || '';
+          if (u) window.open(u, '_blank', 'noopener');
+          return;
+        }
         window.Player.cur === i ? window.Player.toggle() : window.Player.play(i);
       });
       box.addEventListener('keydown', (e) => {
@@ -350,26 +384,33 @@
       });
       window.BLOG.initReveal();
     }
+
     const tip = $('#musicTip'); if (!tip) return;
-    const noAudio = list.length > 0 && list.every((m) => !m.src);
-    if (!list.length) {
+    /* ★ 统计口径：外链曲也算歌，不能只看 src */
+    const total = list.length;
+    const extN = list.filter(isExt).length;
+    const locN = total - extN;
+    const noAudio = total > 0 && locN === 0;
+    if (!total) {
       tip.innerHTML = `<b>三步放上你的歌</b><br>
         ① 把 <code>xxx.mp3</code> 拷进 <code>assets/music/</code><br>
         ② 在 <code>assets/js/playlist.json</code> 的 <code>tracks</code> 里加一条，<code>src</code> 写
         <code>"assets/music/xxx.mp3"</code>（也可以直接填外链）<br>
         ③ <code>npm run build</code> 推送，完事。<br>
         <span style="color:var(--ink-3)">文章正文里想插歌，用 <code>:::music 0</code> … <code>:::</code>
-        （数字是 tracks 下标，从 0 开始）。</span>`;
+        （数字是 tracks 下标，从 0 开始；外链曲也占一个下标）。</span>`;
     } else if (noAudio) {
-      tip.innerHTML = `<b>现在是「演示模式」</b><br>
-        这些曲目的 <code>src</code> 还空着，所以唱片会转、进度会走，但不发声——方便你先把版面摆好。<br>
-        把 <code>assets/js/playlist.json</code> 里对应的 <code>src</code> 填上真实音频路径就行。<br>
-        <span style="color:var(--ink-3)">请只上传自己创作、已获授权或公有领域的音频。</span>`;
+      tip.innerHTML = `<b>现在是「外链歌单」</b><br>
+        这 ${total} 首都是站外链接（QQ音乐 / 网易云等），点卡片会跳到平台收听，本站不存音频。
+        想变成站内播放，把 <code>playlist.json</code> 里对应的 <code>url</code> 换成 <code>src: "assets/music/xxx.mp3"</code>。<br>
+        <span style="color:var(--ink-3)">两种模式可以混着放：本地曲走播放器，外链曲跳平台。</span>`;
     } else {
       tip.innerHTML = `<b>小提示</b><br>
+        共 <b>${total}</b> 首${extN ? `（其中 ${extN} 首站外链接 ↗）` : ''}。
         底部播放器的模式按钮可以在「顺序 / 随机 / 单曲循环」之间切，音量和模式都存在你浏览器本地，不上传任何地方。
         翻页、换文章，播放都不会中断。<br>
-        <span style="color:var(--ink-3)">想再加歌：往 <code>assets/js/playlist.json</code> 的 <code>tracks</code> 里追加一条即可。</span>`;
+        <span style="color:var(--ink-3)">站外链接曲目点卡片直接跳平台，不进播放器；想再加歌：往
+        <code>assets/js/playlist.json</code> 的 <code>tracks</code> 里追加一条即可。</span>`;
     }
   }
 
