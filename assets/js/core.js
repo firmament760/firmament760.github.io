@@ -5,6 +5,13 @@
  *  3. 全站搜索（本地索引 search-index.json，零后端）
  *  4. 全局音乐播放器（单实例，翻页不中断，模式与音量记忆在本地）
  *  5. 星空 Canvas / 滚动显现 / 阅读进度 / 回到顶部 / 灯箱
+ *
+ *  ★ 本次改动（外链曲支持）：
+ *    - 新增 normalizeTrack()：兼容 name/title、url/src 两种字段名
+ *    - 新增 isExtTrack()：识别站外链接（QQ音乐/网易云/B站等）
+ *    - loadList 用 normalizeTrack 归一化；外链曲不配 src，改走 window.open
+ *    - 新增 openExt() 统一跳转；paint()/play()/toggle()/next() 跳过外链曲
+ *    - 对外暴露 Player.isExt / Player.normalizeTrack / Player.platName 供 app.js 用
  * ========================================================= */
 (function () {
   'use strict';
@@ -36,18 +43,67 @@
   const deep = (document.body.dataset.level || '0');
   const base = deep === '0' ? '' : '../'.repeat(Number(deep));
 
+  /* ============ ★ 外链识别（全站唯一口径） ============ */
+  const AUDIO_EXT = /\.(mp3|m4a|aac|flac|ogg|opus|wav|weba|webm)(\?|#|$)/i;
+  const PLATFORMS = [
+    ['y.qq.com', 'QQ音乐'], ['qqmusic', 'QQ音乐'],
+    ['music.163.com', '网易云'], ['163cn.tv', '网易云'],
+    ['bilibili.com', '哔哩哔哩'], ['b23.tv', '哔哩哔哩'],
+    ['spotify.com', 'Spotify'], ['kugou.com', '酷狗'],
+    ['kuwo.cn', '酷我'], ['xiami.com', '虾米'], ['youtube.com', 'YouTube'], ['youtu.be', 'YouTube']
+  ];
+  /* 判断是否为站外链接：http(s) 开头 且 不是音频文件直链 */
+  function isExtTrack(t) {
+    if (!t) return false;
+    if (t.external === true) return true;
+    if (t.external === false) return false;
+    const u = String(t.url || t.src || '').trim();
+    return /^https?:\/\//i.test(u) && !AUDIO_EXT.test(u);
+  }
+  function platName(t) {
+    if (t && t.platform) return String(t.platform);
+    const u = String((t && (t.url || t.src)) || '').toLowerCase();
+    for (let i = 0; i < PLATFORMS.length; i++) if (u.indexOf(PLATFORMS[i][0]) >= 0) return PLATFORMS[i][1];
+    return '站外';
+  }
+  /* 把 playlist.json 的一条记录归一化成内部统一结构
+   * 兼容：后台存的 {name,url} 与文档写的 {title,src} 两种字段名 */
+  function normalizeTrack(m) {
+    m = m || {};
+    const rawUrl = m.url || m.src || '';
+    const ext = /^https?:\/\//i.test(rawUrl) && !AUDIO_EXT.test(rawUrl);
+    const src = ext ? '' : (rawUrl ? (base + String(rawUrl).replace(/^\.?\//, '')) : '');
+    const link = ext ? String(rawUrl) : (m.url && !/^https?:/i.test(m.url) ? base + String(m.url).replace(/^\.?\//, '') : (m.link || ''));
+    return {
+      title: m.title || m.name || '未命名',
+      artist: m.artist || m.singer || '未知',
+      src: src,
+      url: link,
+      external: ext,
+      platform: platName({ url: rawUrl, platform: m.platform }),
+      cover: m.cover ? base + String(m.cover).replace(/^\.?\//, '') : base + 'assets/img/cover-default.svg',
+      duration: m.duration || 0,
+      note: m.note || ''
+    };
+  }
+  function openExt(t) {
+    const u = t && (t.url || t.src);
+    if (!u) return false;
+    window.open(u, '_blank', 'noopener');
+    return true;
+  }
+
   window.BLOG = { $, $$, svg, esc, fmtDate, fmtTime, debounce, base, config: null,
+    isExtTrack, platName, normalizeTrack,
     initReveal: () => initReveal() };
 
   /* ============ 1. 站点信息注入 ============ */
   function injectSite(cfg) {
     window.BLOG.config = cfg;
     document.documentElement.lang = cfg.lang || 'zh-CN';
-    $$
-('[data-site-title]').forEach(el => { el.textContent = cfg.title; });
+    $$('[data-site-title]').forEach(el => { el.textContent = cfg.title; });
     $$('[data-site-subtitle]').forEach(el => { el.textContent = cfg.subtitle; });
-    $$
-('[data-site-author]').forEach(el => { el.textContent = cfg.author; });
+    $$('[data-site-author]').forEach(el => { el.textContent = cfg.author; });
     $$('[data-site-desc]').forEach(el => { el.textContent = cfg.description; });
 
     const nav = $('#nav');
@@ -75,8 +131,7 @@
     }
     const fn = $('#footerNote'); if (fn && cfg.footer) fn.textContent = cfg.footer.note;
     const fb = $('#footerBrand'); if (fb) fb.textContent = cfg.title;
-    $$
-('[data-avatar]').forEach(el => { el.src = base + (cfg.avatar || 'assets/img/avatar.svg'); el.alt = cfg.author; });
+    $$('[data-avatar]').forEach(el => { el.src = base + (cfg.avatar || 'assets/img/avatar.svg'); el.alt = cfg.author; });
   }
 
   /* ============ 2. 主题 ============ */
@@ -150,7 +205,7 @@
         const t = (p.title || '').toLowerCase();
         if (t.includes(q)) s += 10;
         if (t.startsWith(q)) s += 6;
-        ((p.tags || [])).forEach(tag => { if (tag.toLowerCase().includes(q)) s += 5; });
+        ((p.tags || []).forEach ? p.tags : []).forEach(tag => { if (String(tag).toLowerCase().includes(q)) s += 5; });
         if ((p.excerpt || '').toLowerCase().includes(q)) s += 3;
         if ((p.content || '').toLowerCase().includes(q)) s += 1;
         if (s > 0) scored.push({ p, s });
@@ -253,14 +308,8 @@
         } catch (e) { /* 读不到就用 fallback */ }
       }
       const raw = (list && list.tracks) || (Array.isArray(list) ? list : null) || fallback || [];
-      this.list = raw.map((m) => ({
-        title: m.title || '未命名',
-        artist: m.artist || '未知',
-        src: m.src ? (/^https?:/.test(m.src) ? m.src : base + m.src.replace(/^\.?\//, '')) : '',
-        cover: m.cover ? base + m.cover.replace(/^\.?\//, '') : base + 'assets/img/cover-default.svg',
-        duration: m.duration || 0,
-        note: m.note || ''
-      }));
+      /* ★ 用 normalizeTrack 归一化：兼容 name/title、url/src，外链曲不打 src */
+      this.list = raw.map(normalizeTrack);
       this.renderAll();
       this.restore();
     },
@@ -289,15 +338,16 @@
       if (!m) return;
       const playing = !this.audio.paused;
       $('#pTitle').textContent = m.title;
-      $('#pArtist').textContent = m.artist + (m.src ? '' : ' · 演示曲目（未配置音频）');
+      /* ★ 外链曲在底部条标注平台名，不显示"演示曲目" */
+      $('#pArtist').textContent = m.artist + (m.external ? ' · ' + m.platform + ' ↗' : (m.src ? '' : ' · 演示曲目（未配置音频）'));
       $('#pCover').src = m.cover;
       $('#pMain').innerHTML = svg(playing ? 'i-pause' : 'i-play');
       this.el.classList.toggle('is-up', this.cur >= 0);
       this.el.classList.toggle('is-playing', playing);
+      this.el.classList.toggle('is-ext', !!m.external);   /* ★ 外链曲样式钩子 */
       /* ★ 音乐页跳过页面卡片的状态刷新（app.js 自己管），只刷底部条 */
       if (document.body.dataset.slug !== 'music') this.renderCards();
-      $$
-('[data-music-title]').forEach((el) => { el.textContent = m.title; });
+      $$('[data-music-title]').forEach((el) => { el.textContent = m.title; });
       $$('[data-music-artist]').forEach((el) => { el.textContent = m.artist; });
       $$('[data-music-cover]').forEach((el) => { el.src = m.cover; });
     },
@@ -306,6 +356,14 @@
       const m = this.list[i];
       this.cur = i;
       this.stopDemo();
+      /* ★ 外链曲：不喂给 audio，直接跳平台 */
+      if (m.external) {
+        this.audio.pause(); this.audio.removeAttribute('src');
+        this.el.classList.remove('is-playing');
+        openExt(m);
+        this.paint();
+        return;
+      }
       if (m.src) {
         if (this.audio.src !== m.src) this.audio.src = m.src;
         this.audio.play().catch(() => { /* 浏览器拦截自动播放，等用户手势 */ });
@@ -328,22 +386,35 @@
     },
     toggle() {
       if (this.cur < 0) { this.play(0); return; }
-      if (this.list[this.cur] && !this.list[this.cur].src) {
+      const m = this.list[this.cur];
+      /* ★ 外链曲：再点一次 = 再跳一次 */
+      if (m && m.external) { openExt(m); this.paint(); return; }
+      if (m && !m.src) {
         if (this.demoTimer) { this.stopDemo(); this.el.classList.remove('is-playing'); }
         else this.play(this.cur);
         this.paint(); return;
       }
       if (this.audio.paused) this.audio.play(); else this.audio.pause();
     },
-    prev() { if (this.list.length) this.play((this.cur - 1 + this.list.length) % this.list.length); },
+    prev() {
+      if (!this.list.length) return;
+      /* ★ 跳过外链曲，避免切歌时莫名弹新标签 */
+      let i = this.cur, n = 0;
+      do { i = (i - 1 + this.list.length) % this.list.length; n++; } while (this.list[i].external && n < this.list.length);
+      this.play(i);
+    },
     next(auto) {
       if (!this.list.length) return;
       if (this.mode === 'shuffle' && auto) {
-        let n = this.cur;
-        if (this.list.length > 1) while (n === this.cur) n = Math.floor(Math.random() * this.list.length);
+        let n = this.cur, guard = 0;
+        if (this.list.length > 1) while ((n === this.cur || this.list[n].external) && guard++ < this.list.length * 3) n = Math.floor(Math.random() * this.list.length);
         this.play(n); return;
       }
-      this.play((this.cur + 1) % this.list.length);
+      /* ★ 顺序/单曲：往后找第一首非外链曲；全是外链则不切 */
+      let i = this.cur, n = 0;
+      do { i = (i + 1) % this.list.length; n++; } while (this.list[i].external && n < this.list.length);
+      if (this.list[i].external) return;   /* 全是外链曲，不自动跳 */
+      this.play(i);
     },
     restore() {
       const last = sessionStorage.getItem('aurora-playing');
@@ -414,7 +485,7 @@
         }
       });
     }, { rootMargin: '0px 0px -8% 0px', threshold: .08 });
-    items.forEach(el => io.observe(el));
+    items.forEach(el => io.observe(e.target));
   }
 
   function initScrollUI() {
@@ -476,8 +547,7 @@
 
     /* 音乐页：物理删除文章内嵌用的 .music-embed（防止 markdown 渲染残留） */
     if (document.body.dataset.slug === 'music') {
-      $$
-('.music-embed').forEach(el => el.remove());
+      $$('.music-embed').forEach(el => el.remove());
       $$('.music-embed-playlist').forEach(el => el.remove());
     }
 
