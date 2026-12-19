@@ -232,6 +232,7 @@ textarea.inp{resize:vertical;min-height:60px;line-height:1.6}
 .spin{display:inline-block;width:10px;height:10px;border:1.5px solid var(--cy);
   border-top-color:transparent;border-radius:50%;animation:sp .7s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
+
 </style>
 </head>
 <body>
@@ -367,11 +368,25 @@ textarea.inp{resize:vertical;min-height:60px;line-height:1.6}
           <input type="file" id="file" multiple hidden>
           <div class="fld" style="margin-top:9px">
             <label>存放目录</label>
-            <select class="inp" id="m-dir">
+            <select class="inp" id="m-dir" onchange="Media.onDirChange()">
               <option value="assets/img">assets/img（图片）</option>
               <option value="assets/music">assets/music（音频）</option>
               <option value="assets">assets（根目录）</option>
             </select>
+          </div>
+          <div id="m-opt-img">
+            <label class="chk"><input type="checkbox" id="m-cmp" checked
+              onchange="Media.onCmpChange()"> 上传前压缩图片（缩小尺寸 + 转 WebP，通常省一半以上）</label>
+            <div class="fld" style="margin-top:7px" id="m-maxw">
+              <label>最长边上限</label>
+              <select class="inp" id="m-cmp-max">
+                <option value="1280">1280（博客配图够用）</option>
+                <option value="1920" selected>1920（默认，清晰）</option>
+                <option value="2560">2560（高清）</option>
+                <option value="0">不缩小，只压质量</option>
+              </select>
+            </div>
+            <div class="hint" style="margin-top:6px">仅对 jpg / png / webp / gif 生效；mp3、json 等不受影响。原图不会上传。</div>
           </div>
           <div id="m-ren"></div>
         </div>
@@ -468,6 +483,8 @@ textarea.inp{resize:vertical;min-height:60px;line-height:1.6}
 </div>
 
 <!-- 通用弹层 -->
+<!-- 图片查看/编辑弹层 -->
+
 <div class="mask" id="mask">
   <div class="dlg">
     <div class="dh"><h4 id="dlg-t">提示</h4><span class="sp" style="flex:1"></span>
@@ -1011,6 +1028,44 @@ const Media={
     for(let i=0;i<u8.length;i+=CH) s+=String.fromCharCode.apply(null,u8.subarray(i,i+CH));
     return s;   // API.put 内部会再 btoa，这里返回二进制串
   },
+  /* ---- 图片压缩（原图片管理模块并进来）：canvas 缩尺寸 + WebP ---- */
+  IMG_RE:/\.(png|jpe?g|webp|gif|bmp)$/i,
+  canCompress(file){ return this.IMG_RE.test(file.name||''); },
+  onDirChange(){
+    const box=$('m-opt-img'); if(!box) return;
+    const isImg=(($('m-dir')||{}).value||'')==='assets/music';
+    box.style.display=isImg?'none':'';
+  },
+  onCmpChange(){
+    const w=$('m-maxw'); if(w) w.style.display=$('m-cmp').checked?'':'none';
+  },
+  /* 返回 {b64, name, note}；不支持或失败时回退原文件 */
+  async compress(file){
+    const maxW=parseInt(($('m-cmp-max')||{}).value||'1920',10)||0;
+    try{
+      const bmp=await createImageBitmap(file);
+      let w=bmp.width, h=bmp.height;
+      if(maxW>0 && Math.max(w,h)>maxW){
+        const r=Math.min(maxW/w, maxW/h);
+        w=Math.max(1,Math.round(w*r)); h=Math.max(1,Math.round(h*r));
+      }
+      const cv=document.createElement('canvas'); cv.width=w; cv.height=h;
+      const cx=cv.getContext('2d');
+      cx.imageSmoothingEnabled=true;
+      if('imageSmoothingQuality' in cx) cx.imageSmoothingQuality='high';
+      cx.drawImage(bmp,0,0,w,h);
+      if(bmp.close) bmp.close();
+      const blob=await new Promise((res,rej)=>{
+        cv.toBlob(b=>b?res(b):rej(new Error('编码失败')),'image/webp',0.82);
+      });
+      if(!blob || blob.size>=file.size) return {b64:this.toB64(await file.arrayBuffer()),name:file.name,note:'原图'};
+      const nn=file.name.replace(/\.[^.]+$/,'.webp');
+      return {b64:this.toB64(await blob.arrayBuffer()),name:nn,
+              note:(file.size/1048576).toFixed(2)+'→'+(blob.size/1048576).toFixed(2)+'MB WebP'};
+    }catch(e){
+      return {b64:this.toB64(await file.arrayBuffer()),name:file.name,note:'压缩失败，用原图'};
+    }
+  },
   init(){
     const d=$('drop'), f=$('file');
     if(!d||!f) return;            /* 登录页阶段元素还没渲染，直接跳过 */
@@ -1020,28 +1075,37 @@ const Media={
     d.ondrop=e=>{e.preventDefault();d.classList.remove('hv');
       if(e.dataTransfer.files.length) this.up([...e.dataTransfer.files]);};
     f.onchange=()=>{ if(f.files.length) this.up([...f.files]); f.value=''; };
+    this.onDirChange();
   },
   up(files){
     const dir=$('m-dir').value, box=$('m-ren');
     box.innerHTML='<h4>待上传</h4>';
+    const doCmp=$('m-cmp') ? $('m-cmp').checked : false;
     files.forEach(file=>{
-      const nn=this.en(file.name);
+      const isImg=this.canCompress(file);
+      const nn=this.en(isImg && doCmp ? file.name.replace(/\.[^.]+$/,'.webp') : file.name);
       const row=document.createElement('div');
       row.className='li';
       row.innerHTML='<div class="g"><div class="ren">'+esc(nn)+'</div>'+
         (nn!==file.name?'<div class="oro">'+esc(file.name)+'</div>':'')+
-        '<div class="s">'+(file.size/1024).toFixed(0)+' KB</div></div>'+
+        '<div class="s" data-s>'+(file.size/1024).toFixed(0)+' KB'+
+        (isImg&&doCmp?' · 待压缩':'')+'</div></div>'+
         '<button class="mini">上传</button>';
       row.querySelector('.mini').onclick=async()=>{
-        row.querySelector('.mini').textContent='…';
+        const btn=row.querySelector('.mini'); btn.textContent='…';
         await safe('上传',async()=>{
-          const buf=await file.arrayBuffer();
-          let b64='', CH=8192;
-          const u8=new Uint8Array(buf);
-          for(let i=0;i<u8.length;i+=CH) b64+=String.fromCharCode.apply(null,u8.subarray(i,i+CH));
-          const raw=this.toB64(buf);
-          await API.put(dir+'/'+nn,raw,'chore: 上传 '+nn,null);
-          row.remove(); toast('已上传 '+esc(nn),'ok'); this.load();
+          let raw, upName=nn;
+          if(isImg && doCmp){
+            btn.textContent='压缩';
+            const r=await this.compress(file);
+            raw=r.b64; upName=this.en(r.name);
+            row.querySelector('[data-s]').textContent=r.note;
+            btn.textContent='上传';
+          }else{
+            raw=this.toB64(await file.arrayBuffer());
+          }
+          await API.put(dir+'/'+upName,raw,'chore: 上传 '+upName,null);
+          row.remove(); toast('已上传 '+esc(upName),'ok'); this.load();
         });
       };
       box.appendChild(row);
@@ -1055,9 +1119,13 @@ const Media={
       if(!arr.length){ $('m-list').innerHTML='<div class="empty">目录为空</div>'; return; }
       $('m-list').innerHTML=arr.map(f=>{
         const raw='https://raw.githubusercontent.com/'+C.owner+'/'+C.repo+'/'+C.branch+'/'+f.path;
+        const isI=/\.(png|jpe?g|webp|gif|svg|avif)$/i.test(f.name);
+        const cdn='https://'+C.owner+'.github.io/'+f.path.replace(/^assets\//,'assets/');
         return '<div class="li"><span class="badge">'+(f.type==='dir'?'目录':(f.size/1024).toFixed(0)+'K')+'</span>'+
+          (isI?'<img src="'+esc(cdn)+'" alt="" style="width:38px;height:38px;object-fit:cover;border-radius:5px;flex:0 0 auto" loading="lazy" onerror="this.style.display=\'none\'">':'')+
           '<div class="g"><div class="t">'+esc(f.name)+'</div><div class="s">'+esc(f.path)+'</div></div>'+
-          '<div class="act"><button class="mini" onclick="UI.copy(\''+esc(raw)+'\')">路径</button>'+
+          '<div class="act">'+(isI?'<button class="mini" onclick="UI.copy(\'!['+esc(f.name).replace(/'/g,"")+']('+esc(cdn)+')\')">MD</button>':'')+
+          '<button class="mini" onclick="UI.copy(\''+esc(raw)+'\')">路径</button>'+
           '<button class="mini d" onclick="Media.del(\''+esc(f.path)+'\')">删</button></div></div>';
       }).join('');
     }catch(e){ $('m-list').innerHTML='<div class="empty">读取失败：'+esc(e.message)+'</div>'; }
@@ -1196,52 +1264,6 @@ const Set={
 /* =============================================================
    §16  命令面板（Ctrl+K）
    ============================================================= */
-const UI={
-  cmds:[
-    ['发布公告','公告',()=>{switchTab('announce',document.querySelector('[data-t=announce]'));Ann.save();}],
-    ['新建文章','文章',()=>{switchTab('posts',document.querySelector('[data-t=posts]'));$('p-t').focus();}],
-    ['保存草稿','文章',()=>Post.draft()],
-    ['触发构建','运维',()=>Build.trigger()],
-    ['刷新构建','运维',()=>Build.load()],
-    ['刷新内容清单','运维',()=>Files.load()],
-    ['上传媒体','内容',()=>{switchTab('media',document.querySelector('[data-t=media]'));$('file').click();}],
-    ['刷新指标','系统',()=>Metrics.load()],
-    ['检测连接','系统',()=>{switchTab('set',document.querySelector('[data-t=set]'));Set.test();}],
-    ['退出登录','系统',()=>doLogout()]
-  ],
-  cmd(){ $('cmd').classList.add('on'); $('cmd-i').value=''; this.cmdR(''); $('cmd-i').focus(); },
-  cmdR(q){
-    q=(q||'').toLowerCase();
-    $('cmd-r').innerHTML=this.cmds.filter(c=>!q||c[0].toLowerCase().includes(q)||c[1].includes(q))
-      .map((c,i)=>'<div class="it" data-i="'+this.cmds.indexOf(c)+'"><span>⚡</span>'+
-        '<span class="n">'+c[0]+'</span><span class="k">'+c[1]+'</span></div>').join('')
-      ||'<div class="empty">无匹配命令</div>';
-    $('cmd-r').querySelectorAll('.it').forEach(el=>{
-      el.onclick=()=>{ const c=this.cmds[+el.dataset.i]; this.closeCmd(); c[2](); };
-    });
-  },
-  closeCmd(){ $('cmd').classList.remove('on'); },
-  closeDlg(){ $('mask').classList.remove('on'); },
-  copy(t){
-    navigator.clipboard?navigator.clipboard.writeText(t).then(()=>toast('已复制路径','ok'))
-      :toast('浏览器不支持剪贴板','err');
-  }
-};
-
-/* 全局事件 */
-document.addEventListener('keydown',e=>{
-  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){ e.preventDefault();
-    $('cmd').classList.contains('on')?UI.closeCmd():UI.cmd(); }
-  if(e.key==='Escape'){ UI.closeCmd(); UI.closeDlg(); }
-});
-$('cmd-i')&&($('cmd-i').oninput=e=>UI.cmdR(e.target.value));
-$('mask')&&($('mask').onclick=e=>{ if(e.target===$('mask')) UI.closeDlg(); });
-$('cmd')&&($('cmd').onclick=e=>{ if(e.target===$('cmd')) UI.closeCmd(); });
-
-/* 启动：每个初始化单独兜底，任何一个报错都不会让整页白屏 */
-safe('媒体库',()=>Media.init());
-safe('草稿',()=>Post.loadDraft());
-safe('登录页',()=>{ const u=$('l-user'); u&&u.focus(); });
 </script>
 </body>
 </html>
