@@ -1,21 +1,27 @@
-{
-  "_comment": "在这里登记你自己的歌。tracks 是数组，下标从 0 开始，正文用 :::music 0 ::: 引用。src 填 assets/music/ 下的文件名，或直接外链；留空字符串 = 演示模式（唱片照转但不发声）",
-  "tracks": [
-    {
-      "title": "歌名：当那一天来临（2026珠海航展现场）",
-      "artist": "演奏者：空军军乐团",
-      "src": "assets/music/空军军乐团 - 当那一天来临 (2026珠海航展现场)_L.ogg",
-      "cover": "assets/img/cover-1.svg",
-      "note": "听完这首歌，你有什么感受吗？",
-      "duration": 224
-    },
-    {
-      "title": "相约深圳（少儿版）",
-      "artist": "演唱者：陈瑾妍、罗小蓓、叶菡钰、樊婧雯",
-      "src": "assets/music/陈瑾妍 _ 罗小蓓 _ 叶菡钰 _ 樊婧雯 - 相约深圳 (少儿版)_L.mp3",
-      "cover": "assets/img/cover-2.svg",
-      "note": "一首非常好听的歌曲",
-      "duration": 180
-    }
-  ]
-}
+[
+  {
+    "title": "歌名：当那一天来临（2026珠海航展现场）",
+    "artist": "演奏者：空军军乐团",
+    "src": "assets/music/空军军乐团 - 当那一天来临 (2026珠海航展现场)_L.ogg",
+    "cover": "assets/img/cover-1.svg",
+    "note": "听完这首歌，你有什么感受吗？",
+    "duration": 224
+  },
+  {
+    "title": "相约深圳（少儿版）",
+    "artist": "演唱者：陈瑾妍、罗小蓓、叶菡钰、樊婧雯",
+    "src": "assets/music/陈瑾妍 _ 罗小蓓 _ 叶菡钰 _ 樊婧雯 - 相约深圳 (少儿版)_L.mp3",
+    "cover": "assets/img/cover-2.svg",
+    "note": "一首非常好听的歌曲",
+    "duration": 180
+  },
+  {
+    "name": "中国共青团歌（合唱）",
+    "artist": "中国人民解放军军乐团",
+    "url": "https://y.qq.com/n/ryqq_v2/songDetail/0048RDPh02vv6B",
+    "platform": "QQ音乐",
+    "cover": "assets/img/cover-5.svg",
+    "note": "",
+    "duration": ""
+  }
+]
