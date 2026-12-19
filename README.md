@@ -1,4 +1,4 @@
-# 星野手帖 · Aurora Blog
+# 天穹博客 · Aurora Blog
 
 一个唯美的**纯静态**博客，用 Markdown 写文章，托管在 GitHub Pages，评论走 GitHub Discussions。
 没有后端、没有数据库、没有构建平台锁定——`git push` 就是发布。
