@@ -573,44 +573,50 @@ const API={
     return {content:dB64(j.content), sha:j.sha, raw:j};
   },
   /* 写文件：sha 传 null 为新建 */
-  async put(p,content,msg,sha){
-    const url='/repos/'+C.owner+'/'+C.repo+'/contents/'+p;
-    /* 健壮写入：
-       1) 调用方没给 sha → 自动补取
-       2) 给了 sha 但已过时（上一次提交刚改过文件）→ 409/422 后强制重新取一次再试
-       GitHub 的 blob sha 在 PUT 后不会立刻同步，紧跟的第二次提交常拿到旧 sha */
-    if(!sha){
-      try{ const j=await gh(url+'?ref='+C.branch); sha=j.sha||null; }
-      catch(e){ if(e.status!==404&&e.status!==409) throw e; }
+async put(p,content,msg,sha){
+  const url='/repos/'+C.owner+'/'+C.repo+'/contents/'+p;
+  /* 健壮写入：
+     1) 调用方没给 sha → 自动补取
+     2) 给了 sha 但已过时（上一次提交刚改过文件）→ 400/409/422 后强制重取再试 */
+  if(!sha){
+    try{ const j=await gh(url+'?ref='+C.branch); sha=j.sha||null; }
+    catch(e){ if(e.status!==404&&e.status!==409) throw e; }
+  }
+  const b={message:msg,content:b64u(content),branch:C.branch};
+  if(sha) b.sha=sha;
+  try{
+    return await gh(url,{method:'PUT',
+      headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
+  }catch(e){
+    /* ★ 这里就是之前翻车的地方 */
+    const m0=e.message||'';
+    const isSha=/\bsha\b/i.test(m0)
+             || /does not match/i.test(m0)      // ← announce.json does not match cf402fa45...
+             || /wasn't supplied/i.test(m0)     // ← "sha" wasn't supplied
+             || /missing.*sha/i.test(m0);
+    if(isSha){
+      try{
+        const j=await gh(url+'?ref='+C.branch+'&_='+Date.now());  // 带时间戳绕缓存
+        const nb={message:msg,content:b64u(content),branch:C.branch};
+        if(j.sha) nb.sha=j.sha;
+        const r=await gh(url,{method:'PUT',
+          headers:{'Content-Type':'application/json'},body:JSON.stringify(nb)});
+        toast('本地记录已过期，已用最新版本重新提交','ok');
+        return r;
+      }catch(e2){ /* 重试也失败 → 走下面的详细报错 */ }
     }
-    const b={message:msg,content:b64u(content),branch:C.branch};
-    if(sha) b.sha=sha;
-    try{
-      return await gh(url,{method:'PUT',
-        headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
-    }catch(e){
-      /* 命中 sha 不匹配 → 丢弃本地旧 sha，取线上最新的重试一次 */
-      if((e.status===409||e.status===422)&&/sha/i.test(e.message||'')){
-        try{
-          const j=await gh(url+'?ref='+C.branch+'&_='+Date.now());
-          const nb={message:msg,content:b64u(content),branch:C.branch};
-          if(j.sha) nb.sha=j.sha;
-          const r=await gh(url,{method:'PUT',
-            headers:{'Content-Type':'application/json'},body:JSON.stringify(nb)});
-          toast('本地记录已过期，已用最新版本重新提交','ok');
-          return r;
-        }catch(e2){ /* 重试也失败就走下面的详细报错 */ }
-      }
-      if(/sha/.test(e.message||'')){
-        let cur='unknown';
-        try{ const j=await gh(url+'?ref='+C.branch); cur=j.sha||'none'; }catch(_){ cur='读取失败'; }
-        let head='unknown';
-        try{ const r=await gh('/repos/'+C.owner+'/'+C.repo+'/git/refs/heads/'+C.branch); head=r.object.sha; }catch(_){}
-        throw new Error('提交被拒\n原因: 本地记录的 sha 与线上不一致（多半是刚提交过，本地记录过期）\n路径: '+p+'\n分支: '+C.branch+'\n本地sha: '+(sha||'(空)')+'\n线上sha: '+cur+'\n分支HEAD: '+head+'\n\n排查：1) Token 是否 classic 且勾选 repo；2) 分支名是否正确；3) 控制台跑 diagSha()');
-      }
-      throw e;
+    if(isSha){
+      let cur='unknown';
+      try{ const j=await gh(url+'?ref='+C.branch); cur=j.sha||'none'; }catch(_){ cur='读取失败'; }
+      let head='unknown';
+      try{ const r=await gh('/repos/'+C.owner+'/'+C.repo+'/git/refs/heads/'+C.branch); head=r.object.sha; }catch(_){}
+      throw new Error('提交被拒\n原因: 本地 sha 与线上不一致\n路径: '+p+'\n分支: '+C.branch
+        +'\n本地sha: '+(sha||'(空)')+'\n线上sha: '+cur+'\n分支HEAD: '+head
+        +'\n\n排查：1) Token 是否 classic 且勾 repo；2) 分支名是否正确；3) 跑 diagSha()');
     }
-  },
+    throw e;
+  }
+},
   /* 诊断：对比本地缓存 sha 与线上真实 sha */
   async diag(p){
     p=p||C.paths.announce;
