@@ -3,18 +3,30 @@
  *  数据来源：构建产物 assets/js/posts-data.js（window.POSTS）
  *  支持：分页、标签筛选、归档时间线、TOC、音乐卡片、giscus 评论、上下篇、灯箱
  *        实用工具（工具本体在 assets/js/tools/*.js，本文件只做按需加载器）★
- *  ★ 本版新增：音乐页 / 文章内嵌卡片支持外链曲目（↗ 站外收听）
  * ========================================================= */
 (function () {
   'use strict';
   const $ = window.BLOG.$, $$ = window.BLOG.$$, esc = window.BLOG.esc,
     svg = window.BLOG.svg, fmtDate = window.BLOG.fmtDate, base = window.BLOG.base;
 
-  /* ★ 外链判定与平台名：优先用 core 暴露的，取不到则本地兜底 */
-  const isExt = (m) => (window.BLOG && window.BLOG.isExtTrack)
-    ? window.BLOG.isExtTrack(m)
-    : (/^https?:\/\//i.test(String((m && (m.url || m.src)) || '')) && !/\.(mp3|m4a|flac|ogg|wav|aac|opus|weba)(\?|#|$)/i.test(String((m && (m.url || m.src)) || '')));
-  const platOf = (m) => (window.BLOG && window.BLOG.platName) ? window.BLOG.platName(m) : (m && m.platform) || '站外';
+  /* ★ 外链曲判定：优先用 core.js 的统一实现，取不到时本地兜底（保证单独加载也不炸） */
+  const AUDIO_EXT_RE = /\.(mp3|m4a|aac|flac|ogg|oga|opus|wav|webm)$/i;
+  const isExt = window.BLOG.isExtTrack || function (t) {
+    if (!t || t.external === false) return false;
+    if (t.external === true) return true;
+    const u = t.url || t.src || '';
+    return /^https?:/i.test(u) && !AUDIO_EXT_RE.test(u.split(/[?#]/)[0]);
+  };
+  const platOf = window.BLOG.platName || function (t) {
+    const u = String((t && (t.url || t.src)) || '');
+    if (/y\.qq\.com|qqmusic/i.test(u)) return 'QQ音乐';
+    if (/music\.163\.com/i.test(u)) return '网易云';
+    if (/bilibili\.com|b23\.tv/i.test(u)) return 'B站';
+    if (/open\.spotify\.com/i.test(u)) return 'Spotify';
+    if (/kugou\.com/i.test(u)) return '酷狗';
+    if (/kuwo\.cn/i.test(u)) return '酷我';
+    return '站外';
+  };
 
   const ALL = (window.POSTS || []).slice().sort((a, b) => new Date(b.date) - new Date(a.date));
   const cfg = () => window.BLOG.config || {};
@@ -68,6 +80,7 @@
     let posts = ALL.filter(p => !p.draft);
     const pinned = posts.filter(p => p.pinned);
     const rest = posts.filter(p => !p.pinned);
+    // 置顶顶上去，其余按时间
     posts = pinned.concat(rest);
 
     const tagBar = $('#homeTagFilter');
@@ -81,8 +94,7 @@
         tags.map(t => `<button class="filter-btn" data-tag="${esc(t)}">${esc(t)}</button>`).join('');
       tagBar.addEventListener('click', (e) => {
         const b = e.target.closest('.filter-btn'); if (!b) return;
-        $$
-('.filter-btn', tagBar).forEach(x => x.classList.remove('is-active'));
+        $$('.filter-btn', tagBar).forEach(x => x.classList.remove('is-active'));
         b.classList.add('is-active'); activeTag = b.dataset.tag; page = 1; draw();
       });
     }
@@ -123,6 +135,7 @@
     }
 
     draw();
+    // 统计
     const set = (id, v) => { const el = $(id); if (el) el.textContent = v; };
     set('#statPosts', posts.length);
     set('#statTags', tags.length);
@@ -227,35 +240,42 @@
       </footer>
       <nav class="post-nav" id="postNav"></nav>`;
 
+    // 上下篇
     const idx = ALL.indexOf(p);
     const prev = ALL[idx + 1], next = ALL[idx - 1];
     const nav = $('#postNav');
     nav.innerHTML =
       (prev ? `<a href="${urlOf(prev)}"><div class="dir">← 更早一篇</div><div class="ttl">${esc(prev.title)}</div></a>` : '<span></span>') +
-      (next ? `<a href="${urlOf(next)}"><div class="dir">更新一篇 →</div><div class="ttl">${esc(next.title)}</div></a>` : '<span></span>');
+      (next ? `<a class="next" href="${urlOf(next)}"><div class="dir">更新一篇 →</div><div class="ttl">${esc(next.title)}</div></a>` : '<span></span>');
 
-    /* ★ 音乐短代码点击：外链曲直接跳转，不进播放器（合并原重复绑定） */
-    $$
-('.music-embed, [data-music-card]').forEach((el) => {
-      const handler = (e) => {
+    /* 音乐短代码点击（文章内嵌卡片）
+     * ★ 外链曲：不进播放器，直接跳平台 */
+    $$('.music-embed, [data-music-card]').forEach((el) => {
+      el.addEventListener('click', (e) => {
         if (e.target.closest('audio')) return;
-        if (e.target.closest('a')) return;
+        if (e.target.closest('a')) return;              /* ★ 外链跳转按钮自己处理 */
         const i = Number(el.dataset.track || 0);
-        if (!window.Player) return;
-        const m = window.Player.list && window.Player.list[i];
-        if (m && m.ext) { window.Player.play(i); return; }   /* 跳站外 */
-        if (window.Player.cur === i) window.Player.toggle(); else window.Player.play(i);
-      };
-      el.addEventListener('click', handler);
+        const m = window.Player && window.Player.list && window.Player.list[i];
+        if (m && isExt(m)) {                            /* ★ 外链曲 → 新标签打开 */
+          const u = m.url || m.src || '';
+          if (u) window.open(u, '_blank', 'noopener');
+          return;
+        }
+        if (window.Player) {
+          if (window.Player.cur === i) window.Player.toggle(); else window.Player.play(i);
+        }
+      });
       el.addEventListener('keydown', (e) => {
         if (e.key !== 'Enter' && e.key !== ' ') return;
-        e.preventDefault(); handler(e);
+        e.preventDefault(); el.click();
       });
     });
-
+    // 文章内链接站外打开
     $$('#prose a[href^="http"]').forEach(a => { a.target = '_blank'; a.rel = 'noopener'; });
+    // 图片懒加载 + 优雅降级
     $$('#prose img').forEach(img => { img.loading = 'lazy'; img.addEventListener('error', () => { img.style.opacity = '.35'; }); });
 
+    // TOC 高亮
     if (p.toc && p.toc.length && 'IntersectionObserver' in window) {
       const links = $$('.toc a');
       const map = {};
@@ -299,6 +319,7 @@
     s.setAttribute('data-lang', c.lang || 'zh-CN');
     box.innerHTML = '';
     box.appendChild(s);
+    // 跟随博客主题切换
     document.addEventListener('themechange', (e) => {
       const f = document.querySelector('iframe.giscus-frame');
       if (f) f.contentWindow.postMessage({
@@ -308,13 +329,14 @@
   }
 
   /* =========================================================
-   *  音乐页 ★ 外链曲渲染为「↗ 站外收听」卡片
+   *  音乐页 ★ 支持「本地曲 + 外链曲」两种卡片
    * ========================================================= */
   function renderMusicPage() {
     const box = $('#musicList'); if (!box) return;
     const list = (window.Player && window.Player.list && window.Player.list.length)
       ? window.Player.list
-      : ((window.__PLAYLIST_TRACKS__ || []).map((m) => (window.BLOG.normalizeTrack ? window.BLOG.normalizeTrack(m) : m)));
+      : (window.__PLAYLIST_TRACKS__ || []);
+
     if (!list.length) {
       box.innerHTML = `<div class="empty-state" style="grid-column:1/-1">
         <div class="big">歌单还是空的</div>
@@ -324,24 +346,35 @@
     } else {
       box.innerHTML = list.map((m, i) => {
         const ext = isExt(m);
+        const plat = ext ? esc(platOf(m)) : '';
         return `
         <article class="card music-card hover-lift reveal${ext ? ' is-ext' : ''}" data-music-card data-track="${i}"
-                 tabindex="0" role="button" aria-label="${ext ? '站外收听' : '播放'} ${esc(m.title)}">
+                 tabindex="0" role="button"${ext ? ' data-ext="1"' : ''}
+                 aria-label="${ext ? '在' + plat + '收听 ' : '播放 '}${esc(m.title)}">
           <img class="music-cover" src="${m.cover}" alt="${esc(m.title)}" data-music-cover>
           <div style="min-width:0">
             <h3 class="music-title" data-music-title>${esc(m.title)}</h3>
-            <p class="music-artist" data-music-artist>${esc(m.artist)}${ext ? ` · <span class="music-plat">${esc(platOf(m))}</span>` : ''}</p>
+            <p class="music-artist" data-music-artist>${esc(m.artist)}${ext ? ' · ' + plat : ''}</p>
             ${m.note ? `<p class="music-note">${esc(m.note)}</p>` : ''}
           </div>
           <div class="music-state" style="margin-left:auto;color:var(--accent);display:flex">
-            ${ext ? '<span class="music-ext" title="站外收听">↗ 站外收听</span>' : svg('i-play')}
+            ${ext
+              ? `<span class="music-plat" title="${plat}">↗ 站外收听</span>`
+              : svg('i-play')}
           </div>
         </article>`;
       }).join('');
+
       box.addEventListener('click', (e) => {
-        if (e.target.closest('a')) return;
         const el = e.target.closest('[data-music-card]'); if (!el || !window.Player) return;
         const i = Number(el.dataset.track);
+        const m = window.Player.list[i];
+        /* ★ 外链曲：跳平台，不动播放器 */
+        if (m && isExt(m)) {
+          const u = m.url || m.src || '';
+          if (u) window.open(u, '_blank', 'noopener');
+          return;
+        }
         window.Player.cur === i ? window.Player.toggle() : window.Player.play(i);
       });
       box.addEventListener('keydown', (e) => {
@@ -351,32 +384,33 @@
       });
       window.BLOG.initReveal();
     }
+
     const tip = $('#musicTip'); if (!tip) return;
-    const extCount = list.filter(isExt).length;
-    const noAudio = list.length > 0 && list.every((m) => !m.src && !isExt(m));
-    if (!list.length) {
+    /* ★ 统计口径：外链曲也算歌，不能只看 src */
+    const total = list.length;
+    const extN = list.filter(isExt).length;
+    const locN = total - extN;
+    const noAudio = total > 0 && locN === 0;
+    if (!total) {
       tip.innerHTML = `<b>三步放上你的歌</b><br>
         ① 把 <code>xxx.mp3</code> 拷进 <code>assets/music/</code><br>
         ② 在 <code>assets/js/playlist.json</code> 的 <code>tracks</code> 里加一条，<code>src</code> 写
         <code>"assets/music/xxx.mp3"</code>（也可以直接填外链）<br>
         ③ <code>npm run build</code> 推送，完事。<br>
         <span style="color:var(--ink-3)">文章正文里想插歌，用 <code>:::music 0</code> … <code>:::</code>
-        （数字是 tracks 下标，从 0 开始）。</span>`;
-    } else if (extCount > 0) {
-      tip.innerHTML = `<b>小提示</b><br>
-        当前共 <b>${list.length}</b> 首，其中 <b>${extCount}</b> 首是<span class="music-ext-note">站外链接 ↗</span>（点开跳转对应平台收听），其余为站内播放。
-        底部播放器的模式按钮可在「顺序 / 随机 / 单曲循环」间切换，音量和模式都存在本地。<br>
-        <span style="color:var(--ink-3)">想再加歌：本地 mp3 往 <code>assets/js/playlist.json</code> 追加；站外链接在后台音乐管理里点「🔗 加外链曲」。</span>`;
+        （数字是 tracks 下标，从 0 开始；外链曲也占一个下标）。</span>`;
     } else if (noAudio) {
-      tip.innerHTML = `<b>现在是「演示模式」</b><br>
-        这些曲目的 <code>src</code> 还空着，所以唱片会转、进度会走，但不发声——方便你先把版面摆好。<br>
-        把 <code>assets/js/playlist.json</code> 里对应的 <code>src</code> 填上真实音频路径就行。<br>
-        <span style="color:var(--ink-3)">请只上传自己创作、已获授权或公有领域的音频。</span>`;
+      tip.innerHTML = `<b>现在是「外链歌单」</b><br>
+        这 ${total} 首都是站外链接（QQ音乐 / 网易云等），点卡片会跳到平台收听，本站不存音频。
+        想变成站内播放，把 <code>playlist.json</code> 里对应的 <code>url</code> 换成 <code>src: "assets/music/xxx.mp3"</code>。<br>
+        <span style="color:var(--ink-3)">两种模式可以混着放：本地曲走播放器，外链曲跳平台。</span>`;
     } else {
       tip.innerHTML = `<b>小提示</b><br>
+        共 <b>${total}</b> 首${extN ? `（其中 ${extN} 首站外链接 ↗）` : ''}。
         底部播放器的模式按钮可以在「顺序 / 随机 / 单曲循环」之间切，音量和模式都存在你浏览器本地，不上传任何地方。
         翻页、换文章，播放都不会中断。<br>
-        <span style="color:var(--ink-3)">想再加歌：往 <code>assets/js/playlist.json</code> 的 <code>tracks</code> 里追加一条即可。</span>`;
+        <span style="color:var(--ink-3)">站外链接曲目点卡片直接跳平台，不进播放器；想再加歌：往
+        <code>assets/js/playlist.json</code> 的 <code>tracks</code> 里追加一条即可。</span>`;
     }
   }
 
@@ -398,7 +432,7 @@
   }
 
   /* =========================================================
-   *  ★★★ 实用工具页（只做方块列表 + 按需加载，工具本体在 assets/js/tools/*.js）
+   *  ★★★ 新增：实用工具页（只做方块列表 + 按需加载，工具本体在 assets/js/tools/*.js）
    *  工具文件约定：window.TOOLS['id'] = { title, render(root) }
    * ========================================================= */
   function renderToolsPage() {
@@ -407,6 +441,7 @@
     const toolsDir = (cfg().toolsDir || 'assets/js/tools/');
     const cache = {};
 
+    /* 列表视图：一个小方块一个工具 */
     function listView() {
       if (!manifest.length) { grid.innerHTML = empty('还没有登记工具'); return; }
       grid.innerHTML = manifest.map((t, i) => `
@@ -420,6 +455,7 @@
       window.BLOG.initReveal && window.BLOG.initReveal();
     }
 
+    /* 详情视图：点开才加载对应 js */
     function openView(id) {
       const t = manifest.find(x => x.id === id); if (!t) return;
       grid.innerHTML = `
@@ -470,6 +506,18 @@
   }
   /* ========== ★★★ 工具页结束 ★★★ ========== */
 
+  /* ★ 兜底：万一 playlist:ready 事件错过，3 秒内轮询补渲染 */
+  function renderMusicGuard() {
+    const host = $('#musicList'); if (!host) return;
+    let tryN = 0, n = 0;
+    const t = setInterval(() => {
+      const cards = $$('[data-music-card]').length;
+      n = window.Player && window.Player.list ? window.Player.list.length : 0;
+      if (cards > 0 || tryN++ > 12) { clearInterval(t); return; }
+      if (n > 0) { host.innerHTML = ''; renderMusicPage(); clearInterval(t); }
+    }, 250);
+  }
+
   function empty(text) {
     return `<div class="empty-state"><div class="big">${esc(text)}</div><div>写点什么放进来吧 ✨</div></div>`;
   }
@@ -483,8 +531,9 @@
     renderPost();
     renderMusicPage();
     renderGallery();
-    renderToolsPage();
+    renderToolsPage();   /* ★ 新增 */
     renderComments();
+    renderMusicGuard();  /* ★ 兜底补渲染 */
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
