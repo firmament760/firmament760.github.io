@@ -8,7 +8,6 @@ const ICONS = (depth) => `
   <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></symbol>
   <symbol id="i-arrow-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V5"/><path d="m5.5 11.5 6.5-6.5 6.5 6.5"/></symbol>
   <symbol id="i-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></symbol>
-  /* ===== ★ 视频相关图标（供 core.js 导航 / 视频页 / 备用） ===== */
   <symbol id="i-video" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5.5" width="13" height="13" rx="2.5"/><path d="m15.5 10 5-2.6v8.9l-5-2.6z"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.2v13.6a1 1 0 0 0 1.5.87l11-6.8a1 1 0 0 0 0-1.74l-11-6.8A1 1 0 0 0 8 5.2Z"/></symbol>
   <symbol id="i-film" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></symbol>
@@ -16,12 +15,13 @@ const ICONS = (depth) => `
 
 /**
  * @param {object} o
- * @param {string} o.title    页面标题
- * @param {string} o.desc      meta description
- * @param {string} o.body      主体 HTML
- * @param {number} o.depth    相对根目录层级（0 = 根目录）
- * @param {string} o.attrs     body 额外属性（如 data-slug）
- * @param {string} o.extraHead 额外 head 内容
+ * @param {string} o.title       页面标题
+ * @param {string} o.desc       meta description
+ * @param {string} o.body       主体 HTML
+ * @param {number} o.depth      相对根目录层级（0 = 根目录）
+ * @param {string} o.attrs      body 额外属性（如 data-slug）
+ * @param {string} o.extraHead  额外 head 内容
+ * @param {string} o.extraScript 额外脚本（输出到 </body> 前，不会被剥掉）
  */
 function page(o) {
   const d = o.depth || 0;
@@ -29,6 +29,14 @@ function page(o) {
   const title = o.title ? `${o.title} · ${cfg.title}` : `${cfg.title} · ${cfg.subtitle}`;
   const desc = o.desc || cfg.description;
   const url = o.canonical ? base + o.canonical : '';
+
+  /* ★ 把 body 里内联写的 <script> 抽出来，统一放到 </body> 前 */
+  const rawBody = o.body || '';
+  const inlineScripts = rawBody.match(/<script\b[\s\S]*?<\/script>/g) || [];
+  const cleanBody = inlineScripts.length
+    ? rawBody.replace(/<script\b[\s\S]*?<\/script>/g, '')
+    : rawBody;
+  const extraScript = [inlineScripts.join('\n'), o.extraScript || ''].filter(Boolean).join('\n');
 
   return `<!DOCTYPE html>
 <html lang="${cfg.lang}" data-theme="light">
@@ -94,7 +102,7 @@ ${o.ogImage ? `<meta property="og:image" content="${o.ogImage}">` : ''}
 <div class="read-bar" id="readBar" aria-hidden="true"></div>
 
 <main id="main">
-${o.body}
+${cleanBody}
 </main>
 
 <!-- ===== 页脚 ===== -->
@@ -108,9 +116,9 @@ ${o.body}
       <a href="${base}archives.html">归档</a>
       <a href="${base}tags.html">标签</a>
       <a href="${base}music.html">音乐</a>
-      <a href="${base}music.html">音乐</a>
       <a href="${base}video.html">视频</a>
       <a href="${base}gallery.html">相册</a>
+      <a href="${base}tools.html">工具</a>
       <a href="${base}about.html">关于</a>
     </div>
   </div>
@@ -122,14 +130,15 @@ ${o.body}
 
 <script>window.SITE_BASE=${JSON.stringify(base)};</script>
 <script src="${base}assets/js/site-data.js"></script>
-<script src="${base}assets/js/admin-config-data.js"></script>
-<script src="${base}assets/js/admin-source-data.js"></script>
-<script src="${base}assets/js/admin.js"></script>
+<script src="${base}assets/js/posts-data.js"></script>
+<script src="${base}assets/js/photos-data.js"></script>
+<script src="${base}assets/js/videos-data.js"></script>
 <script src="${base}assets/js/marked.min.js"></script>
 <script src="${base}assets/js/highlight.min.js"></script>
 <script src="${base}assets/js/core.js"></script>
 <script src="${base}assets/js/app.js"></script>
 ${o.extraHead || ''}
+${extraScript}
 </body>
 </html>
 `;
