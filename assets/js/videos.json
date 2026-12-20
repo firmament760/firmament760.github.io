@@ -1,28 +1,18 @@
-{
-  "_comment": "视频清单。两种源：① 自托管填 src（mp4/webm）；② 外链填 iframe。都有时按 site.config 的 preferIframe 决定。site 可选：bilibili/youtube/youku/qq/vimeo/local",
-  "videos": [
-    {
-      "title": "示例 · 自托管视频",
-      "desc": "放在 assets/video/ 下的 mp4，建议 20MB 以内",
-      "src": "assets/video/demo.mp4",
-      "poster": "assets/img/avatar.svg",
-      "duration": "12:30",
-      "site": "local"
-    },
-    {
-      "title": "示例 · B站外链",
-      "desc": "外链不占仓库空间，点封面才加载播放器",
-      "iframe": "https://player.bilibili.com/player.html?bvid=BV1xx411c7mD&page=1",
-      "poster": "",
-      "duration": "08:15",
-      "site": "bilibili"
-    },
-    {
-      "title": "示例 · YouTube",
-      "desc": "把 youtube 的 embed 链接填进 iframe 即可",
-      "iframe": "https://www.youtube.com/embed/dQw4w9WgXcQ",
-      "duration": "03:33",
-      "site": "youtube"
-    }
-  ]
-}
+[
+  {
+    "title": "示例 · 自托管视频",
+    "desc": "放在 assets/video/ 下的 mp4，建议 20MB 以内",
+    "src": "assets/video/demo.mp4",
+    "poster": "assets/img/avatar.svg",
+    "duration": "12:30",
+    "site": "local"
+  },
+  {
+    "title": "示例 · B站外链",
+    "desc": "外链不占仓库空间，点封面才加载播放器",
+    "iframe": "https://player.bilibili.com/player.html?bvid=BV1xx411c7mD&page=1",
+    "poster": "",
+    "duration": "08:15",
+    "site": "bilibili"
+  }
+]
