@@ -425,6 +425,7 @@ textarea.inp{resize:vertical;min-height:60px;line-height:1.6}
           <div class="row" style="margin-top:9px">
             <button class="btn" onclick="Music.add()">＋ 添加歌曲</button>
           <button class="btn" onclick="Music.addExt()" title="不存音频文件，点播放跳转平台">🔗 加外链曲</button>
+            <button class="btn" onclick="Music.dn(Music._i)" title="下移选中项（需先在列表点一下该行）">↓ 下移</button>
             <button class="btn pri" onclick="Music.save()">💾 保存歌单</button>
             <button class="btn gh" onclick="Music.load()">↺ 重新拉取</button>
             <button class="btn gh" onclick="Music.diag()">🔍 诊断</button>
@@ -900,6 +901,85 @@ function switchTab(name,btn){
   if(L[name]) safe(name,L[name]);
 }
 
+
+/* =========================================================
+ *  ★ 补：Stats 仓库统计（原版缺失 Stats 对象 → 点「统计」必报
+ *     "stats 失败: Stats is not defined"）
+ *  数据来源：GitHub API（复用 API 的 token 与缓存层）
+ * ========================================================= */
+const Stats={
+  data:null,
+  async load(){
+    const box=$('statsBox')||$('statBox')||document.querySelector('.view.on');
+    if(box) box.innerHTML='<p class="muted">加载中…</p>';
+    const R=await fetch(`${C.api}/repos/${C.owner}/${C.repo}`,{headers:API.h()});
+    if(!R.ok) throw new Error('仓库信息 '+R.status+(R.status===401?'（token）':''));
+    const repo=await R.json();
+    let lang={};
+    try{
+      const L=await (await fetch(`${C.api}/repos/${C.owner}/${C.repo}/languages`,{headers:API.h()})).json();
+      lang=L||{};
+    }catch(e){}
+    let tree=[];
+    try{
+      const T=await (await fetch(`${C.api}/repos/${C.owner}/${C.repo}/git/trees/${encodeURIComponent(C.branch)}?recursive=1`,{headers:API.h()})).json();
+      tree=(T&&T.tree)||[];
+    }catch(e){}
+    const byExt={};
+    tree.forEach(t=>{ if(t.type!=='blob') return;
+      const m=String(t.path).match(/[.]([A-Za-z0-9]+)$/);
+      const k=m?m[1].toLowerCase():'(无扩展名)';
+      byExt[k]=byExt[k]||{n:0,size:0}; byExt[k].n++; byExt[k].size+=(t.size||0);
+    });
+    const files=tree.filter(t=>t.type==='blob').length;
+    const posts=tree.filter(t=>t.type==='blob'&&t.path.indexOf('posts/')===0&&t.path.slice(-3).toLowerCase()==='.md').length;
+    const imgs =tree.filter(t=>t.type==='blob'&&t.path.indexOf('assets/img/')===0).length;
+    const auds =tree.filter(t=>t.type==='blob'&&t.path.indexOf('assets/music/')===0).length;
+    const kb=n=>(n/1024).toFixed(1)+' KB';
+    const mb=n=>(n/1048576).toFixed(2)+' MB';
+    const top=Object.entries(byExt).sort((a,b)=>b[1].n-a[1].n).slice(0,10);
+    const topL=Object.entries(lang).sort((a,b)=>b[1]-a[1]).slice(0,8);
+    const totL=topL.reduce((s,x)=>s+x[1],0)||1;
+    this.data={repo,files,posts,imgs,auds,byExt};
+    if(box) box.innerHTML=`
+      <div class="card" style="padding:1rem">
+        <h3 style="margin:.2rem 0 .8rem">📦 仓库体量</h3>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:.7rem">
+          ${[['体量',mb(repo.size*1024)],['文件数',files],['文章',posts],['图片',imgs],['音频',auds],
+             ['分支',C.branch],['Stars',repo.stargazers_count??0],['Forks',repo.forks_count??0]]
+            .map(([k,v])=>`<div style="background:rgba(255,255,255,.04);border-radius:8px;padding:.7rem">
+              <div style="font-size:.75rem;opacity:.6">${k}</div>
+              <div style="font-size:1.15rem;font-weight:600;margin-top:.25rem">${v}</div></div>`).join('')}
+        </div>
+        <p class="muted" style="margin:.8rem 0 0;font-size:.78rem">
+          更新：${new Date(repo.updated_at).toLocaleString('zh-CN')} · 默认分支 ${repo.default_branch}
+        </p>
+      </div>
+      <div class="card" style="padding:1rem;margin-top:1rem">
+        <h3 style="margin:.2rem 0 .8rem">🧱 语言构成</h3>
+        ${topL.length?topL.map(([k,v])=>{
+          const pct=(v/totL*100);
+          return `<div style="margin:.5rem 0">
+            <div style="display:flex;justify-content:space-between;font-size:.82rem"><span>${k}</span><span class="muted">${pct.toFixed(1)}%</span></div>
+            <div style="height:6px;background:rgba(255,255,255,.07);border-radius:3px;margin-top:4px">
+              <i style="display:block;height:100%;width:${pct}%;background:var(--acc,#3b82f6);border-radius:3px"></i></div></div>`;
+        }).join(''):'<p class="muted">暂无语言数据</p>'}
+      </div>
+      <div class="card" style="padding:1rem;margin-top:1rem">
+        <h3 style="margin:.2rem 0 .8rem">📄 文件类型 TOP10</h3>
+        <table style="width:100%;border-collapse:collapse;font-size:.83rem">
+          <tr class="muted" style="text-align:left"><th style="padding:.4rem 0">扩展名</th><th>数量</th><th>占用</th></tr>
+          ${top.map(([k,v])=>`<tr>
+            <td style="padding:.35rem 0"><code>.${k}</code></td><td>${v.n}</td><td>${kb(v.size)}</td></tr>`).join('')}
+        </table>
+        <p class="muted" style="margin:.7rem 0 0;font-size:.78rem">
+          注：GitHub 仓库上限 1GB / 单文件 100MB， Pages 站点建议控制在 1GB 内。
+        </p>
+      </div>`;
+    return this.data;
+  }
+};
+
 /* --- 导航点击绑定（漏了这个导致左侧点不动）--- */
 function bindNav(){
   document.querySelectorAll('#nav button').forEach(b=>{
@@ -1043,6 +1123,7 @@ const Post={
    §11  面板：音乐歌单（playlist.json）
    ============================================================= */
 const Music={
+  _i:-1, dirty:false,     /* ★ _i=当前选中行（↑↓用）；dirty=有未提交改动 */
   sha:null, arr:[], obj:null, lastRaw:'',
   async load(){
     try{
@@ -1102,8 +1183,9 @@ const Music={
     if(!this.arr.length){ $('mu-list').innerHTML='<div class="empty">歌单为空</div>';
       $('mu-cnt').textContent='0 首'; return; }
     $('mu-cnt').textContent=this.arr.length+' 首';
+    this.dirty=false; this.badge();
     $('mu-list').innerHTML=this.arr.map((s,i)=>
-      '<div class="li"><span class="badge num">'+(i+1)+'</span><div class="g">'+
+      '<div class="li" style="cursor:pointer" onclick="Music._i='+i+'"><span class="badge num">'+(i+1)+'</span><div class="g">'+
       '<div class="t">'+esc(s.name||s.title||'未命名')+'</div>'+
       '<div class="s">'+esc(s.artist||s.singer||'—')+
         (s.url?' · '+(Music.isExt(s.url)?esc(s.platform||Music.platOf(s.url)):esc(s.url)):'')+
@@ -1144,7 +1226,7 @@ const Music={
       else if(ex && !v && u.dataset.bk && !this.isExt(u.dataset.bk)){ u.value=u.dataset.bk; }
     }
   },
-  add(){ this.arr.push({name:'新歌曲',artist:'',url:'',cover:''}); this.render(); },
+  add(){ this.arr.push({name:'新歌曲',artist:'',url:'',cover:''}); this.render(); this.touch(); },
   /* 快捷添加外链曲：不往仓库塞音频，点播放跳平台 */
   addExt(){
     const u=(prompt('粘贴歌曲页链接（QQ音乐 / 网易云 / B站 等）：','https://y.qq.com/n/ryqq/songDetail/')||'').trim();
@@ -1153,11 +1235,35 @@ const Music={
     let host=''; try{ host=new URL(u).hostname.replace(/^www\./,''); }catch(e){}
     this.arr.push({name:'新歌曲（外链）',artist:'',url:u,
       platform:this.platOf(u),cover:''});
-    this.render();
+    this.render(); this.touch();
     toast('已加外链曲（'+host+'），点「改」补全歌名歌手','ok');
   },
-  up(i){ if(i>0){ const t=this.arr[i]; this.arr[i]=this.arr[i-1]; this.arr[i-1]=t; this.render(); } },
-  rm(i){ confirmDo('删掉「'+(this.arr[i].name||'')+'」？',()=>{ this.arr.splice(i,1); this.render(); }); },
+  up(i){ if(i>0){ const t=this.arr[i]; this.arr[i]=this.arr[i-1]; this.arr[i-1]=t; this.render(); this.touch();
+           if(Music.AUTO_PUSH_ORDER) Music.save(true); } },
+  dn(i){ if(i<this.arr.length-1){ const t=this.arr[i]; this.arr[i]=this.arr[i+1]; this.arr[i+1]=t; this.render(); this.touch();
+           if(Music.AUTO_PUSH_ORDER) Music.save(true); } },
+  rm(i){
+    const s0=this.arr[i]||{};
+    const nm=s0.name||s0.title||('第'+(i+1)+'首');
+    confirmDo('删掉「'+nm+'」？\n\n⚠ 会直接提交到 GitHub，约 1 分钟后线上生效。',async()=>{
+      this.arr.splice(i,1); this.render();
+      await safe('删除曲目',async()=>{
+        await API.put(C.paths.playlist, JSON.stringify(this.arr,null,2),
+          'chore: 删除曲目 '+nm, this.sha);
+        this.dirty=false; this.badge();
+        toast('已删除并提交，约 1 分钟生效','ok');
+        await this.load();
+      });
+    });
+  },
+  AUTO_PUSH_ORDER:false, AUTO_PUSH_ADD:false,
+  touch(){ this.dirty=true; this.badge(); },
+  badge(){
+    const b=$('mu-cnt'); if(!b) return;
+    /* ★ 用 dataset 存原始数量文本，避免把 innerHTML 当文本反复拼接 */
+    if(b.dataset.raw===undefined||b.dataset.raw==='') b.dataset.raw=b.textContent.replace(/\s*●\s*未保存/,'').trim();
+    b.textContent = this.dirty ? (b.dataset.raw+' ● 未保存') : b.dataset.raw;
+  },
   edit(i){
     const s=this.arr[i]||{};
     const mode=s.url&&Music.isExt(s.url)?'external':'local';
@@ -1192,16 +1298,29 @@ const Music={
        platform:$('e-plat')?$('e-plat').value.trim():''});
     /* 外链曲不应带本地音频标记 */
     if(this.arr[i].url&&this.isExt(this.arr[i].url)){ delete this.arr[i].local; }
-    $('mask').classList.remove('on'); this.render();
+    $('mask').classList.remove('on'); this.render(); this.touch();
+    /* ★ 编辑完直接提交，避免"改了刷新又回去" */
+    const nm=this.arr[i].name||this.arr[i].title||('第'+(i+1)+'首');
+    return safe('保存歌曲',async()=>{
+      await API.put(C.paths.playlist, JSON.stringify(this.arr,null,2),
+        'chore: 编辑曲目 '+nm, this.sha);
+      this.dirty=false; this.badge();
+      toast('已保存并提交，约 1 分钟生效','ok');
+      await this.load();
+    });
   },
-  save(){
-    confirmDo('保存歌单到 '+C.paths.playlist+' ？',async()=>{
+  save(silent){
+    const run=async()=>{
       await safe('保存歌单',async()=>{
         await API.put(C.paths.playlist,JSON.stringify(this.arr,null,2),
           'chore: 更新歌单',this.sha);
-        toast('已提交，约 1 分钟生效','ok'); await this.load();
+        this.dirty=false; this.badge();
+        if(!silent) toast('已提交，约 1 分钟生效','ok');
+        await this.load();
       });
-    });
+    };
+    if(silent) return run();
+    confirmDo('保存歌单到 '+C.paths.playlist+' ？',run);
   }
 };
 
@@ -1704,7 +1823,19 @@ const Set={
     if(np){ try{ o.passSha=await sha256(np+SALT); }catch(e){ toast('哈希失败，密码未改','err'); return; } }
     else { o.passSha=(loadCfg().passSha)||C.acc.passSha; }
     saveCfg(o); C.acc.user=o.user; C.acc.site=o.site; C.acc.passSha=o.passSha;
-    $('s-p').value=''; toast('设置已存本地','ok');
+    $('s-p').value='';
+    /* ★ 账号/站点名同步提交仓库（密码哈希仍只存本地）；不想提交就设 Set.PUSH_ACC=false */
+    if(Set.PUSH_ACC){
+      try{
+        const f=await API.file(C.paths.config);
+        let t=f.content||'';
+        const t2=t.replace(/(user\s*[:=]\s*['"])[^'"]*?(['"])/,(m,a,b)=>a+o.user.replace(/['"\\]/g,'')+b)
+                  .replace(/(site\s*[:=]\s*['"])[^'"]*?(['"])/,(m,a,b)=>a+o.site.replace(/['"\\]/g,'')+b);
+        if(t2!==t){ await API.put(C.paths.config,t2,'chore: 更新后台账号配置',f.sha);
+          toast('设置已存本地，账号已提交仓库','ok'); }
+        else toast('设置已存本地（仓库无变化）','ok');
+      }catch(e){ toast('设置已存本地，仓库提交失败：'+e.message,'err'); }
+    } else toast('设置已存本地','ok');
   },
   async test(){
     $('s-out').textContent='检测中…';
