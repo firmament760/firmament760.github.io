@@ -324,6 +324,7 @@ textarea.inp{resize:vertical;min-height:60px;line-height:1.6}
         <button data-t="posts"><span class="ico">📝</span>文章</button>
         <button data-t="music"><span class="ico">🎵</span>音乐</button>
         <button data-t="video"><span class="ico">🎬</span>视频</button>
+        <button data-t="photo"><span class="ico">📷</span>照片</button>
         <button data-t="media"><span class="ico">🖼</span>媒体库</button>
         <div class="grp">运维</div>
         <button data-t="build"><span class="ico">🔄</span>构建监视</button>
@@ -449,6 +450,27 @@ textarea.inp{resize:vertical;min-height:60px;line-height:1.6}
             <button class="btn pri" onclick="Video.save()">💾 保存清单</button>
             <button class="btn gh" onclick="Video.load()">↺ 重新拉取</button>
             <button class="btn gh" onclick="Video.diag()">🔍 诊断</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- §11c 面板：照片（photos.json） -->
+      <div class="panel" id="t-photo">
+        <h3>照片管理</h3>
+        <p class="hint">在线编辑 <b>photos.json</b>（相册页 gallery.html 的数据源）。图片文件请走「媒体库」上传到 <b>photos</b> 或 <b>assets/img</b>；这里只管图注与排序。支持从媒体库挑图、拖拽排序、批量粘贴。</p>
+        <div class="card">
+          <div class="ct">📷 照片列表 <span class="tag" id="ph-cnt">0 张</span></div>
+          <div id="ph-list"><div class="empty">加载中…</div></div>
+          <pre id="ph-diag" style="display:none;margin:8px 0;padding:10px;background:#0b1220;border:1px solid #1e3a5f;border-radius:6px;color:#7dd3fc;font:12px/1.6 Consolas,Menlo,monospace;white-space:pre-wrap;max-height:340px;overflow:auto"></pre>
+          <div class="row" style="margin-top:9px">
+            <button class="btn" onclick="Photo.add()">＋ 新增照片</button>
+            <button class="btn" onclick="Photo.pick()" title="从媒体库已有的图片里挑">🖼 从媒体库选图</button>
+            <button class="btn" onclick="Photo.bulk()" title="一次粘多行路径">📋 批量粘贴</button>
+            <button class="btn" onclick="Photo.up(Photo._i)" title="上移选中项">↑ 上移</button>
+            <button class="btn" onclick="Photo.dn(Photo._i)" title="下移选中项">↓ 下移</button>
+            <button class="btn pri" onclick="Photo.save()">💾 保存清单</button>
+            <button class="btn gh" onclick="Photo.load()">↺ 重新拉取</button>
+            <button class="btn gh" onclick="Photo.diag()">🔍 诊断</button>
           </div>
         </div>
       </div>
@@ -655,7 +677,7 @@ const C = {
   api  :'https://api.github.com',
   workflow:'deploy.yml',          // ← 工作流文件名，不对就去仓库 .github/workflows/ 看
   dirs :{ img:'assets/img', music:'assets/music', posts:'posts' },
-  paths:{ announce:'announce.json', playlist:'assets/js/playlist.json', videos:'assets/js/videos.json', config:'site.config.js' },
+  paths:{ announce:'announce.json', playlist:'assets/js/playlist.json', videos:'assets/js/videos.json', photos:'assets/js/photos.json', config:'site.config.js' },
   acc  :{ user:'anjs121701',
          /* 密码哈希：SHA-256( 密码 + '|tq-admin' )。源码里不出现明文。
             生成方式：F12 控制台跑 genHash('你的密码')，把打印出的串贴到下面 */
@@ -975,7 +997,7 @@ const Panel={
   },
   /* 渲染函数名映射：模板也救不了时，直接重跑渲染 */
   R:{ announce:()=>window.Ann&&Ann.load, music:()=>window.Music&&Music.load,
-      video:()=>window.Video&&Video.load,
+      video:()=>window.Video&&Video.load, photo:()=>window.Photo&&Photo.load,
       posts:()=>window.Posts&&Posts.load, media:()=>window.Media&&Media.load,
       build:()=>window.Build&&Build.load, files:()=>window.Files&&Files.load,
       stats:()=>window.Stats&&Stats.load, set:()=>window.Set&&Set.load },
@@ -1026,7 +1048,7 @@ function switchTab(name,btn){
   document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b===btn));
   /* 首次切到才拉数据，省 API 额度 */
   const L={media:()=>{ if(window.Media&&Media.ensure) Media.ensure(); if(window.BUp) BUp.init(); return Media.load(); },build:()=>Build.load(),files:()=>Files.load(),
-           stats:()=>{ if(window.Stats&&Stats.load) Stats.load(); else {const b=$('m-bar'); if(b) b.innerHTML='<p class=\'muted\'>❌ Stats 模块未加载，请重新保存 manage.html</p>';} },music:()=>Music.load(),video:()=>Video.load()};
+           stats:()=>{ if(window.Stats&&Stats.load) Stats.load(); else {const b=$('m-bar'); if(b) b.innerHTML='<p class=\'muted\'>❌ Stats 模块未加载，请重新保存 manage.html</p>';} },music:()=>Music.load(),video:()=>Video.load(),photo:()=>{ if(window.BUp&&BUp.init) BUp.init(); return Photo.load(); }};
   if(L[name]) safe(name,L[name]);
 }
 
@@ -1795,6 +1817,228 @@ const Video={
   }
 };
 window.Video=Video;
+
+/* =============================================================
+   §11c 面板：照片清单（photos.json）
+   结构对齐 Video；数据源 assets/js/photos.json
+   兼容纯数组 / {photos:[]} / {list:[]} 三种格式，保存按原格式回写
+   ============================================================= */
+const Photo={
+  _i:-1, dirty:false,
+  sha:null, arr:[], obj:null, lastRaw:'',
+  PATH(){ return (C.paths&&C.paths.photos)?C.paths.photos:'assets/js/photos.json'; },
+
+  async load(){
+    try{
+      const f=await API.file(this.PATH()); this.sha=f.sha;
+      try{ API.shaSet(this.PATH(), f.sha); }catch(e){}
+      let raw=(f.content||'').replace(/^\uFEFF/,'').replace(/^[\s\uFEFF\u200B-\u200D\u00A0]+/,'').trim();
+      this.lastRaw=raw;
+      let j=[],perr=null;
+      try{ j=JSON.parse(raw); }catch(e){ perr=e; j=[]; }
+      this.obj=Array.isArray(j)?null:j;
+      this.arr=Array.isArray(j)?j:(j.photos||j.list||[]);
+      this.render();
+      if(perr) toast('photos.json 解析失败，已按空列表处理','warn');
+    }catch(e){
+      if(String(e&&e.message||e).indexOf('404')>-1||String(e&&e.status||'').indexOf('404')>-1){
+        this.obj={photos:[]}; this.arr=[]; this.sha=null; this.render();
+        toast('photos.json 不存在，保存时会自动新建','warn');
+      }else{
+        const box=$('ph-list');
+        if(box) box.innerHTML='<div class="empty">读取失败：'+esc(e.message||String(e))+'</div>';
+        toast('读取 photos.json 失败','bad');
+      }
+    }
+  },
+
+  /* 保存时若 readme/其他键存在则原样保留，只覆盖照片数组 */
+  _payload(){
+    if(this.obj){
+      const o=Object.assign({},this.obj);
+      o.photos=this.arr; if(o.list!==undefined) o.list=this.arr;
+      return JSON.stringify(o,null,2);
+    }
+    return JSON.stringify(this.arr,null,2);
+  },
+
+  touch(){ this.dirty=true; this.badge(); },
+  badge(){
+    const b=document.querySelector('#t-photo .tag');
+    if(b) b.textContent=(this.arr.length)+' 张'+(this.dirty?' •':'');
+  },
+
+  render(){
+    const box=$('ph-list'); if(!box) return;
+    if(!this.arr.length){
+      box.innerHTML='<div class="empty">相册还是空的，点「＋ 新增照片」或「🖼 从媒体库选图」</div>';
+      $('ph-cnt').textContent='0 张'; this.dirty=false; this.badge(); return;
+    }
+    $('ph-cnt').textContent=this.arr.length+' 张';
+    this.dirty=false; this.badge();
+    const self=this;
+    box.innerHTML=this.arr.map((p,i)=>{
+      const src=String(p.src||p.url||'').replace(/^\.?\//,'');
+      const okSrc=!!src;
+      return '<div class="li" style="cursor:pointer'+(i===self._i?';outline:1px solid #3b82f6':'')+'" '
+        +'onclick="Photo._i='+i+';Photo.render();">'+
+        '<span class="badge num">'+(i+1)+'</span>'+
+        '<div class="th" style="width:56px;height:42px;flex:0 0 56px;border-radius:4px;overflow:hidden;background:#0b1220;display:flex;align-items:center;justify-content:center;font-size:11px;color:#64748b">'
+          +(okSrc?'<img src="'+esc(src)+'" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover">':'无图')+'</div>'+
+        '<div class="g" style="flex:1;min-width:0">'+
+          '<div class="t">'+esc(p.cap||p.alt||'（无图注）')+'</div>'+
+          '<div class="s" style="opacity:.7">'+esc(src||'缺 src')+'</div>'+
+        '</div>'+
+        '<div class="row" style="gap:4px">'+
+          '<button class="btn gh" title="编辑" onclick="event.stopPropagation();Photo.edit('+i+')">✎</button>'+
+          '<button class="btn gh" title="删除" onclick="event.stopPropagation();Photo.del('+i+')">🗑</button>'+
+        '</div></div>';
+    }).join('');
+  },
+
+  add(){
+    this.arr.push({src:'',cap:'',alt:''});
+    this._i=this.arr.length-1; this.render(); this.touch();
+    setTimeout(()=>this.edit(this._i),0);
+  },
+
+  /* 从媒体库当前文件列表挑图（复用 Media 已加载的清单） */
+  pick(){
+    let files=[];
+    try{
+      if(window.Media&&Media.all&&Media.all.length) files=Media.all;
+      else if(window.Media&&Media.arr&&Media.arr.length) files=Media.arr;
+      else if(window.Media&&Media.list&&Media.list.length) files=Media.list;
+    }catch(e){}
+    if(!files.length){
+      toast('媒体库还没加载，先切到「媒体库」页等它出列表，再回来点这个','warn');
+      return;
+    }
+    const IMG=/\.(jpe?g|png|gif|webp|avif|svg|bmp)$/i;
+    const cand=[];
+    files.forEach(f=>{
+      const p=String(f.path||f.src||f.name||'');
+      const n=p.split('/').pop();
+      if(IMG.test(n.split('?')[0])) cand.push(p.replace(/^\.?\//,''));
+    });
+    if(!cand.length){ toast('媒体库里没找到图片文件','warn'); return; }
+    const txt=prompt('粘贴要加入的图片路径（多行=多张，媒体库里的路径可直接复制）：\n\n可选项：\n'+cand.slice(0,30).join('\n'));
+    if(!txt||!txt.trim()) return;
+    const lines=txt.split(/[\r\n]+/).map(x=>x.trim()).filter(Boolean);
+    let n=0;
+    lines.forEach(l=>{
+      const pp=l.split(/[ \t]+(.+)?/);
+      const src=(pp[0]||'').replace(/^\.?\//,'');
+      if(!src) return;
+      this.arr.push({src:src, cap:(pp[1]||''), alt:''}); n++;
+    });
+    this.render(); this.touch();
+    toast('已加入 '+n+' 张，记得点「💾 保存清单」','ok');
+  },
+
+  /* 批量粘贴：每行一个路径，或用 | 分隔 路径|图注|alt */
+  bulk(){
+    const t=prompt('每行一张，格式：路径 | 图注 | alt\n\n例：\nphotos/a.jpg | 珠江夜 | 夜景\nphotos/b.jpg');
+    if(!t||!t.trim()) return;
+    let n=0;
+    t.split(/[\r\n]+/).map(x=>x.trim()).filter(Boolean).forEach(line=>{
+      const a=line.split('|').map(x=>(x||'').trim());
+      if(!a[0]) return;
+      this.arr.push({src:a[0].replace(/^\.?\//,''), cap:a[1]||'', alt:a[2]||''}); n++;
+    });
+    this.render(); this.touch();
+    toast('已加入 '+n+' 张，记得点「💾 保存清单」','ok');
+  },
+
+  edit(i){
+    const p=this.arr[i]; if(!p) return;
+    const h='<div class="fld"><label>图片路径</label>'
+      +'<input id="ph-s" value="'+esc(p.src||'')+'" placeholder="photos/2025-冬.jpg"></div>'
+      +'<div class="fld"><label>图注（显示在照片下方）</label>'
+      +'<input id="ph-c" value="'+esc(p.cap||'')+'" placeholder="踩上去会响"></div>'
+      +'<div class="fld"><label>Alt（无障碍 / SEO，留空则用图注）</label>'
+      +'<input id="ph-a" value="'+esc(p.alt||'')+'" placeholder="秋天的落叶"></div>'
+      +'<p class="hint">图片文件请先用「媒体库」上传到 <b>photos</b> 或 <b>assets/img</b>，再把路径填这里。</p>';
+    $('dlg-t').textContent='编辑照片';
+    $('dlg-b').innerHTML=h;
+    $('mask').classList.add('on');
+    const okBtn=$('dlg-ok');
+    if(okBtn) okBtn.onclick=()=>{
+      const s=($('ph-s')?$('ph-s').value.trim():'');
+      if(!s){ toast('图片路径不能为空','warn'); return; }
+      this.arr[i]={ src:s.replace(/^\.?\//,''),
+                    cap:($('ph-c')?$('ph-c').value.trim():''),
+                    alt:($('ph-a')?$('ph-a').value.trim():'') };
+      $('mask').classList.remove('on');
+      this.render(); this.touch();
+      toast('已修改，记得点「💾 保存清单」','ok');
+    };
+  },
+
+  del(i){
+    const nm=this.arr[i]?(this.arr[i].cap||this.arr[i].src||('第'+(i+1)+'张')):('第'+(i+1)+'张');
+    confirmDo('删除「'+nm+'」？（只删清单记录，不删图片文件）',()=>{
+      this.arr.splice(i,1);
+      if(this._i===i) this._i=-1;
+      this.render(); this.touch();
+      toast('已删除，记得点「💾 保存清单」','ok');
+    });
+  },
+
+  up(i){ if(i>0){ [this.arr[i-1],this.arr[i]]=[this.arr[i],this.arr[i-1]]; this._i=i-1; this.render(); this.touch(); } },
+  dn(i){ if(i<this.arr.length-1){ [this.arr[i+1],this.arr[i]]=[this.arr[i],this.arr[i+1]]; this._i=i+1; this.render(); this.touch(); } },
+
+  diag(){
+    const box=$('ph-diag');
+    if(!box) return;
+    box.style.display='block';
+    const bad=this.arr.filter(p=>!p.src||!String(p.src).trim());
+    box.textContent=[
+      '【相册诊断】',
+      '配置路径   : '+this.PATH(),
+      '格式       : '+(this.obj?('对象（键：'+Object.keys(this.obj).join(',')+')'):'纯数组'),
+      '照片数量   : '+this.arr.length,
+      '缺 src     : '+bad.length+(bad.length?('  → 第 '+(this.arr.map((p,i)=>!p.src?i+1:null).filter(Boolean).join(','))+' 条'):''),
+      '未保存改动 : '+(this.dirty?'是':'否'),
+      'sha        : '+(this.sha||'（无，保存时新建）'),
+      '',
+      '--- 当前清单 ---',
+      this.arr.map((p,i)=>(i+1)+'. '+(p.src||'（缺src）')+(p.cap?('  | '+p.cap):'')).join('\n')||'（空）',
+      '',
+      '--- 原始 JSON 前 600 字 ---',
+      (this.lastRaw||'').slice(0,600)
+    ].join('\n');
+    say&&say('【相册诊断】共 '+this.arr.length+' 张，缺 src '+bad.length+' 条');
+  },
+
+  async _freshSha(){
+    try{
+      const f=await API.file(this.PATH());
+      if(f&&f.sha){ this.sha=f.sha; try{ API.shaSet(this.PATH(),f.sha); }catch(e){} }
+    }catch(e){}
+  },
+
+  save(silent){
+    const miss=this.arr.filter(p=>!p.src||!String(p.src).trim());
+    if(miss.length && !silent){
+      toast('有 '+miss.length+' 条缺图片路径，已阻止保存（点「🔍 诊断」看是哪条）','bad');
+      return;
+    }
+    const run=async()=>{
+      await safe('保存照片清单',async()=>{
+        await this._freshSha();
+        await API.put(this.PATH(), this._payload(),
+          'chore: 更新照片清单', this.sha);
+        this.dirty=false; this.badge();
+        if(!silent) toast('已提交，npm run build 后相册页生效','ok');
+        await this.load();
+      });
+    };
+    if(silent) return run();
+    confirmDo('保存照片清单到 '+this.PATH()+' ？\n（提交后还需 npm run build 才会显示在相册页）',run);
+  }
+};
+window.Photo=Photo;
 
 /* =============================================================
    §12  面板：媒体库（上传 / 中文改名 / 删除）
