@@ -470,6 +470,7 @@ textarea.inp{resize:vertical;min-height:60px;line-height:1.6}
             <select class="inp" id="m-dir" onchange="Media.onDirChange()">
               <option value="assets/img">assets/img（图片）</option>
               <option value="assets/music">assets/music（音频）</option>
+              <option value="assets/video">assets/video（视频）</option>
               <option value="assets">assets（根目录）</option>
             </select>
           </div>
@@ -1824,7 +1825,7 @@ const Media={
   canCompress(file){ return this.IMG_RE.test(file.name||''); },
   onDirChange(){
     const box=$('m-opt-img'); if(!box) return;
-    const isImg=(($('m-dir')||{}).value||'')==='assets/music';
+    const isImg=['assets/music','assets/video'].includes(($('m-dir')||{}).value||'');
     box.style.display=isImg?'none':'';
   },
   onCmpChange(){
