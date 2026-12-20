@@ -323,6 +323,7 @@ textarea.inp{resize:vertical;min-height:60px;line-height:1.6}
         <button class="on" data-t="announce"><span class="ico">📢</span>公告</button>
         <button data-t="posts"><span class="ico">📝</span>文章</button>
         <button data-t="music"><span class="ico">🎵</span>音乐</button>
+        <button data-t="video"><span class="ico">🎬</span>视频</button>
         <button data-t="media"><span class="ico">🖼</span>媒体库</button>
         <div class="grp">运维</div>
         <button data-t="build"><span class="ico">🔄</span>构建监视</button>
@@ -433,6 +434,25 @@ textarea.inp{resize:vertical;min-height:60px;line-height:1.6}
         </div>
       </div>
 
+      <!-- §11b 面板：视频（videos.json） -->
+      <div class="panel" id="t-video">
+        <h3>视频管理</h3>
+        <p class="hint">在线编辑 <b>videos.json</b>。外链填 iframe 地址，自托管填 mp4 路径；视频文件请走「媒体库」上传到 <b>assets/video</b>。</p>
+        <div class="card">
+          <div class="ct">🎬 视频列表 <span class="tag" id="vd-cnt">0 个</span></div>
+          <div id="vd-list"><div class="empty">加载中…</div></div>
+          <pre id="vd-diag" style="display:none;margin:8px 0;padding:10px;background:#0b1220;border:1px solid #1e3a5f;border-radius:6px;color:#7dd3fc;font:12px/1.6 Consolas,Menlo,monospace;white-space:pre-wrap;max-height:340px;overflow:auto"></pre>
+          <div class="row" style="margin-top:9px">
+            <button class="btn" onclick="Video.add()">＋ 新增视频</button>
+            <button class="btn" onclick="Video.addExt()" title="不存视频文件，点封面加载平台播放器">🔗 加外链视频</button>
+            <button class="btn" onclick="Video.dn(Video._i)" title="下移选中项">↓ 下移</button>
+            <button class="btn pri" onclick="Video.save()">💾 保存清单</button>
+            <button class="btn gh" onclick="Video.load()">↺ 重新拉取</button>
+            <button class="btn gh" onclick="Video.diag()">🔍 诊断</button>
+          </div>
+        </div>
+      </div>
+
       <!-- §12 面板：媒体库 -->
       <div class="panel" id="t-media">
         <h3>媒体库</h3>
@@ -484,6 +504,7 @@ textarea.inp{resize:vertical;min-height:60px;line-height:1.6}
               <select class="inp" id="bu-dir">
                 <option value="assets/img">assets/img（图片）</option>
                 <option value="assets/music">assets/music（音频）</option>
+                <option value="assets/video">assets/video（视频）</option>
                 <option value="assets">assets（根目录）</option>
               </select>
             </div>
@@ -632,7 +653,7 @@ const C = {
   api  :'https://api.github.com',
   workflow:'deploy.yml',          // ← 工作流文件名，不对就去仓库 .github/workflows/ 看
   dirs :{ img:'assets/img', music:'assets/music', posts:'posts' },
-  paths:{ announce:'announce.json', playlist:'assets/js/playlist.json', config:'site.config.js' },
+  paths:{ announce:'announce.json', playlist:'assets/js/playlist.json', videos:'assets/js/videos.json', config:'site.config.js' },
   acc  :{ user:'anjs121701',
          /* 密码哈希：SHA-256( 密码 + '|tq-admin' )。源码里不出现明文。
             生成方式：F12 控制台跑 genHash('你的密码')，把打印出的串贴到下面 */
@@ -952,6 +973,7 @@ const Panel={
   },
   /* 渲染函数名映射：模板也救不了时，直接重跑渲染 */
   R:{ announce:()=>window.Ann&&Ann.load, music:()=>window.Music&&Music.load,
+      video:()=>window.Video&&Video.load,
       posts:()=>window.Posts&&Posts.load, media:()=>window.Media&&Media.load,
       build:()=>window.Build&&Build.load, files:()=>window.Files&&Files.load,
       stats:()=>window.Stats&&Stats.load, set:()=>window.Set&&Set.load },
@@ -1002,7 +1024,7 @@ function switchTab(name,btn){
   document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b===btn));
   /* 首次切到才拉数据，省 API 额度 */
   const L={media:()=>{ if(window.Media&&Media.ensure) Media.ensure(); if(window.BUp) BUp.init(); return Media.load(); },build:()=>Build.load(),files:()=>Files.load(),
-           stats:()=>{ if(window.Stats&&Stats.load) Stats.load(); else {const b=$('m-bar'); if(b) b.innerHTML='<p class=\'muted\'>❌ Stats 模块未加载，请重新保存 manage.html</p>';} },music:()=>Music.load()};
+           stats:()=>{ if(window.Stats&&Stats.load) Stats.load(); else {const b=$('m-bar'); if(b) b.innerHTML='<p class=\'muted\'>❌ Stats 模块未加载，请重新保存 manage.html</p>';} },music:()=>Music.load(),video:()=>Video.load()};
   if(L[name]) safe(name,L[name]);
 }
 
@@ -1552,6 +1574,225 @@ const Ins={
     this.close();
   }
 };
+
+/* =============================================================
+   §11b 面板：视频清单（videos.json）
+   结构对齐 Music；外链=iframe，自托管=src；提交前重读 sha 防 409
+   ============================================================= */
+const Video={
+  _i:-1, dirty:false,
+  sha:null, arr:[], obj:null, lastRaw:'',
+  SITES:[['bilibili','哔哩哔哩'],['youtube','YouTube'],['youku','优酷'],
+         ['qq','腾讯视频'],['vimeo','Vimeo'],['local','自托管'],['embed','外链']],
+  PATH(){ return (C.paths&&C.paths.videos)?C.paths.videos:'assets/js/videos.json'; },
+
+  async load(){
+    try{
+      const f=await API.file(this.PATH()); this.sha=f.sha;
+      API.shaSet(this.PATH(), f.sha);
+      let raw=(f.content||'').replace(/^\uFEFF/,'').replace(/^[\s\uFEFF\u200B-\u200D\u00A0]+/,'').trim();
+      this.lastRaw=raw;
+      let j=[],perr=null;
+      try{ j=JSON.parse(raw); }catch(e){ perr=e; j=[]; }
+      this.obj=Array.isArray(j)?null:j;
+      this.arr=Array.isArray(j)?j:(j.videos||j.list||[]);
+      this._perr=perr;
+      this.render();
+    }catch(e){ $('vd-list').innerHTML='<div class="empty">读取失败：'+esc(e.message)+'</div>'; }
+  },
+
+  /* ★ 提交前重读 sha，避免 422/409（与 Music 同款修复） */
+  async _freshSha(){
+    try{ const f=await API.file(this.PATH());
+         if(f&&f.sha){ this.sha=f.sha; API.shaSet(this.PATH(),f.sha); return f.sha; }
+    }catch(e){}
+    return this.sha;
+  },
+
+  isExt(u){ if(!u) return false; const t=String(u);
+    if(/^(assets?|\.?\/|posts?\/)/i.test(t)) return false;
+    return /^https?:\/\//i.test(t); },
+  siteOf(v){
+    if(v.site) return v.site;
+    const u=String(v.iframe||v.src||'');
+    const M=[['bilibili','bilibili.com'],['youtube','youtube.com'],['youku','youku.com'],
+             ['qq','v.qq.com'],['vimeo','vimeo.com']];
+    for(let i=0;i<M.length;i++){ if(u.indexOf(M[i][1])>-1) return M[i][0]; }
+    return v.iframe?'embed':'local';
+  },
+  siteName(id){ for(let i=0;i<this.SITES.length;i++) if(this.SITES[i][0]===id) return this.SITES[i][1];
+                return id||'视频'; },
+  kind(v){ return (v.iframe&&(!v.src||true))?'外链':'自托管'; },
+
+  render(){
+    const box=$('vd-list'); if(!box) return;
+    if(!this.arr.length){ box.innerHTML='<div class="empty">视频清单为空，点「＋ 新增视频」</div>';
+      $('vd-cnt').textContent='0 个'; return; }
+    $('vd-cnt').textContent=this.arr.length+' 个';
+    this.dirty=false; this.badge();
+    box.innerHTML=this.arr.map((v,i)=>{
+      const sid=this.siteOf(v), ext=!!v.iframe;
+      const ref=v.iframe||v.src||'';
+      return '<div class="li" style="cursor:pointer" onclick="Video._i='+i+'">'+
+        '<span class="badge num">'+(i+1)+'</span><div class="g">'+
+          '<div class="t">'+esc(v.title||'未命名')+'</div>'+
+          '<div class="s">'+esc(this.siteName(sid))+' · '+esc(ref.length>52?ref.slice(0,52)+'…':(ref||'—'))+
+            (v.duration?' · '+esc(v.duration):'')+(v.desc?' · 💬':'')+'</div></div>'+
+        '<div class="act"><span class="'+(ext?'tag-ext':'tag-loc')+'" title="'+
+          (ext?'外链：点封面加载平台播放器':'自托管：站内 video 播放')+'">'+(ext?'🔗':'📀')+'</span>'+
+          '<button class="mini" onclick="Video.up('+i+')">↑</button>'+
+          '<button class="mini" onclick="Video.edit('+i+')">改</button>'+
+          '<button class="mini d" onclick="Video.rm('+i+')">删</button></div></div>';
+    }).join('');
+  },
+
+  diag(){
+    const L=[],P=this.PATH(); const say=t=>L.push(t);
+    say('【视频诊断】'); say('配置路径: '+P);
+    API.file(P).then(f=>{
+      say('API读取 : ✅ 成功  size='+((f.content||'').length)+'  sha='+(f.sha||'(空)'));
+      const raw=(f.content||'').replace(/^\uFEFF/,'').trim();
+      say('前3字节 : '+[...raw.slice(0,3)].map(c=>c.charCodeAt(0).toString(16)).join(' '));
+      say('内容前160: '+JSON.stringify(raw.slice(0,160)));
+      try{ const o=JSON.parse(raw);
+        say('JSON解析: ✅ 成功  顶层='+(Array.isArray(o)?'array':typeof o));
+        let hit='',n=-1;
+        ['videos','list'].forEach(k=>{ if(!Array.isArray(o)&&Array.isArray(o[k])){hit=k;n=o[k].length;} });
+        if(Array.isArray(o)){hit='(顶层即数组)';n=o.length;}
+        say('数组定位: '+(hit?hit+' → '+n+' 个':'❌ 没找到 videos/list 数组'));
+        if(n>0&&hit&&hit!=='()'&&hit!=='(顶层即数组)') say('第一条  : '+JSON.stringify(o[hit][0]).slice(0,200));
+      }catch(e){ say('JSON解析: ❌ '+e.message); }
+      say('页面解析: '+this.arr.length+' 个  sha='+(this.sha||'(空)'));
+      say('C.paths : '+JSON.stringify(C.paths));
+      const msg=L.join('\n'); console.log(msg);
+      const b=$('vd-diag'); if(b){b.style.display='block';b.textContent=msg;} else alert(msg);
+    }).catch(e=>{ say('API读取 : ❌ '+e.status+' '+(e.message||''));
+      const msg=L.join('\n'); console.log(msg);
+      const b=$('vd-diag'); if(b){b.style.display='block';b.textContent=msg;} else alert(msg); });
+  },
+
+  add(){ this.arr.push({title:'新视频',desc:'',src:'',iframe:'',poster:'',duration:'',site:'local'});
+         this.render(); this.touch(); },
+  addExt(){
+    const u=(prompt('粘贴视频页 / embed 链接（B站、YouTube 等）：','https://player.bilibili.com/player.html?bvid=')||'').trim();
+    if(!u) return;
+    if(!/^https?:\/\//i.test(u)){ toast('请填完整 http(s) 链接','warn'); return; }
+    let host=''; try{ host=new URL(u).hostname.replace(/^www\./,''); }catch(e){}
+    this.arr.push({title:'新视频（外链）',desc:'',iframe:u,src:'',poster:'',duration:'',site:this.siteOf({iframe:u})});
+    this.render(); this.touch();
+    toast('已加外链视频（'+host+'），点「改」补全标题','ok');
+  },
+  up(i){ if(i>0){ const t=this.arr[i]; this.arr[i]=this.arr[i-1]; this.arr[i-1]=t;
+           this.render(); this.touch(); if(Video.AUTO_PUSH_ORDER) Video.save(true); } },
+  dn(i){ if(i<this.arr.length-1){ const t=this.arr[i]; this.arr[i]=this.arr[i+1]; this.arr[i+1]=t;
+           this.render(); this.touch(); if(Video.AUTO_PUSH_ORDER) Video.save(true); } },
+  AUTO_PUSH_ORDER:false,
+
+  rm(i){
+    const s0=this.arr[i]||{};
+    const nm=s0.title||('第'+(i+1)+'个');
+    confirmDo('删掉「'+nm+'」？\n\n⚠ 会直接提交到 GitHub，约 1 分钟后线上生效。',async()=>{
+      this.arr.splice(i,1); this.render();
+      await safe('删除视频',async()=>{
+        await this._freshSha();
+        await API.put(this.PATH(), JSON.stringify(this.arr,null,2),
+          'chore: 删除视频 '+nm, this.sha);
+        this.dirty=false; this.badge();
+        toast('已删除并提交，约 1 分钟生效','ok');
+        await this.load();
+      });
+    });
+  },
+
+  touch(){ this.dirty=true; this.badge(); },
+  badge(){
+    const b=$('vd-cnt'); if(!b) return;
+    if(b.dataset.raw===undefined||b.dataset.raw==='') b.dataset.raw=b.textContent.replace(/\s*●\s*未保存/,'').trim();
+    b.textContent = this.dirty ? (b.dataset.raw+' ● 未保存') : b.dataset.raw;
+  },
+
+  edit(i){
+    const s=this.arr[i]||{};
+    const mode=s.iframe?'iframe':'local';
+    const h='<div class="fld"><label>视频类型</label>'+
+      '<select class="inp" id="v-m" onchange="Video.onModeChange()">'+
+        '<option value="iframe"'+(mode==='iframe'?' selected':'')+'>🔗 外链（B站/YouTube，不占仓库）</option>'+
+        '<option value="local"'+(mode==='local'?' selected':'')+'>📀 自托管（仓库内 mp4，建议&lt;20MB）</option>'+
+      '</select>'+
+      '<div class="hint" style="margin:4px 0 0" id="v-m-hint">'+
+        (mode==='iframe'?'外链：填 embed/player 地址，点封面才加载播放器':'自托管：站内 video 播放，文件走媒体库传到 assets/video')+
+      '</div></div>'+
+      '<div class="fld"><label>标题</label><input class="inp" id="v-t" value="'+esc(s.title||'')+'"></div>'+
+      '<div class="fld"><label id="v-u-lab">'+(mode==='iframe'?'iframe 地址':'视频文件路径')+'</label>'+
+        '<input class="inp" id="v-u" value="'+esc(s.iframe||s.src||'')+'" placeholder="'+
+        (mode==='iframe'?'https://player.bilibili.com/player.html?bvid=xxx':'assets/video/xxx.mp4')+'"></div>'+
+      '<div class="fld"><label>封面图（可选）</label><input class="inp" id="v-p" value="'+esc(s.poster||'')+'" placeholder="assets/img/cover.jpg"></div>'+
+      '<div class="fld"><label>时长（可选）</label><input class="inp" id="v-dur" value="'+esc(s.duration||'')+'" placeholder="12:30"></div>'+
+      '<div class="fld"><label>来源标识（可选，留空自动识别）</label>'+
+        '<select class="inp" id="v-site">'+
+        this.SITES.map(x=>'<option value="'+x[0]+'"'+((s.site||this.siteOf(s))===x[0]?' selected':'')+'>'+x[1]+'</option>').join('')+
+        '</select></div>'+
+      '<div class="fld"><label>简介（可选）</label><input class="inp" id="v-desc" value="'+esc(s.desc||'')+'"></div>'+
+      '<button class="btn pri" onclick="Video.saveEdit('+i+')">保存</button>';
+    $('dlg-t').textContent='编辑视频'; $('dlg-b').innerHTML=h; $('mask').classList.add('on');
+    this.onModeChange();
+  },
+
+  onModeChange(){
+    const m=$('v-m')?$('v-m').value:'local';
+    const ex=(m==='iframe');
+    const u=$('v-u'),lab=$('v-u-lab'),hint=$('v-m-hint');
+    if(lab) lab.textContent=ex?'iframe 地址':'视频文件路径';
+    if(u) u.placeholder=ex?'https://player.bilibili.com/player.html?bvid=xxx':'assets/video/xxx.mp4';
+    if(hint) hint.textContent=ex?'外链：填 embed/player 地址，点封面才加载播放器':'自托管：站内 video 播放，文件走媒体库传到 assets/video';
+    if(u){ const v=u.value.trim();
+      if(ex && v && !this.isExt(v)) u.dataset.bk=v;
+      if(!ex && this.isExt(v)){ u.value=(u.dataset.bk&&!this.isExt(u.dataset.bk))?u.dataset.bk:''; }
+      else if(ex && !v && u.dataset.bk && !this.isExt(u.dataset.bk)){ u.value=u.dataset.bk; }
+    }
+  },
+
+  saveEdit(i){
+    const t=$('v-t').value.trim();
+    const u=$('v-u').value.trim();
+    const mode=$('v-m')?$('v-m').value:'local';
+    const o=Object.assign({},this.arr[i],{
+      title:t, desc:($('v-desc')?$('v-desc').value.trim():''),
+      poster:($('v-p')?$('v-p').value.trim():''),
+      duration:($('v-dur')?$('v-dur').value.trim():''),
+      site:($('v-site')?$('v-site').value.trim():'')
+    });
+    if(mode==='iframe'){ o.iframe=u; delete o.src; if(!o.site) o.site=this.siteOf({iframe:u}); }
+    else{ o.src=u; delete o.iframe; if(!o.site) o.site='local'; }
+    this.arr[i]=o;
+    $('mask').classList.remove('on'); this.render(); this.touch();
+    const nm=o.title||('第'+(i+1)+'个');
+    return safe('保存视频',async()=>{
+      await this._freshSha();
+      await API.put(this.PATH(), JSON.stringify(this.arr,null,2),
+        'chore: 编辑视频 '+nm, this.sha);
+      this.dirty=false; this.badge();
+      toast('已保存并提交，约 1 分钟生效','ok');
+      await this.load();
+    });
+  },
+
+  save(silent){
+    const run=async()=>{
+      await safe('保存视频清单',async()=>{
+        await this._freshSha();
+        await API.put(this.PATH(),JSON.stringify(this.arr,null,2),
+          'chore: 更新视频清单',this.sha);
+        this.dirty=false; this.badge();
+        if(!silent) toast('已提交，约 1 分钟生效','ok');
+        await this.load();
+      });
+    };
+    if(silent) return run();
+    confirmDo('保存视频清单到 '+this.PATH()+' ？',run);
+  }
+};
+window.Video=Video;
 
 /* =============================================================
    §12  面板：媒体库（上传 / 中文改名 / 删除）
