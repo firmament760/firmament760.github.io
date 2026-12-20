@@ -1566,7 +1566,12 @@ const Photo={
       files=(window.Media&&Media.all)||[];
     }catch(e){ toast('媒体库读取失败：'+e.message,'bad'); return; }
     const isImg=(n)=> (window.Media&&Media.isImg) ? Media.isImg(n) : /\.(jpe?g|png|gif|webp|avif|svg|bmp)$/i.test(n||'');
-    const cand=[...new Set(files.filter(f=>isImg(f.name)).map(f=>String(f.path||'').replace(/^\.?\//,'')))];
+    if(!Array.isArray(files)) files=[];
+    const _seen={}, cand=[];
+    files.forEach(function(f){
+      const nm=String((f&&f.name)||''), p=String((f&&f.path)||nm||'').replace(/^\.?\//,'');
+      if(p && isImg(nm||p) && !_seen[p]){ _seen[p]=1; cand.push(p); }
+    });
     if(!cand.length){
       if(confirm('媒体库里还没有图片。\n\n去「媒体库」上传一张？点「确定」跳转。')){
         const t=document.querySelector('[data-t="media"]'); if(t) t.click();
@@ -1591,7 +1596,11 @@ const Photo={
       if(tx) tx.value.split(/\n+/).map(x=>x.trim()).filter(Boolean).forEach(v=>out.push(v));
       if(!out.length){ toast('还没选图片','warn'); return; }
       let n=0;
-      [...new Set(out)].forEach(v=>{ if(!this.arr.some(x=>x.src===v)){ this.arr.push({src:v,cap:'',alt:''}); n++; } });
+      const _s={};
+      out.forEach(function(v){
+        if(_s[v]||this.arr.some(function(x){return x.src===v;})) return;
+        _s[v]=1; this.arr.push({src:v,cap:'',alt:''}); n++;
+      },this);
       this.render(); this.touch();
       $('mask').classList.remove('on');
       toast('已加入 '+n+' 张，记得点「💾 保存清单」','ok');
