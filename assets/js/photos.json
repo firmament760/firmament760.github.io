@@ -1,6 +1,15 @@
 {
-  "_comment": "相册图片清单。把图片放进 assets/img/，在这里登记即可，顺序即展示顺序。",
   "photos": [
-    { "src": "assets/img/photo-1.svg", "cap": "傍晚六点半，云在烧", "alt": "黄昏时分的云层" }
-  ]
+    {
+      "src": "assets/img/photo-1.svg",
+      "cap": "傍晚六点半，云在烧",
+      "alt": "黄昏时分的云层"
+    },
+    {
+      "src": "assets/img/_20261121183214_114_441.jpg",
+      "cap": "测试图片示例图片",
+      "alt": "999"
+    }
+  ],
+  "_comment": "相册图片清单。把图片放进 assets/img/，在这里登记即可，顺序即展示顺序。"
 }
