@@ -618,6 +618,7 @@ const C = {
    §02  工具函数
    ============================================================= */
 const $  = id => document.getElementById(id);
+const diagSha = p => API.diag(p);   /* ★ 控制台直接用 diagSha('assets/js/playlist.json') */
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 const b64u = s => btoa(unescape(encodeURIComponent(s)));           // UTF-8 → base64
 const dB64 = s => decodeURIComponent(escape(atob((s||'').replace(/\n/g,''))));
@@ -687,61 +688,89 @@ async function gh(path,opt){
 const API={
   me      :()=>gh('/user'),
   rate    :()=>gh('/rate_limit'),
-  /* 读文件：返回 {content, sha} */
+  /* ===========================================================
+     SHA 中央缓存：按路径分别存，杜绝「拿公告的 sha 去提交歌单」
+     旧版只有 Ann.sha / Music.sha，且 diagSha 写死 announce.json，
+     跨模块串用 -> 提交必给 422。现在统一走 SHA[path]。
+     =========================================================== */
+  SHA:Object.create(null),
+  shaGet(p){ return API.SHA[p] || null; },
+  shaSet(p,x){ if(p&&x) API.SHA[p]=x; },
+  shaDrop(p){ if(p) delete API.SHA[p]; },
+  /* 强制重读线上最新 sha（提交前调用，&_= 破缓存） */
+  async shaRefresh(p){
+    const url='/repos/'+C.owner+'/'+C.repo+'/contents/'+p;
+    try{
+      const j=await gh(url+'?ref='+C.branch+'&_='+Date.now());
+      API.shaSet(p, j.sha||null);
+      return j.sha||null;
+    }catch(e){ if(e.status!==404&&e.status!==409) throw e; API.shaDrop(p); return null; }
+  },
+
+  /* 读文件：返回 {content, sha}，顺带写入中央缓存 */
   async file(p){
-    const j=await gh('/repos/'+C.owner+'/'+C.repo+'/contents/'+p+'?ref='+C.branch);
+    const j=await gh('/repos/'+C.owner+'/'+C.repo+'/contents/'+p+'?ref='+C.branch+'&_='+Date.now());
+    API.shaSet(p, j.sha||null);
     return {content:dB64(j.content), sha:j.sha, raw:j};
   },
-  /* 写文件：sha 传 null 为新建 */
+
+  /* 写文件：sha 参数保留兼容，但内部一律以「刚读到的线上值」为准。
+     ★ 3 次退避重试，专治 GitHub blob sha 在 PUT 后不立刻同步。 */
   async put(p,content,msg,sha){
     const url='/repos/'+C.owner+'/'+C.repo+'/contents/'+p;
-    /* 健壮写入：
-       1) 调用方没给 sha → 自动补取
-       2) 给了 sha 但已过时（上一次提交刚改过文件）→ 409/422 后强制重新取一次再试
-       GitHub 的 blob sha 在 PUT 后不会立刻同步，紧跟的第二次提交常拿到旧 sha */
-    if(!sha){
-      try{ const j=await gh(url+'?ref='+C.branch); sha=j.sha||null; }
-      catch(e){ if(e.status!==404&&e.status!==409) throw e; }
-    }
+    let cur=null;
+    try{ cur = await API.shaRefresh(p); }
+    catch(e){ if(e.status!==404&&e.status!==409) throw e; }
+    if(cur===null && sha && /^[0-9a-f]{40}$/i.test(String(sha))) cur = sha;
     const b={message:msg,content:b64u(content),branch:C.branch};
-    if(sha) b.sha=sha;
-    try{
-      return await gh(url,{method:'PUT',
-        headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
-    }catch(e){
-      /* 命中 sha 不匹配 → 丢弃本地旧 sha，取线上最新的重试一次 */
-      const m0=e.message||'';
-      const isSha=/\bsha\b/i.test(m0)||/does not match/i.test(m0)||/wasn't supplied/i.test(m0)||/missing.*sha/i.test(m0);
-      if(isSha){
-        try{
-          const j=await gh(url+'?ref='+C.branch+'&_='+Date.now());
-          const nb={message:msg,content:b64u(content),branch:C.branch};
-          if(j.sha) nb.sha=j.sha;
-          const r=await gh(url,{method:'PUT',
-            headers:{'Content-Type':'application/json'},body:JSON.stringify(nb)});
-          toast('本地记录已过期，已用最新版本重新提交','ok');
-          return r;
-        }catch(e2){ /* 重试也失败就走下面的详细报错 */ }
+    if(cur) b.sha=cur;
+
+    let lastErr=null;
+    for(let attempt=0; attempt<3; attempt++){
+      try{
+        const r = await gh(url,{method:'PUT',
+          headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
+        if(attempt>0) toast('本地记录已过期，已用最新版本重新提交','ok');
+        try{ if(r && r.content && r.content.sha) API.shaSet(p, r.content.sha);
+             else await API.shaRefresh(p); }catch(_){ API.shaDrop(p); }
+        return r;
+      }catch(e){
+        lastErr=e;
+        const m0=e.message||'';
+        const isSha=/sha/i.test(m0)||/does not match/i.test(m0)||
+                    /wasn't supplied/i.test(m0)||/missing.*sha/i.test(m0);
+        if(!isSha || attempt===2) break;
+        await new Promise(fn=>setTimeout(fn, 400*(attempt+1)));
+        try{ const j=await gh(url+'?ref='+C.branch+'&_='+Date.now());
+             b.sha = j.sha || undefined;
+             if(j.sha) API.shaSet(p, j.sha);
+        }catch(_){ b.sha=undefined; }
       }
-      if(isSha){
-        let cur='unknown';
-        try{ const j=await gh(url+'?ref='+C.branch); cur=j.sha||'none'; }catch(_){ cur='读取失败'; }
-        let head='unknown';
-        try{ const r=await gh('/repos/'+C.owner+'/'+C.repo+'/git/refs/heads/'+C.branch); head=r.object.sha; }catch(_){}
-        throw new Error('提交被拒\n原因: 本地记录的 sha 与线上不一致（多半是刚提交过，本地记录过期）\n路径: '+p+'\n分支: '+C.branch+'\n本地sha: '+(sha||'(空)')+'\n线上sha: '+cur+'\n分支HEAD: '+head+'\n\n排查：1) Token 是否 classic 且勾选 repo；2) 分支名是否正确；3) 控制台跑 diagSha()');
-      }
-      throw e;
     }
+    const e=lastErr||new Error('提交失败');
+    const m0=e.message||'';
+    if(/sha/i.test(m0)||/does not match/i.test(m0)){
+      let cur2='unknown';
+      try{ const j=await gh(url+'?ref='+C.branch+'&_='+Date.now()); cur2=j.sha||'none'; }catch(_){}
+      let head='unknown';
+      try{ const r=await gh('/repos/'+C.owner+'/'+C.repo+'/git/refs/heads/'+C.branch); head=r.object.sha; }catch(_){}
+      throw new Error('提交被拒（已自动重试 3 次）\n路径: '+p+'\n分支: '+C.branch+
+        '\n线上sha: '+cur2+'\n分支HEAD: '+head+
+        '\n\n多半是 Token 权限不足（细粒度 Token 需 Contents 读写）或文件正被同时改动。'+
+        '\n控制台可跑 diagSha("'+p+'") 复查。');
+    }
+    throw e;
   },
   /* 诊断：对比本地缓存 sha 与线上真实 sha */
   async diag(p){
-    p=p||C.paths.announce;
+    p=p||C.paths.announce;                       /* ★ 现在真的接参数了 */
     const url='/repos/'+C.owner+'/'+C.repo+'/contents/'+p;
     let local='(未取)', online='(读取失败)', size='-', head='-';
-    try{ local=Ann.sha||'(空)'; }catch(e){}
+    try{ local=API.shaGet(p)||Ann.sha||Music.sha||'(空)'; }catch(e){}   /* ★ 按路径读缓存 */
     try{ const j=await gh(url+'?ref='+C.branch); online=j.sha||'(无)'; size=(j.size!=null?j.size+'B':'-'); }catch(e){ online='HTTP '+e.status+' '+e.message; }
     try{ const r=await gh('/repos/'+C.owner+'/'+C.repo+'/git/refs/heads/'+C.branch); head=r.object.sha; }catch(e){ head='HTTP '+e.status; }
     console.log('%c[诊断] '+p,'color:#0cf;font-weight:bold');
+    console.log('  缓存键     :', 'API.SHA["'+p+'"]');
     console.log('  分支        :', C.branch, ' HEAD =', head);
     console.log('  本地缓存 sha:', local);
     console.log('  线上真实 sha:', online, ' 大小:', size);
@@ -750,9 +779,14 @@ const API={
     return {local,online,head};
   },
   async del(p,msg,sha){
+    /* ★ 删除同样可能撞陈旧 sha：没给就重读，给了也优先用线上最新 */
+    let s2 = sha;
+    try{ const j=await gh('/repos/'+C.owner+'/'+C.repo+'/contents/'+p+
+                         '?ref='+C.branch+'&_='+Date.now()); s2=j.sha||s2; }catch(e){}
+    API.shaDrop(p);
     return gh('/repos/'+C.owner+'/'+C.repo+'/contents/'+p,{method:'DELETE',
       headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({message:msg,sha:sha,branch:C.branch})});
+      body:JSON.stringify({message:msg,sha:s2,branch:C.branch})});
   },
   list   :p=>gh('/repos/'+C.owner+'/'+C.repo+'/contents/'+p+'?ref='+C.branch),
   commits:()=>gh('/repos/'+C.owner+'/'+C.repo+'/commits?sha='+C.branch+'&per_page=30'),
@@ -921,7 +955,7 @@ const Ann={
   async load(){
     try{
       const f=await API.file(C.paths.announce);
-      this.sha=f.sha;
+      this.sha=f.sha; API.shaSet(C.paths.announce, f.sha);   /* ★ 同步进中央缓存 */
       let j={}; try{ j=JSON.parse(f.content); }catch(e){ j={title:'',content:f.content}; }
       $('a-t').value=j.title||'';
       $('a-c').value=j.content||'';
@@ -1013,6 +1047,7 @@ const Music={
   async load(){
     try{
       const f=await API.file(C.paths.playlist); this.sha=f.sha;
+      API.shaSet(C.paths.playlist, f.sha);                    /* ★ 同步进中央缓存 */
       let raw=f.content||'';
       raw=raw.replace(/^\uFEFF/,'').replace(/^[\s\uFEFF\u200B-\u200D\u00A0]+/,'').trim();
       this.lastRaw=raw;
