@@ -1,8 +1,10 @@
 /* =========================================================
  *  video.js —— 视频板块渲染器（外链 iframe + 自托管 video）
  *  不依赖 app.js / core.js，独立运行
- *  依赖：window.__VIDEO_LIST__（build.js 注入）
- *        window.__VIDEO_CFG__ （可选，site.config.js 的 video 块）
+ *  数据来源（按优先级自动探测）：
+ *    1. window.__VIDEO_LIST__   （build.js 内联注入，dist 页）
+ *    2. window.VIDEOS           （assets/js/videos-data.js）
+ *    3. #videoList 的 data-videos 属性（兜底，不会被模板剥掉）
  *  类名对应 assets/css/video.css
  * ========================================================= */
 (function (w, d) {
@@ -19,6 +21,7 @@
     return '<svg class="' + (cls || '') + '" aria-hidden="true"><use href="' + BASE +
       'assets/icons/sprite.svg#i-' + name + '"></use></svg>';
   };
+
   /* 站点识别：显式 site 优先，其次从 iframe 域名猜 */
   var SITE_MAP = [
     { id: 'bilibili', key: 'bilibili.com', name: '哔哩哔哩' },
@@ -40,6 +43,15 @@
     return { local: '自托管', embed: '外链' }[id] || id || '视频';
   }
 
+  /* 地址补全：videos.json 里只写文件名时，自动补 assets/video/ */
+  function fullSrc(s) {
+    var u = String(s || '').trim();
+    if (!u) return '';
+    if (/^(https?:)?\/\//i.test(u) || u.charAt(0) === '/' || u.indexOf('data:') === 0) return u;
+    if (u.indexOf('assets/') === 0) return BASE + u;
+    return BASE + 'assets/video/' + u;
+  }
+
   /* ---------- 主对象 ---------- */
   var Video = {
     all: [],
@@ -48,11 +60,42 @@
     filter: 'all',
     inited: false,
 
-    cfg: function () { return w.__VIDEO_CFG__ || {}; },
+    cfg: function () { return w.__VIDEO_CFG__ || w.VIDEO_CFG || {}; },
+
+    /* ★ 三路取数据，任一有值就用 */
     list: function () {
       if (this.all.length) return this.all;
-      var l = w.__VIDEO_LIST__ || w.VIDEOS || [];
-      return Array.isArray(l) ? l : (l.videos || l.list || []);
+      var sources = [w.__VIDEO_LIST__, w.VIDEOS, null];
+      for (var i = 0; i < sources.length; i++) {
+        var l = sources[i];
+        if (Array.isArray(l) && l.length) return this.norm(l);
+        if (l && typeof l === 'object') {
+          var a = l.videos || l.list || l.items;
+          if (Array.isArray(a) && a.length) return this.norm(a);
+        }
+      }
+      /* 兜底：从容器 data-videos 读 */
+      var box = d.getElementById('videoList');
+      if (box && box.getAttribute('data-videos')) {
+        try {
+          var arr = JSON.parse(box.getAttribute('data-videos'));
+          if (Array.isArray(arr)) return this.norm(arr);
+        } catch (e) { /* ignore */ }
+      }
+      return [];
+    },
+
+    /* 规范化：补 src 路径、补标题 */
+    norm: function (arr) {
+      return arr.map(function (v, i) {
+        if (typeof v === 'string') return { title: '视频 ' + (i + 1), src: fullSrc(v) };
+        var o = {};
+        for (var k in v) if (Object.prototype.hasOwnProperty.call(v, k)) o[k] = v[k];
+        if (o.src) o.src = fullSrc(o.src);
+        if (o.poster) o.poster = fullSrc(o.poster);
+        if (!o.title) o.title = '视频 ' + (i + 1);
+        return o;
+      });
     },
 
     init: function () {
@@ -82,12 +125,12 @@
 
     /* 单张卡片 */
     card: function (v) {
-      var isIframe = !!v.iframe && (!v.src || this.cfg().preferIframe !== false);
+      var isIframe = !!v.iframe && !v.src;
       var sid = siteOf(v);
       var thumb = '';
 
       if (isIframe) {
-        /* ★ 外链：先不设 src，点播放键才加载（省流量） */
+        /* 外链：先不设 src，点播放键才加载（省流量） */
         thumb =
           '<div class="video-thumb" data-video="iframe" data-src="' + esc(v.iframe) + '">' +
             (v.poster
@@ -96,7 +139,7 @@
             '<div class="video-play">' + icon('play') + '</div>' +
           '</div>';
       } else {
-        /* ★ 自托管：原生 controls，不显示自定义播放键 */
+        /* 自托管：原生 controls，不显示自定义播放键 */
         thumb =
           '<div class="video-thumb" data-video="video">' +
             '<video src="' + esc(v.src) + '" ' + (v.poster ? 'poster="' + esc(v.poster) + '" ' : '') +
@@ -132,11 +175,7 @@
         return;
       }
 
-      var list = this.filter === 'all'
-        ? all
-        : all.filter(function (v) { return siteOf(v) === self_filter; }.bind({ f: this.filter }));
-
-      /* 上面 bind 写法兼容旧引擎，等价于此 */
+      var list = all;
       if (this.filter !== 'all') {
         var f = this.filter;
         list = all.filter(function (v) { return siteOf(v) === f; });
@@ -161,7 +200,7 @@
       if (c) c.textContent = n === total ? ('共 ' + total + ' 个') : (n + ' / ' + total + ' 个');
     },
 
-    /* ★ iframe 懒加载：点播放键才把 data-src 赋给 src */
+    /* iframe 懒加载：点播放键才把 data-src 赋给 src */
     lazy: function () {
       var nodes = d.querySelectorAll('.video-thumb[data-video="iframe"]');
       Array.prototype.forEach.call(nodes, function (t) {
@@ -197,7 +236,7 @@
     }
   });
 
-  /* 文章内短代码：<div class="video-inline" data-video-src="..." data-video-title="..."></div> */
+  /* 文章内短代码 */
   function renderInline() {
     var ns = d.querySelectorAll('.video-inline[data-video-src]');
     Array.prototype.forEach.call(ns, function (n) {
@@ -213,10 +252,20 @@
     });
   }
 
-  /* 启动 */
+  /* 启动：数据晚到也兜得住 */
   function boot() {
     Video.init();
     renderInline();
+    /* videos-data.js 若比 video.js 晚执行，再补一次 */
+    if (!Video.all.length) {
+      var n = 0;
+      var t = setInterval(function () {
+        n++;
+        var l = Video.list();
+        if (l.length) { Video.all = l; Video.render(); clearInterval(t); }
+        else if (n > 20) clearInterval(t);
+      }, 150);
+    }
   }
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', boot);
   else boot();
