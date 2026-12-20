@@ -1459,6 +1459,8 @@ const Photo={
     }catch(e){ if(!/404|not found/i.test(e.message||'')) console.warn('[Photo]',e); }
     this.rawFmt='obj'; this.arr=[]; this.sha=null; this.dirty=false; this.render();
   },
+  render(){ return this.list(); },
+
   edit(i){
     /* i<0 或越界 = 新增模式 */
     const isNew=(i<0||i>=this.arr.length);
