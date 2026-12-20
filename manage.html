@@ -852,10 +852,10 @@ const API={
   async del(p,msg,sha){
     /* ★ 删除同样可能撞陈旧 sha：没给就重读，给了也优先用线上最新 */
     let s2 = sha;
-    try{ const j=await gh('/repos/'+C.owner+'/'+C.repo+'/contents/'+p+
+    try{ const j=await gh('/repos/'+C.owner+'/'+C.repo+'/contents/'+encPath(p)+
                          '?ref='+C.branch+'&_='+Date.now()); s2=j.sha||s2; }catch(e){}
     API.shaDrop(p);
-    return gh('/repos/'+C.owner+'/'+C.repo+'/contents/'+p,{method:'DELETE',
+    return gh('/repos/'+C.owner+'/'+C.repo+'/contents/'+encPath(p),{method:'DELETE',
       headers:{'Content-Type':'application/json'},
       body:JSON.stringify({message:msg,sha:s2,branch:C.branch})});
   },
