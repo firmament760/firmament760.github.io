@@ -1459,7 +1459,13 @@ const Photo={
     }catch(e){ if(!/404|not found/i.test(e.message||'')) console.warn('[Photo]',e); }
     this.rawFmt='obj'; this.arr=[]; this.sha=null; this.dirty=false; this.render();
   },
-  render(){ return this.list(); },
+  render(){
+  const b=$('ph-list')||$('photosList'); if(!b) return;
+  if(!this.arr.length){ b.innerHTML='<div class="empty">还没有照片，点「＋ 新增照片」或「🖼 从媒体库选图」</div>'; }
+  else b.innerHTML=this.arr.map((p,i)=>this.row(p,i)).join('');
+  const c=$('ph-cnt')||$('photosCount'); if(c) c.textContent=this.arr.length+' 张';
+  this.bindOps&&this.bindOps(b);
+ },
 
   edit(i){
     /* i<0 或越界 = 新增模式 */
