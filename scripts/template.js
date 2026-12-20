@@ -8,15 +8,19 @@ const ICONS = (depth) => `
   <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></symbol>
   <symbol id="i-arrow-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V5"/><path d="m5.5 11.5 6.5-6.5 6.5 6.5"/></symbol>
   <symbol id="i-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  /* ===== ★ 视频相关图标（供 core.js 导航 / 视频页 / 备用） ===== */
+  <symbol id="i-video" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5.5" width="13" height="13" rx="2.5"/><path d="m15.5 10 5-2.6v8.9l-5-2.6z"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.2v13.6a1 1 0 0 0 1.5.87l11-6.8a1 1 0 0 0 0-1.74l-11-6.8A1 1 0 0 0 8 5.2Z"/></symbol>
+  <symbol id="i-film" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></symbol>
 </svg>`;
 
 /**
  * @param {object} o
  * @param {string} o.title    页面标题
- * @param {string} o.desc     meta description
- * @param {string} o.body     主体 HTML
+ * @param {string} o.desc      meta description
+ * @param {string} o.body      主体 HTML
  * @param {number} o.depth    相对根目录层级（0 = 根目录）
- * @param {string} o.attrs    body 额外属性（如 data-slug）
+ * @param {string} o.attrs     body 额外属性（如 data-slug）
  * @param {string} o.extraHead 额外 head 内容
  */
 function page(o) {
@@ -25,19 +29,6 @@ function page(o) {
   const title = o.title ? `${o.title} · ${cfg.title}` : `${cfg.title} · ${cfg.subtitle}`;
   const desc = o.desc || cfg.description;
   const url = o.canonical ? base + o.canonical : '';
-
-  // ★ 左上角 Logo：有配置显示图片，无配置回退到原来的"天"字图标
-  const headerLogo = (cfg.brand && cfg.brand.logo)
-    ? `<img src="${base}${cfg.brand.logo}" alt="${cfg.brand.logoAlt || cfg.title}" style="height:${cfg.brand.logoHeight || 28}px;width:auto;border-radius:50%;vertical-align:middle">`
-    : `<span class="brand-logo">${cfg.title.slice(0, 1)}</span>`;
-
-  // ★ 页脚 Logo HTML（保留你原来的逻辑）
-  const footerLogoHTML = (cfg.footer.showLogo && cfg.brand && cfg.brand.logo)
-    ? `<a class="footer-logo" href="${base}index.html" aria-label="${(cfg.brand.logoAlt || cfg.title) + ' 首页'}">
-         <img src="${base}${cfg.brand.logo}" alt="${cfg.brand.logoAlt || cfg.title}"
-              style="height:${cfg.brand.logoHeight || 28}px;width:auto;vertical-align:middle">
-       </a>`
-    : `<span>${cfg.title}</span>`;
 
   return `<!DOCTYPE html>
 <html lang="${cfg.lang}" data-theme="light">
@@ -60,7 +51,6 @@ ${o.ogImage ? `<meta property="og:image" content="${o.ogImage}">` : ''}
 <link rel="stylesheet" href="${base}assets/css/style.css">
 <link rel="stylesheet" href="${base}assets/css/highlight-theme.css">
 <link rel="preload" href="${base}assets/js/site-data.js" as="script">
-<link rel="preload" href="${base}assets/js/posts-data.js" as="script">
 </head>
 <body${o.attrs ? ' ' + o.attrs : ''} data-level="${d}">
 <a class="skip-link" href="#main" style="position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden"></a>
@@ -69,7 +59,7 @@ ${o.ogImage ? `<meta property="og:image" content="${o.ogImage}">` : ''}
 <header class="header" id="header">
   <div class="wrap header-inner">
     <a class="brand" href="${base}index.html" aria-label="${cfg.title} 首页">
-      ${headerLogo}
+      <span class="brand-logo">${cfg.title.slice(0, 1)}</span>
       <span class="brand-text">
         <span class="brand-name" data-site-title>${cfg.title}</span>
         <span class="brand-sub">${cfg.subtitle}</span>
@@ -110,7 +100,7 @@ ${o.body}
 <!-- ===== 页脚 ===== -->
 <footer class="footer">
   <div class="wrap footer-inner">
-    <div class="footer-brand" id="footerBrand">${footerLogoHTML}</div>
+    <div class="footer-brand" id="footerBrand">${cfg.title}</div>
     <div class="footer-note" id="footerNote">${cfg.footer.note}</div>
     <div class="footer-links" id="footerLinks"></div>
     <div class="footer-links">
@@ -118,6 +108,8 @@ ${o.body}
       <a href="${base}archives.html">归档</a>
       <a href="${base}tags.html">标签</a>
       <a href="${base}music.html">音乐</a>
+      <a href="${base}music.html">音乐</a>
+      <a href="${base}video.html">视频</a>
       <a href="${base}gallery.html">相册</a>
       <a href="${base}about.html">关于</a>
     </div>
@@ -130,8 +122,9 @@ ${o.body}
 
 <script>window.SITE_BASE=${JSON.stringify(base)};</script>
 <script src="${base}assets/js/site-data.js"></script>
-<script src="${base}assets/js/posts-data.js"></script>
-<script src="${base}assets/js/photos-data.js"></script>
+<script src="${base}assets/js/admin-config-data.js"></script>
+<script src="${base}assets/js/admin-source-data.js"></script>
+<script src="${base}assets/js/admin.js"></script>
 <script src="${base}assets/js/marked.min.js"></script>
 <script src="${base}assets/js/highlight.min.js"></script>
 <script src="${base}assets/js/core.js"></script>
@@ -181,4 +174,4 @@ const pageHead = (base, o) => `
   </div>
 </section>`;
 
-module.exports = { page, hero, pageHead, cfg };
+module.exports = { page, hero, pageHead, cfg, ICONS };
