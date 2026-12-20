@@ -518,12 +518,13 @@ textarea.inp{resize:vertical;min-height:60px;line-height:1.6}
         </div>
         <div class="card">
           <div class="ct">🗂 文件管理 <span class="tag" id="m-cnt"></span></div>
-          <p class="hint">递归扫描整个目录，<b>以前上传的老图片也能改名字、移动、删除</b>。</p>
+          <p class="hint">递归扫描整个目录，<b>以前上传的老图片也能改名字、移动、删除</b>。选「assets（全部）」时会跳过 music / video 目录（文件大、数量多）。</p>
           <div class="row" style="margin-bottom:8px;flex-wrap:wrap;gap:6px">
             <select class="inp" id="m-scan" onchange="Media.load()" style="max-width:170px">
               <option value="assets/img">assets/img</option>
               <option value="assets/images">assets/images</option>
               <option value="assets/music">assets/music</option>
+              <option value="assets/video">assets/video</option>
               <option value="assets">assets（全部）</option>
             </select>
             <input class="inp" id="m-q" placeholder="搜索文件名…" oninput="Media.render()"
@@ -1955,7 +1956,7 @@ const Media={
       const dir=($('m-scan')||{}).value||'assets/img';
       let files=await this.walk(dir,[],0);
       /* 扫描范围是 assets 根时，排除音乐目录避免列表过长 */
-      if(dir==='assets') files=files.filter(f=>!/^assets\/music\//i.test(f.path));
+      if(dir==='assets') files=files.filter(f=>!/^assets\/(music|video)\//i.test(f.path));
       this.all=files.map(f=>Object.assign({},f,{
         name:f.name||f.path.split('/').pop(),
         ext:(f.name||'').split('.').pop().toLowerCase()
