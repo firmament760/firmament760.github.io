@@ -2,7 +2,7 @@
 /* =========================================================
  *  build.js —— 把 posts/*.md 编译成纯静态站点
  *  产物：
- *    index.html / archives.html / tags.html / music.html / gallery.html / tools.html / about.html / 404.html
+ *    index.html / archives.html / tags.html / music.html / video.html / gallery.html / tools.html / about.html / 404.html
  *    post/*.html
  *    assets/js/posts-data.js  文章数据（前端渲染）
  *    assets/js/site-data.js   配置注入
@@ -169,6 +169,34 @@ function buildMusicPage(posts) {
   return tpl.page({ title: '音乐', depth: 0, canonical: 'music.html', body });
 }
 
+/* ========== ★★★ 视频页：读 videos.json 注入 ★★★ ========== */
+function buildVideoPage() {
+  let videos = [];
+  try {
+    const raw = fs.readFileSync(path.join(ROOT, 'assets/js/videos.json'), 'utf8');
+    const parsed = JSON.parse(raw);
+    // 兼容：纯数组 / {videos:[]} / {list:[]}
+    videos = Array.isArray(parsed) ? parsed : (parsed.videos || parsed.list || []);
+    log('已加载视频清单：' + videos.length + ' 条');
+  } catch (e) {
+    warn('读取 videos.json 失败：' + e.message + '（视频页会是空的）');
+  }
+  const vcfg = (cfg && cfg.video) ? cfg.video : {};
+  const body = `
+  ${tpl.pageHead('', { crumb: '视频', title: '视频', desc: '一些看过很多遍的片子。外链与自托管都行，iframe 点封面才加载。' })}
+  <section class="section" style="padding-top:2rem">
+    <div class="wrap">
+      <div class="video-bar" id="videoBar"></div>
+      <div class="video-grid" id="videoList"></div>
+      <div class="video-more" id="videoMore"></div>
+      <script>window.__VIDEO_LIST__ = ${JSON.stringify(videos)};
+              window.__VIDEO_CFG__  = ${JSON.stringify(vcfg)};</script>
+    </div>
+  </section>`;
+  return tpl.page({ title: '视频', depth: 0, canonical: 'video.html', body });
+}
+/* ========== ★★★ 视频页结束 ★★★ ========== */
+
 function buildGalleryPage() {
   const body = `
   ${tpl.pageHead('', { crumb: '相册', title: '相册', desc: '拍糊的、过曝的、偶然撞上的光。点开看大图。' })}
@@ -228,6 +256,7 @@ function buildAboutPage() {
         <li><b>评论</b>：giscus（GitHub Discussions），登录 GitHub 就能留言，数据存在你自己的仓库里。</li>
         <li><b>主题</b>：右上角可切深色「夜航」模式，会记住选择；也跟随系统偏好。</li>
         <li><b>音乐</b>：自托管音频播放器在页底，翻页不中断；正文用 <code>:::music 0</code> 就能插一首歌。</li>
+        <li><b>视频</b>：<a href="video.html">视频页</a>支持外链（B站/YouTube）与自托管 mp4；正文用 <code>:::video 0</code> 插一个。</li>
         <li><b>工具</b>：<a href="tools.html">实用工具</a>全是纯前端实现，不上传任何数据。</li>
         <li><b>搜索</b>：全站离线索引，Ctrl / ⌘ + K 唤起，不依赖任何搜索服务。</li>
         <li><b>订阅</b>：<a href="feed.xml">RSS</a> 随时可得。</li>
@@ -242,6 +271,7 @@ function buildAboutPage() {
           <tr><td>插入图片</td><td><code>![图注](assets/img/xxx.jpg)</code>，alt 会自动变成图注</td></tr>
           <tr><td>文章里插歌</td><td><code>:::music 0</code> 说明文字 <code>:::</code>（数字是 playlist.json 下标）</td></tr>
           <tr><td>插入歌单</td><td><code>:::playlist 深夜歌单</code> 换行 <code>0,2,4</code> 换行 <code>:::</code></td></tr>
+          <tr><td>文章里插视频</td><td><code>:::video 0</code> 说明文字 <code>:::</code>（数字是 videos.json 下标）</td></tr>
           <tr><td>本地预览</td><td><code>npm run dev</code></td></tr>
           <tr><td>发布</td><td><code>git add . &amp;&amp; git commit -m "post: xxx" &amp;&amp; git push</code></td></tr>
         </tbody>
@@ -266,7 +296,7 @@ function buildAboutPage() {
       </p>
     </div>
   </section>`;
-  return tpl.page({ title: '关于', depth: 0, canonical: 'about.html', body });
+  return tpl.page({ title: '关于', depth: 1, canonical: 'about.html', body, desc: '关于这里' });
 }
 
 function build404Page() {
@@ -329,6 +359,20 @@ window.SITE_CONFIG = ${JSON.stringify(cfg, null, 2)};
 `;
 }
 
+/* ========== ★★★ videosJS：兼容对象/数组两种格式（同 photosJS） ★★★ ========== */
+function videosJS() {
+  const p = path.join(ROOT, 'assets/js/videos.json');
+  if (!exists(p)) return `window.VIDEOS = [];\n`;
+  try {
+    const parsed = JSON.parse(fs.readFileSync(p, 'utf8'));
+    const list = Array.isArray(parsed) ? parsed : (parsed.videos || parsed.list || []);
+    return `/* 自动生成，来源 assets/js/videos.json */
+window.VIDEOS = ${JSON.stringify(list)};
+`;
+  } catch (e) { warn('读取 videos.json 失败：' + e.message); return `window.VIDEOS = [];\n`; }
+}
+/* ========== ★★★ 结束 ★★★ ========== */
+
 /* ========== ★★★ 核心修复：photosJS 兼容对象/数组两种格式 ★★★ ========== */
 function photosJS() {
   const p = path.join(ROOT, 'assets/js/photos.json');
@@ -380,8 +424,8 @@ ${items}
 }
 function sitemap(posts) {
   const site = cfg.siteUrl.replace(/\/$/, '');
-  /* ★ 改动：pages 里加了 tools.html */
-  const pages = ['index.html', 'archives.html', 'tags.html', 'music.html', 'gallery.html', 'tools.html', 'about.html']
+  /* ★ 改动：pages 里加了 tools.html、video.html */
+  const pages = ['index.html', 'archives.html', 'tags.html', 'music.html', 'video.html', 'gallery.html', 'tools.html', 'about.html']
     .map(u => `  <url><loc>${site}/${u}</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>`);
   const ps = posts.filter(p => !p.draft).map(p =>
     `  <url><loc>${site}/${p.url}</loc><lastmod>${new Date(p.updated || p.date).toISOString().slice(0, 10)}</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>`);
@@ -408,6 +452,7 @@ function serve(dir, port) {
     '.svg': 'image/svg+xml', '.xml': 'application/xml; charset=utf-8',
     '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp',
     '.gif': 'image/gif', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.woff2': 'font/woff2',
+    '.mp4': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime',
     '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8'
   };
   http.createServer((req, res) => {
@@ -473,11 +518,12 @@ async function main() {
   await write(path.join(OUT, 'archives.html'), buildArchivesPage(posts));
   await write(path.join(OUT, 'tags.html'), buildTagsPage());
   await write(path.join(OUT, 'music.html'), buildMusicPage(posts));
+  await write(path.join(OUT, 'video.html'), buildVideoPage());          /* ★ 新增 */
   await write(path.join(OUT, 'gallery.html'), buildGalleryPage());
   await write(path.join(OUT, 'tools.html'), buildToolsPage());     /* ★ 新增 */
   await write(path.join(OUT, 'about.html'), buildAboutPage());
   await write(path.join(OUT, '404.html'), build404Page());
-  ok('生成页面：首页 / 归档 / 标签 / 音乐 / 相册 / 工具 / 关于 / 404');
+  ok('生成页面：首页 / 归档 / 标签 / 音乐 / 视频 / 相册 / 工具 / 关于 / 404');
 
   for (const p of pub) {
     await write(path.join(OUT, 'post', p.slug + '.html'), buildPostPage(p));
@@ -488,11 +534,12 @@ async function main() {
   await write(path.join(OUT, 'assets/js/posts-data.js'), postsDataJS(posts));
   await write(path.join(OUT, 'assets/js/site-data.js'), siteDataJS());
   await write(path.join(OUT, 'assets/js/photos-data.js'), photosJS());
+  await write(path.join(OUT, 'assets/js/videos-data.js'), videosJS());  /* ★ 新增 */
   await write(path.join(OUT, 'search-index.json'), searchIndex(posts));
   await write(path.join(OUT, 'feed.xml'), rss(posts));
   await write(path.join(OUT, 'sitemap.xml'), sitemap(posts));
   await write(path.join(OUT, 'robots.txt'), robots());
-  ok('生成数据：posts-data / site-data / search-index / feed.xml / sitemap.xml / robots.txt');
+  ok('生成数据：posts-data / site-data / photos-data / videos-data / search-index / feed.xml / sitemap.xml / robots.txt');
 
   // 5. 骨架里那些「示例文章」不该出现在真实构建里 —— 若 posts/ 为空给个提示
   if (!pub.length) warn('posts/ 里还没有文章，首页会是空的。去 posts/ 建一个 .md 试试。');
