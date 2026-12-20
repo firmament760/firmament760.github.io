@@ -920,17 +920,80 @@ function buildJumpCards(){
 }
 
 /* =============================================================
+   §06b  面板完整性守卫（防切走再切回内容消失）
+   -------------------------------------------------------------
+   真因：模板快照在首批数据(Ann.load 等异步)返回前就拍了，
+        拍进去的是"半截/空壳"；切回时重建 = 用空壳覆盖，白建。
+   修法：三道保险
+        ① 稳定后再拍一次（首批数据完成 +1.5s）
+        ② 模板本身为空 → 不走模板，直接调原渲染函数重建
+        ③ render 后若面板非空，顺手刷新模板（空壳绝不入库）
+   ============================================================= */
+const Panel={
+  T: (window.__panelTpl = window.__panelTpl || {}),
+  /* 判定面板是否被掏空：连一个实质容器都没有 */
+  broken(p){
+    if(!p) return false;
+    if(p.dataset && p.dataset.tpl==='0') return false;   /* 显式关闭守卫 */
+    return !p.querySelector('.card,.metrics,.drop,.jump,.Empty,.empty-state,table');
+  },
+  /* 拍快照：只认"有内容"的面板，空壳一律不存 */
+  snap(name){
+    const p=$('t-'+name); if(!p) return false;
+    if(this.broken(p)) return false;
+    this.T[name]=p.innerHTML; p.dataset.tplV=(p.dataset.tplV|0)+1;
+    return true;
+  },
+  snapAll(){
+    document.querySelectorAll('.panel').forEach(p=>{
+      const n=(p.id||'').replace(/^t-/,'');
+      if(n && !this.broken(p)) this.T[n]=p.innerHTML;
+    });
+  },
+  /* 渲染函数名映射：模板也救不了时，直接重跑渲染 */
+  R:{ announce:()=>window.Ann&&Ann.load, music:()=>window.Music&&Music.load,
+      posts:()=>window.Posts&&Posts.load, media:()=>window.Media&&Media.load,
+      build:()=>window.Build&&Build.load, files:()=>window.Files&&Files.load,
+      stats:()=>window.Stats&&Stats.load, set:()=>window.Set&&Set.load },
+  /* 切回时校验 + 重建 */
+  guard(name){
+    const p=$('t-'+name); if(!p) return;
+    if(!this.broken(p)){ this.T[name]=p.innerHTML; return; }   /* 完好 → 顺手更新模板 */
+    /* ① 有可用模板 → 还原 */
+    if(this.T[name] && this.T[name].length>50){
+      p.innerHTML=this.T[name];
+      console.warn('[Panel] #t-'+name+' 已从模板重建 v'+(p.dataset.tplV||0));
+      this.after(name); return;
+    }
+    /* ② 模板也空 → 直接重跑渲染函数 */
+    const fn=this.R[name]&&this.R[name]();
+    if(typeof fn==='function'){
+      console.warn('[Panel] #t-'+name+' 模板不可用，改调渲染函数重建');
+      try{ fn(); this.after(name); return; }catch(e){ console.error('[Panel] 重建失败',e); }
+    }
+    console.error('[Panel] #t-'+name+' 无法重建（无模板无渲染函数）');
+  },
+  after(name){
+    try{ if(name==='media'){ if(window.Media&&Media.init) Media.init(); if(window.BUp&&BUp.init) BUp.init(); } }catch(e){}
+    try{ if(name==='music'&&window.Music&&Music.render) Music.render(); }catch(e){}
+  }
+};
+window.Panel=Panel;
+/* 稳定后补拍：首批数据都回来了，这时才是干净模板 */
+setTimeout(()=>Panel.snapAll(),1500);
+setTimeout(()=>Panel.snapAll(),4000);
+window.addEventListener('load',()=>setTimeout(()=>Panel.snapAll(),800));
+
+/* =============================================================
    §07  标签页切换
    ============================================================= */
 function switchTab(name,btn){
   try{ if(!window.__panelTpl) window.__panelTpl={};
        const cur=$('t-'+name);
        if(cur && cur.dataset && cur.dataset.tpl!=='0' && !cur.querySelector('.card,.metrics,.drop')){
-         if(window.__panelTpl[name]){
-           cur.innerHTML=window.__panelTpl[name];
-           console.warn('[switchTab] 面板 #t-'+name+' 结构丢失，已从模板重建');
-           if(name==='media'&&window.Media&&Media.init) Media.init();
-         } else console.error('[switchTab] 面板 #t-'+name+' 结构异常且无模板');
+         /* 交给 Panel 守卫：模板 → 渲染函数 → 兜底，三级重建 */
+       if(window.Panel) Panel.guard(name);
+       else if(window.__panelTpl[name]) cur.innerHTML=window.__panelTpl[name];
        }
   }catch(e){ console.warn('面板守卫异常',e); }
   document.querySelectorAll('.panel').forEach(p=>p.classList.remove('on'));
