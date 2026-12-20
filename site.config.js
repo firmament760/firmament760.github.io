@@ -11,7 +11,7 @@ module.exports = {
   siteUrl: 'https://firmament760.github.io',
   lang: 'zh-CN',
   description: '一个关于分享的博客。',
-  keywords: '博客,摄影,音乐,随笔,静态博客,GitHub Pages',
+  keywords: '博客,摄影,音乐,视频,随笔,静态博客,GitHub Pages',
 
   /* ---------- 品牌 Logo ---------- */
   brand: {
@@ -34,6 +34,7 @@ module.exports = {
     { text: '归档', href: 'archives.html', icon: 'archive' },
     { text: '标签', href: 'tags.html', icon: 'tag' },
     { text: '音乐', href: 'music.html', icon: 'music' },
+    { text: '视频', href: 'video.html', icon: 'video' },        /* ★ 新增 */
     { text: '相册', href: 'gallery.html', icon: 'image' },
     { text: '实用工具', href: 'tools.html', icon: 'tools' },   // ← 新增
     { text: '关于', href: 'about.html', icon: 'user' }
@@ -44,6 +45,22 @@ module.exports = {
     enabled: true,
     playlistSrc: 'assets/js/playlist.json',
     fallback: []
+  },
+
+  /* ---------- 视频板块 ---------- */
+  video: {
+    enabled: true,
+    dataSrc: 'assets/js/videos.json',  // 视频数据（后台读写）
+    perPage: 12,                       // 每页卡片数
+    preferIframe: true,                // src + iframe 都有时，优先用 iframe
+    lazyIframe: true,                  // iframe 点封面才加载，省流量
+    localDir: 'assets/video/',         // 自托管视频目录
+    maxLocalMB: 20,                    // 建议自托管单文件上限（超过请用外链）
+    sites: [                           // 支持的外链站点（用于筛选标签）
+      { id: 'bilibili', name: '哔哩哔哩' },
+      { id: 'youtube',  name: 'YouTube' },
+      { id: 'local',    name: '自托管' }
+    ]
   },
 
   /* ---------- 评论：giscus ---------- */
