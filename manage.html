@@ -897,7 +897,7 @@ function switchTab(name,btn){
   document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b===btn));
   /* 首次切到才拉数据，省 API 额度 */
   const L={media:()=>Media.load(),build:()=>Build.load(),files:()=>Files.load(),
-           stats:()=>Stats.load(),music:()=>Music.load()};
+           stats:()=>{ if(window.Stats&&Stats.load) Stats.load(); else {const b=$('m-bar'); if(b) b.innerHTML='<p class=\'muted\'>❌ Stats 模块未加载，请重新保存 manage.html</p>';} },music:()=>Music.load()};
   if(L[name]) safe(name,L[name]);
 }
 
@@ -908,77 +908,75 @@ function switchTab(name,btn){
  *  数据来源：GitHub API（复用 API 的 token 与缓存层）
  * ========================================================= */
 const Stats={
-  data:null,
+  /* ★ 全部走 gh() 直连，不依赖 API.join/API.list 等不确定封装 */
   async load(){
-    const box=$('statsBox')||$('statBox')||document.querySelector('.view.on');
-    if(box) box.innerHTML='<p class="muted">加载中…</p>';
-    const R=await fetch(`${C.api}/repos/${C.owner}/${C.repo}`,{headers:API.h()});
-    if(!R.ok) throw new Error('仓库信息 '+R.status+(R.status===401?'（token）':''));
-    const repo=await R.json();
-    let lang={};
+    const box=$('m-bar'); if(box) box.innerHTML='<p class="muted">加载中…</p>';
     try{
-      const L=await (await fetch(`${C.api}/repos/${C.owner}/${C.repo}/languages`,{headers:API.h()})).json();
-      lang=L||{};
-    }catch(e){}
-    let tree=[];
-    try{
-      const T=await (await fetch(`${C.api}/repos/${C.owner}/${C.repo}/git/trees/${encodeURIComponent(C.branch)}?recursive=1`,{headers:API.h()})).json();
-      tree=(T&&T.tree)||[];
-    }catch(e){}
-    const byExt={};
-    tree.forEach(t=>{ if(t.type!=='blob') return;
-      const m=String(t.path).match(/[.]([A-Za-z0-9]+)$/);
-      const k=m?m[1].toLowerCase():'(无扩展名)';
-      byExt[k]=byExt[k]||{n:0,size:0}; byExt[k].n++; byExt[k].size+=(t.size||0);
-    });
-    const files=tree.filter(t=>t.type==='blob').length;
-    const posts=tree.filter(t=>t.type==='blob'&&t.path.indexOf('posts/')===0&&t.path.slice(-3).toLowerCase()==='.md').length;
-    const imgs =tree.filter(t=>t.type==='blob'&&t.path.indexOf('assets/img/')===0).length;
-    const auds =tree.filter(t=>t.type==='blob'&&t.path.indexOf('assets/music/')===0).length;
-    const kb=n=>(n/1024).toFixed(1)+' KB';
-    const mb=n=>(n/1048576).toFixed(2)+' MB';
-    const top=Object.entries(byExt).sort((a,b)=>b[1].n-a[1].n).slice(0,10);
-    const topL=Object.entries(lang).sort((a,b)=>b[1]-a[1]).slice(0,8);
-    const totL=topL.reduce((s,x)=>s+x[1],0)||1;
-    this.data={repo,files,posts,imgs,auds,byExt};
-    if(box) box.innerHTML=`
-      <div class="card" style="padding:1rem">
-        <h3 style="margin:.2rem 0 .8rem">📦 仓库体量</h3>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:.7rem">
-          ${[['体量',mb(repo.size*1024)],['文件数',files],['文章',posts],['图片',imgs],['音频',auds],
-             ['分支',C.branch],['Stars',repo.stargazers_count??0],['Forks',repo.forks_count??0]]
-            .map(([k,v])=>`<div style="background:rgba(255,255,255,.04);border-radius:8px;padding:.7rem">
-              <div style="font-size:.75rem;opacity:.6">${k}</div>
-              <div style="font-size:1.15rem;font-weight:600;margin-top:.25rem">${v}</div></div>`).join('')}
+      const rp='/repos/'+C.owner+'/'+C.repo;
+      const [repo,tree,lang]=await Promise.all([
+        gh(rp),
+        gh(rp+'/git/trees/'+encodeURIComponent(C.branch)+'?recursive=1'),
+        gh(rp+'/languages').catch(()=>({}))
+      ]);
+      const Tx  = (repo.size||0)*1024;
+      const L   = tree.tree||[];
+      const files=L.filter(x=>x.type==='blob');
+      const cnt = rx=>files.filter(f=>rx.test(f.path)).length;
+      const sz  = rx=>files.filter(f=>rx.test(f.path)).reduce((a,f)=>a+(f.size||0),0);
+      const langT=Object.values(lang||{}).reduce((a,b)=>a+b,0)||1;
+      const kb=n=>(n/1024).toFixed(n>1024*100?0:1)+' KB';
+      const pct=(a,b)=>b?Math.round(a/b*100):0;
+
+      const cards=[
+        ['体量',   kb(Tx)],
+        ['文件数', files.length],
+        ['文章',   cnt(/^posts\/.*\.md$/i)],
+        ['图片',   cnt(/\.(png|jpe?g|gif|webp|svg|avif)$/i)],
+        ['音频',   cnt(/\.(mp3|m4a|aac|flac|ogg|opus|wav|webm)$/i)],
+        ['分支',   C.branch],
+        ['Stars',  repo.stargazers_count??0],
+        ['Forks',  repo.forks_count??0]
+      ].map(([k,v])=>`<div class="st-cell"><b>${v}</b><span>${k}</span></div>`).join('');
+
+      const LS=Object.entries(lang||{}).sort((a,b)=>b[1]-a[1]).slice(0,8);
+      const bars=LS.length?LS.map(([k,v])=>`
+        <div class="st-row"><span class="st-k">${esc(k)}</span>
+          <span class="st-track"><i style="width:${pct(v,langT)}%"></i></span>
+          <span class="st-v">${pct(v,langT)}%</span></div>`).join('')
+        : '<p class="muted">GitHub 未识别到语言</p>';
+
+      const ext={};
+      files.forEach(f=>{ const m=(f.path.match(/\.([A-Za-z0-9]+)$/)||[])[1];
+        if(m){ const k=m.toLowerCase(); ext[k]=ext[k]||{n:0,s:0}; ext[k].n++; ext[k].s+=(f.size||0); } });
+      const TOP=Object.entries(ext).sort((a,b)=>b[1].n-a[1].n).slice(0,10);
+      const rows=TOP.length?TOP.map(([k,v],n)=>
+        `<tr><td>${n+1}</td><td>.${esc(k)}</td><td>${v.n}</td><td>${kb(v.s)}</td></tr>`).join('')
+        : '<tr><td colspan="4" class="muted">暂无文件</td></tr>';
+
+      if(box) box.innerHTML=`
+        <div class="card" style="padding:1rem">
+          <h3 style="margin:.2rem 0 .8rem">📦 仓库体量</h3>
+          <div class="st-grid">${cards}</div>
+          <p class="muted" style="margin:.8rem 0 0;font-size:.78rem">
+            更新：${new Date(repo.updated_at||Date.now()).toLocaleString('zh-CN')} · 默认分支 ${esc(repo.default_branch||'-')}</p>
         </div>
-        <p class="muted" style="margin:.8rem 0 0;font-size:.78rem">
-          更新：${new Date(repo.updated_at).toLocaleString('zh-CN')} · 默认分支 ${repo.default_branch}
-        </p>
-      </div>
-      <div class="card" style="padding:1rem;margin-top:1rem">
-        <h3 style="margin:.2rem 0 .8rem">🧱 语言构成</h3>
-        ${topL.length?topL.map(([k,v])=>{
-          const pct=(v/totL*100);
-          return `<div style="margin:.5rem 0">
-            <div style="display:flex;justify-content:space-between;font-size:.82rem"><span>${k}</span><span class="muted">${pct.toFixed(1)}%</span></div>
-            <div style="height:6px;background:rgba(255,255,255,.07);border-radius:3px;margin-top:4px">
-              <i style="display:block;height:100%;width:${pct}%;background:var(--acc,#3b82f6);border-radius:3px"></i></div></div>`;
-        }).join(''):'<p class="muted">暂无语言数据</p>'}
-      </div>
-      <div class="card" style="padding:1rem;margin-top:1rem">
-        <h3 style="margin:.2rem 0 .8rem">📄 文件类型 TOP10</h3>
-        <table style="width:100%;border-collapse:collapse;font-size:.83rem">
-          <tr class="muted" style="text-align:left"><th style="padding:.4rem 0">扩展名</th><th>数量</th><th>占用</th></tr>
-          ${top.map(([k,v])=>`<tr>
-            <td style="padding:.35rem 0"><code>.${k}</code></td><td>${v.n}</td><td>${kb(v.size)}</td></tr>`).join('')}
-        </table>
-        <p class="muted" style="margin:.7rem 0 0;font-size:.78rem">
-          注：GitHub 仓库上限 1GB / 单文件 100MB， Pages 站点建议控制在 1GB 内。
-        </p>
-      </div>`;
-    return this.data;
+        <div class="card" style="padding:1rem;margin-top:1rem">
+          <h3 style="margin:.2rem 0 .8rem">🧱 语言构成</h3>${bars}
+        </div>
+        <div class="card" style="padding:1rem;margin-top:1rem">
+          <h3 style="margin:.2rem 0 .8rem">📄 文件类型 TOP10</h3>
+          <table class="st-tb"><thead><tr><th>#</th><th>类型</th><th>数量</th><th>占用</th></tr></thead>
+          <tbody>${rows}</tbody></table>
+        </div>`;
+    }catch(e){
+      if(box) box.innerHTML=`<p class="muted">❌ 统计失败：${esc(e.message||e)}${e.status?'（HTTP '+e.status+'）':''}</p>`;
+      toast('stats 失败: '+(e.message||e),'bad');
+    }
   }
 };
+Stats.load=Stats.load.bind(Stats);
+window.Stats=Stats;
+window.diagSha=window.diagSha||((p)=>API.diag(p||'announce.json'));
 
 /* --- 导航点击绑定（漏了这个导致左侧点不动）--- */
 function bindNav(){
