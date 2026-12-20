@@ -693,6 +693,9 @@ const diagSha = p => API.diag(p);   /* ★ 控制台直接用 diagSha('assets/js
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 const b64u = s => btoa(unescape(encodeURIComponent(s)));           // UTF-8 → base64
 const dB64 = s => decodeURIComponent(escape(atob((s||'').replace(/\n/g,''))));
+const encPath = p => String(p==null?'':p).split('/').map(function(seg){try{return encodeURIComponent(seg);}catch(_e){return seg;}}).join('/');
+const safeDec = s => { try{ return decodeURIComponent(String(s==null?'':s)); }catch(_e){ return String(s==null?'':s); } };
+const dB64Safe = function(s){ try{ return dB64(s); }catch(_e1){ try{ return decodeURIComponent(escape(atob(String(s==null?'':s).replace(/\n/g,'').replace(/[^A-Za-z0-9+/=]/g,'')))); }catch(_e2){ return ''; } } };
 const slug = s => (s||'').toLowerCase().replace(/[^\w\u4e00-\u9fa5]+/g,'-').replace(/^-|-$/g,'')||'untitled';
 const nowISO = () => new Date().toISOString();
 const today  = () => new Date().toISOString().slice(0,10);
@@ -770,7 +773,7 @@ const API={
   shaDrop(p){ if(p) delete API.SHA[p]; },
   /* 强制重读线上最新 sha（提交前调用，&_= 破缓存） */
   async shaRefresh(p){
-    const url='/repos/'+C.owner+'/'+C.repo+'/contents/'+p;
+    const url='/repos/'+C.owner+'/'+C.repo+'/contents/'+encPath(p);
     try{
       const j=await gh(url+'?ref='+C.branch+'&_='+Date.now());
       API.shaSet(p, j.sha||null);
@@ -780,15 +783,15 @@ const API={
 
   /* 读文件：返回 {content, sha}，顺带写入中央缓存 */
   async file(p){
-    const j=await gh('/repos/'+C.owner+'/'+C.repo+'/contents/'+p+'?ref='+C.branch+'&_='+Date.now());
+    const j=await gh('/repos/'+C.owner+'/'+C.repo+'/contents/'+encPath(p)+'?ref='+C.branch+'&_='+Date.now());
     API.shaSet(p, j.sha||null);
-    return {content:dB64(j.content), sha:j.sha, raw:j};
+    return {content:dB64Safe(j.content), sha:j.sha, raw:j};
   },
 
   /* 写文件：sha 参数保留兼容，但内部一律以「刚读到的线上值」为准。
      ★ 3 次退避重试，专治 GitHub blob sha 在 PUT 后不立刻同步。 */
   async put(p,content,msg,sha){
-    const url='/repos/'+C.owner+'/'+C.repo+'/contents/'+p;
+    const url='/repos/'+C.owner+'/'+C.repo+'/contents/'+encPath(p);
     let cur=null;
     try{ cur = await API.shaRefresh(p); }
     catch(e){ if(e.status!==404&&e.status!==409) throw e; }
@@ -835,7 +838,7 @@ const API={
   /* 诊断：对比本地缓存 sha 与线上真实 sha */
   async diag(p){
     p=p||C.paths.announce;                       /* ★ 现在真的接参数了 */
-    const url='/repos/'+C.owner+'/'+C.repo+'/contents/'+p;
+    const url='/repos/'+C.owner+'/'+C.repo+'/contents/'+encPath(p);
     let local='(未取)', online='(读取失败)', size='-', head='-';
     try{ local=API.shaGet(p)||Ann.sha||Music.sha||'(空)'; }catch(e){}   /* ★ 按路径读缓存 */
     try{ const j=await gh(url+'?ref='+C.branch); online=j.sha||'(无)'; size=(j.size!=null?j.size+'B':'-'); }catch(e){ online='HTTP '+e.status+' '+e.message; }
@@ -852,14 +855,14 @@ const API={
   async del(p,msg,sha){
     /* ★ 删除同样可能撞陈旧 sha：没给就重读，给了也优先用线上最新 */
     let s2 = sha;
-    try{ const j=await gh('/repos/'+C.owner+'/'+C.repo+'/contents/'+p+
+    try{ const j=await gh('/repos/'+C.owner+'/'+C.repo+'/contents/'+encPath(p)+
                          '?ref='+C.branch+'&_='+Date.now()); s2=j.sha||s2; }catch(e){}
     API.shaDrop(p);
     return gh('/repos/'+C.owner+'/'+C.repo+'/contents/'+p,{method:'DELETE',
       headers:{'Content-Type':'application/json'},
       body:JSON.stringify({message:msg,sha:s2,branch:C.branch})});
   },
-  list   :p=>gh('/repos/'+C.owner+'/'+C.repo+'/contents/'+p+'?ref='+C.branch),
+  list   :p=>gh('/repos/'+C.owner+'/'+C.repo+'/contents/'+encPath(p)+'?ref='+C.branch),
   commits:()=>gh('/repos/'+C.owner+'/'+C.repo+'/commits?sha='+C.branch+'&per_page=30'),
   runs   :()=>gh('/repos/'+C.owner+'/'+C.repo+'/actions/runs?per_page=10'),
   trigger:()=>gh('/repos/'+C.owner+'/'+C.repo+'/actions/workflows/'+C.workflow+'/dispatches',
@@ -1048,7 +1051,7 @@ function switchTab(name,btn){
   document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b===btn));
   /* 首次切到才拉数据，省 API 额度 */
   const L={media:()=>{ if(window.Media&&Media.ensure) Media.ensure(); if(window.BUp) BUp.init(); return Media.load(); },build:()=>Build.load(),files:()=>Files.load(),
-           stats:()=>{ if(window.Stats&&Stats.load) Stats.load(); else {const b=$('m-bar'); if(b) b.innerHTML='<p class=\'muted\'>❌ Stats 模块未加载，请重新保存 manage.html</p>';} },music:()=>Music.load(),video:()=>{ if(window.Video&&Video.load) return Video.load(); const b=$('vd-list'); if(b) b.innerHTML='<div class="empty">❌ Video 模块未加载，请重新保存 manage.html</div>'; },photo:()=>{ if(window.BUp&&BUp.init) BUp.init(); return Photo.load(); }};
+           stats:()=>{ if(window.Stats&&Stats.load) Stats.load(); else {const b=$('m-bar'); if(b) b.innerHTML='<p class=\'muted\'>❌ Stats 模块未加载，请重新保存 manage.html</p>';} },music:()=>Music.load(),video:()=>Video.load(),photo:()=>{ if(window.BUp&&BUp.init) BUp.init(); return Photo.load(); }};
   if(L[name]) safe(name,L[name]);
 }
 
@@ -1434,39 +1437,6 @@ const Music={
     if(b.dataset.raw===undefined||b.dataset.raw==='') b.dataset.raw=b.textContent.replace(/\s*●\s*未保存/,'').trim();
     b.textContent = this.dirty ? (b.dataset.raw+' ● 未保存') : b.dataset.raw;
   },
-  up(i){ if(i>0){ const t=this.arr[i]; this.arr[i]=this.arr[i-1]; this.arr[i-1]=t; this.render(); this.touch();
-           if(Music.AUTO_PUSH_ORDER) Music.save(true); } },
-  dn(i){ if(i<this.arr.length-1){ const t=this.arr[i]; this.arr[i]=this.arr[i+1]; this.arr[i+1]=t; this.render(); this.touch();
-           if(Music.AUTO_PUSH_ORDER) Music.save(true); } },
-};
-window.Music=Music;
-
-const Photo={
-  KEY:'admin_photos_draft',
-  path:(window.C&&C.paths&&C.paths.photos)||'assets/js/photos.json',
-  arr:[], sha:null, dirty:false, rawFmt:'obj', _i:-1,
-
-  async load(){
-    try{
-      const r=await API.file(this.path);
-      if(r&&r.content){
-        const t=(r.content||'').replace(/^\uFEFF/,'').trim();
-        let j; try{ j=JSON.parse(t); }catch(e){ throw new Error('photos.json 不是合法 JSON'); }
-        this.rawFmt=Array.isArray(j)?'arr':'obj';
-        this._cmt=j._comment||''; this.arr=(Array.isArray(j)?j:(j.photos||[])).map(p=>({src:p.src||'',cap:p.cap||'',alt:p.alt||''}));
-        this.sha=r.sha||null; this.dirty=false; this.render(); return;
-      }
-    }catch(e){ if(!/404|not found/i.test(e.message||'')) console.warn('[Photo]',e); }
-    this.rawFmt='obj'; this.arr=[]; this.sha=null; this.dirty=false; this.render();
-  },
-  render(){
-  const b=$('ph-list')||$('photosList'); if(!b) return;
-  if(!this.arr.length){ b.innerHTML='<div class="empty">还没有照片，点「＋ 新增照片」或「🖼 从媒体库选图」</div>'; }
-  else b.innerHTML=this.arr.map((p,i)=>this.row(p,i)).join('');
-  const c=$('ph-cnt')||$('photosCount'); if(c) c.textContent=this.arr.length+' 张';
-  this.bindOps&&this.bindOps(b);
- },
-
   edit(i){
     /* i<0 或越界 = 新增模式 */
     const isNew=(i<0||i>=this.arr.length);
@@ -1483,7 +1453,7 @@ const Photo={
     const mk=(cls,txt,fn)=>{const b=document.createElement('button');b.className=cls;b.textContent=txt;b.onclick=fn;return b;};
     const bar=document.createElement('div');
     bar.style.cssText='display:flex;gap:.6rem;margin-top:1rem';
-    bar.appendChild(mk('pri',(isNew?'添加':'保存'),()=>{
+    bar.appendChild(mk('btn pri',(isNew?'添加':'保存'),()=>{
       const g=id=>{const e=$(id);return e?e.value.trim():'';};
       const sv=g('ph-s');
       if(!sv){ toast('图片路径不能为空','warn'); return; }
@@ -1513,52 +1483,6 @@ const Photo={
   dn(i){ if(i<this.arr.length-1){ [this.arr[i+1],this.arr[i]]=[this.arr[i],this.arr[i+1]]; this._i=i+1; this.render(); this.touch(); } },
 
   /* 从「媒体库」清单挑图：Media.ensure() 幂等，没拉过就自动拉一次 */
-  row(p,i){
-    const esc=(x)=>String(x==null?'':x).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
-    return '<div class="li" style="cursor:pointer" onclick="Photo._i='+i+'">'+
-      '<span class="badge num">'+(i+1)+'</span>'+
-      '<div class="g">'+
-        '<div style="font-size:12px;color:var(--mut)">路径</div>'+
-        '<input class="inp" data-i="'+i+'" data-k="src" value="'+esc(p.src)+'" placeholder="photos/xxx.jpg" style="width:100%">'+
-        '<div style="font-size:12px;color:var(--mut);margin-top:6px">图注</div>'+
-        '<input class="inp" data-i="'+i+'" data-k="cap" value="'+esc(p.cap)+'" placeholder="踩上去会响" style="width:100%">'+
-        '<div style="font-size:12px;color:var(--mut);margin-top:6px">Alt</div>'+
-        '<input class="inp" data-i="'+i+'" data-k="alt" value="'+esc(p.alt)+'" placeholder="秋天的落叶" style="width:100%">'+
-      '</div>'+
-      '<div class="row" style="gap:4px">'+
-        '<button class="btn gh" title="上移" onclick="Photo.up('+i+')">↑</button>'+
-        '<button class="btn gh" title="下移" onclick="Photo.dn('+i+')">↓</button>'+
-        '<button class="btn gh" title="删除" onclick="Photo.del('+i+')">✕</button>'+
-      '</div>'+
-    '</div>';
-  },
-  bindOps(b){
-    if(!b||b._bd) return;
-    b.addEventListener('input',(e)=>{
-      const el=e.target; if(!el.dataset||el.dataset.k===undefined) return;
-      const i=Number(el.dataset.i), k=el.dataset.k;
-      if(this.arr[i]){ this.arr[i][k]=el.value.trim(); this.dirty=true; }
-    });
-    b._bd=1;
-  },
-  /* 批量粘贴：每行一条，支持 路径 | 图注 | alt */
-  bulk(){
-    const box=document.createElement('div');
-    box.innerHTML='<div style="font-size:12px;color:var(--mut);margin-bottom:6px">每行一张，格式：<code>路径 | 图注 | alt</code>（后两项可省）</div>'+
-      '<textarea id="ph-bulk-ta" class="inp" style="width:100%;height:180px;font:12px/1.6 Consolas,monospace" placeholder="photos/a.jpg | 落叶 | 秋天的落叶&#10;photos/b.jpg | 夜色"></textarea>';
-    dlg({t:'📋 批量粘贴照片',b:box,ok:()=>{
-      const ta=box.querySelector('#ph-bulk-ta'); if(!ta) return;
-      const lines=ta.value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
-      let n=0;
-      lines.forEach(L=>{
-        const seg=L.split('|').map(s=>(s||'').trim());
-        if(!seg[0]) return;
-        this.arr.push({src:seg[0],cap:seg[1]||'',alt:seg[2]||seg[1]||''}); n++;
-      });
-      if(n){ this.dirty=true; this.render(); toast('已加入 '+n+' 张','ok'); }
-      else toast('没解析到有效行','bad');
-    }});
-  },
   async pick(){
     let files=[];
     try{
@@ -1566,12 +1490,7 @@ const Photo={
       files=(window.Media&&Media.all)||[];
     }catch(e){ toast('媒体库读取失败：'+e.message,'bad'); return; }
     const isImg=(n)=> (window.Media&&Media.isImg) ? Media.isImg(n) : /\.(jpe?g|png|gif|webp|avif|svg|bmp)$/i.test(n||'');
-    if(!Array.isArray(files)) files=[];
-    const _seen={}, cand=[];
-    files.forEach(function(f){
-      const nm=String((f&&f.name)||''), p=String((f&&f.path)||nm||'').replace(/^\.?\//,'');
-      if(p && isImg(nm||p) && !_seen[p]){ _seen[p]=1; cand.push(p); }
-    });
+    const cand=[...new Set(files.filter(f=>isImg(f.name)).map(f=>String(f.path||'').replace(/^\.?\//,'')))];
     if(!cand.length){
       if(confirm('媒体库里还没有图片。\n\n去「媒体库」上传一张？点「确定」跳转。')){
         const t=document.querySelector('[data-t="media"]'); if(t) t.click();
@@ -1589,18 +1508,14 @@ const Photo={
     const bar=document.createElement('div');
     bar.style.cssText='display:flex;gap:.6rem;margin-top:1rem';
     const mk=(c,t,fn)=>{const b=document.createElement('button');b.className=c;b.textContent=t;b.onclick=fn;return b;};
-    bar.appendChild(mk('pri','加入清单',()=>{
+    bar.appendChild(mk('btn pri','加入清单',()=>{
       const out=[]; const sel=$('pk-sel');
       if(sel) [...sel.selectedOptions].forEach(o=>out.push(o.value));
       const tx=$('pk-txt');
       if(tx) tx.value.split(/\n+/).map(x=>x.trim()).filter(Boolean).forEach(v=>out.push(v));
       if(!out.length){ toast('还没选图片','warn'); return; }
       let n=0;
-      const _s={};
-      out.forEach(function(v){
-        if(_s[v]||this.arr.some(function(x){return x.src===v;})) return;
-        _s[v]=1; this.arr.push({src:v,cap:'',alt:''}); n++;
-      },this);
+      [...new Set(out)].forEach(v=>{ if(!this.arr.some(x=>x.src===v)){ this.arr.push({src:v,cap:'',alt:''}); n++; } });
       this.render(); this.touch();
       $('mask').classList.remove('on');
       toast('已加入 '+n+' 张，记得点「💾 保存清单」','ok');
@@ -1659,271 +1574,9 @@ const Photo={
     };
     if(silent) return run();
     confirmDo('保存照片清单到 '+this.PATH()+' ？\n（提交后还需 npm run build 才会显示在相册页）',run);
-  },
-  /* ---- 兼容别名（按钮 onclick 依赖）---- */
-  PATH(){ return this.path; },
-  list(){ return this.arr||[]; },
-  add(){ return this.edit(-1); },
-  touch(){ this.dirty=true; this.render(); },
-  badge(){
-    const b=$('ph-cnt');
-    if(b) b.textContent=(this.arr||[]).length+' 张'+(this.dirty?' · 未保存':'');
-    const s=$('ph-save');
-    if(s) s.style.opacity=this.dirty?'1':'.6';
-  },
-  /* ---- 序列化/拉取（原被误放在 Video 段内，导致 save 报 _payload is not a function）---- */
-  _payload(){
-    if(this.rawFmt==='arr') return JSON.stringify(this.arr,null,2);
-    const o={};
-    o.photos=this.arr;
-    if(this._cmt) o._comment=this._cmt;
-    return JSON.stringify(o,null,2);
-  },
-  async _freshSha(){
-    try{ const r=await API.file(this.PATH()); this.sha=(r&&r.sha)||null; }
-    catch(e){ this.sha=null; }
-    return this.sha;
-  }
-
-};   /* ← Photo 对象收口 */
-
-window.Photo=Photo;
-
-/* =============================================================
-   §11d  面板：视频（videos.json）  —— 与 Photo/Music 同套路
-   数据源：assets/js/videos.json（对象或纯数组都认，保存按原格式回写）
-   文件  ：mp4 等走「媒体库」上传到 assets/video；外链填 iframe 地址
-   ============================================================= */
-const Video={
-  arr:[], sha:null, sel:-1, ok:false, loaded:false, rawFmt:'obj',
-  KEY:'videos',
-
-  /* ===== 字段标准（对齐前台 assets/js/video.js）=====
-     title    标题
-     src      自托管地址（assets/video/xxx.mp4 或外链直链）
-     iframe   外链嵌入地址 ← 前台判定 isIframe = !!iframe && !src
-     poster   封面（前台用 poster，不是 cover）
-     duration 时长文本（前台认）
-     site     平台id: bilibili/youtube/youku/qq/vimeo（前台 siteOf 优先取）
-     desc     简介
-     注意：自托管别填 src，外链别填 iframe 以外——前台靠这俩区分渲染方式  */
-  blank(){ return {title:'',src:'',iframe:'',poster:'',duration:'',site:'',desc:''}; },
-
-  _norm(v){
-    v=v||{};
-    const o={};
-    for(const k in v) if(Object.prototype.hasOwnProperty.call(v,k)) o[k]=v[k];
-    o.title   = v.title||v.name||'';
-    o.src     = v.src||v.url||v.file||'';
-    o.iframe  = v.iframe||(typeof v.embed==='string'?v.embed:'')||'';
-    o.poster  = v.poster||v.cover||v.thumb||'';
-    o.duration= v.duration||v.dur||'';
-    o.site    = v.site||'';
-    o.desc    = v.desc||v.summary||'';
-    /* 旧字段统一收敛到前台认的名字，不留存冗余 */
-    /* 自托管与外链互斥：有 iframe 就清 src（前台 isIframe 判定依赖这个） */
-    if(o.iframe) o.src='';
-    return o;
-  },
-
-  _payload(){
-    if(this.rawFmt==='arr') return JSON.stringify(this.arr,null,2);
-    const o={}; let k;
-    if(window.C && C.paths && C.paths.videos && (k=(C.paths.posts||'').match(/^assets\/js\/(.+)\.json$/))) k=null;
-    o.videos=this.arr;
-    return JSON.stringify(o,null,2);
-  },
-
-  async _freshSha(){
-    try{ const r=await API.file(C.paths.videos); this.sha=(r&&r.sha)||null; }
-    catch(e){ this.sha=null; }
-    return this.sha;
-  },
-
-  async load(){
-    try{
-      const r=await API.file(C.paths.videos);
-      let raw=(r&&r.content)||'';
-      if(!raw){ this.arr=[]; this.sha=r&&r.sha||null; this.loaded=true; this.render(); return; }
-      let j;
-      try{ j=JSON.parse(raw); }
-      catch(e){ toast('videos.json 不是合法 JSON，已按空清单处理','err'); this.arr=[]; this.sha=r&&r.sha||null; this.loaded=true; this.render(); return; }
-      if(Array.isArray(j)){ this.rawFmt='arr'; this.arr=j.map(x=>this._norm(x)); }
-      else { this.rawFmt='obj'; this.arr=(j.videos||j.list||j.items||[]).map(x=>this._norm(x)); }
-      this.sha=r&&r.sha||null; this.loaded=true;
-    }catch(e){ toast('读取 videos.json 失败：'+(e.message||e),'err'); }
-    this.render();
-  },
-
-  render(){
-    const b=$('vd-list'); if(!b) return;
-    if(!this.arr.length){
-      b.innerHTML='<div class="empty-state"><div class="big">还没有视频</div>'+
-        '<div>点「＋ 新增视频」填自托管 mp4，或「🔗 加外链视频」填 iframe 地址</div></div>';
-      this.badge(); return;
-    }
-    b.innerHTML=this.arr.map((v,i)=>{
-      const kind=v.iframe?'外链':'自托管';
-      const site=v.site||(v.iframe?this._guess(v.iframe):'local');
-      return '<div class="row'+(i===this.sel?' is-sel':'')+'" data-i="'+i+'">'+
-        '<div class="row-main">'+
-          '<div class="row-title">'+esc(v.title||'（无标题）')+'</div>'+
-          '<div class="row-sub">'+esc(kind)+(v.duration?' · '+esc(v.duration):'')+' · '+esc(this._siteName(site))+
-            (v.src?' · '+esc(v.src):v.iframe?' · '+esc(v.iframe):'')+'</div>'+
-        '</div>'+
-        '<div class="row-ops">'+
-          '<button data-act="up" data-i="'+i+'" title="上移">↑</button>'+
-          '<button data-act="dn" data-i="'+i+'" title="下移">↓</button>'+
-          '<button data-act="edit" data-i="'+i+'" title="编辑">✎</button>'+
-          '<button data-act="del" data-i="'+i+'" title="删除" class="is-danger">✕</button>'+
-        '</div></div>';
-    }).join('');
-    this.badge();
-  },
-
-  _guess(u){
-    const s=String(u||'');
-    if(/bilibili\.com|b23\.tv/i.test(s)) return 'bilibili';
-    if(/youtube\.com|youtu\.be/i.test(s)) return 'youtube';
-    if(/youku\.com/i.test(s)) return 'youku';
-    if(/v\.qq\.com/i.test(s)) return 'qq';
-    if(/vimeo\.com/i.test(s)) return 'vimeo';
-    return 'embed';
-  },
-  _siteName(id){
-    return {bilibili:'哔哩哔哩',youtube:'YouTube',youku:'优酷',qq:'腾讯视频',vimeo:'Vimeo',
-            local:'自托管',embed:'外链'}[id]||id||'视频';
-  },
-
-  badge(){
-    const el=$('vd-count'); if(!el) return;
-    const n=this.arr.length;
-    const ext=this.arr.filter(v=>v.iframe).length;
-    el.textContent=n? (n+' 个（外链 '+ext+' / 自托管 '+(n-ext)+'）') : '0 个';
-  },
-
-  selRow(i){ this.sel=(this.sel===i?-1:i); this.render(); },
-
-  up(i){ if(i>0){ const a=this.arr; [a[i-1],a[i]]=[a[i],a[i-1]]; this.sel=i-1; this.render(); } },
-  dn(i){ if(i<this.arr.length-1){ const a=this.arr; [a[i+1],a[i]]=[a[i],a[i+1]]; this.sel=i+1; this.render(); } },
-  del(i){ if(confirmDo('删除这条视频记录？不会删除已上传的视频文件')){ this.arr.splice(i,1); if(this.sel===i)this.sel=-1; this.render(); } },
-
-  add(){ this.edit(-1); },
-  addExt(){ this.edit(-1,true); },
-
-  edit(i,extMode){
-    const isNew=(i<0);
-    const v=isNew? this.blank() : Object.assign({},this.arr[i]);
-    if(isNew && extMode) v.iframe='__EXT__';
-    const box=$('dlg-b'); if(!box) return;
-    $('dlg-t').textContent=isNew?'新增视频':'编辑视频';
-    box.innerHTML=
-      '<div class="form">'+
-      '<label>标题<input id="vd-f-t" value="'+esc(v.title)+'" placeholder="我的第一条视频"></label>'+
-      '<label>'+(extMode?'外链嵌入地址 iframe URL':'视频地址 src（留空则当外链处理）')+
-        '<input id="vd-f-s" value="'+esc(extMode?(v.iframe==='__EXT__'?'':v.iframe):v.src)+'" placeholder="'+
-        (extMode?'https://player.bilibili.com/player.html?bvid=BV1xx':'assets/video/demo.mp4')+'"></label>'+
-      (extMode?'':'<label>或外链 iframe 地址（填了就忽略上面的 src）'+
-        '<input id="vd-f-if" value="'+esc(v.iframe)+'" placeholder="https://player.bilibili.com/..."></label>')+
-      '<label>封面 poster（可留空）<input id="vd-f-p" value="'+esc(v.poster)+'" placeholder="assets/video/demo.jpg"></label>'+
-      '<label>时长（可留空）<input id="vd-f-d" value="'+esc(v.duration)+'" placeholder="03:24"></label>'+
-      '<label>平台 site（可留空，自动识别）'+
-        '<select id="vd-f-site">'+
-        ['','bilibili','youtube','youku','qq','vimeo','embed'].map(k=>'<option value="'+k+'"'+(v.site===k?' selected':'')+'>'+(k?this._siteName(k):'（自动）')+'</option>').join('')+
-        '</select></label>'+
-      '<label>简介 desc（可留空）<textarea id="vd-f-desc" rows="2">'+esc(v.desc)+'</textarea></label>'+
-      '<p style="font-size:12px;color:var(--ink-3);line-height:1.7">'+
-        '前台 video.js 判定：填了 iframe = 外链卡片（点播放键才加载）；只填 src = 自托管 &lt;video&gt;。<br>'+
-        '只写文件名时，前台会自动补 <code>assets/video/</code> 前缀。</p>'+
-      '<div style="display:flex;gap:.6rem;margin-top:.8rem">'+
-        '<button class="btn btn-primary" id="vd-ok">'+(isNew?'添加':'保存')+'</button>'+
-        '<button class="btn btn-ghost" id="vd-cancel">取消</button>'+
-      '</div></div>';
-    const sv=()=>{
-      const t=($('vd-f-t').value||'').trim();
-      let s=($('vd-f-s').value||'').trim();
-      const ifr=extMode? s : (($('vd-f-if')&&$('vd-f-if').value||'').trim());
-      const o={
-        title:t,
-        src: ifr? '' : s,
-        iframe: ifr,
-        poster:(($('vd-f-p')&&$('vd-f-p').value)||'').trim(),
-        duration:(($('vd-f-d')&&$('vd-f-d').value)||'').trim(),
-        site:(($('vd-f-site')&&$('vd-f-site').value)||'').trim(),
-        desc:(($('vd-f-desc')&&$('vd-f-desc').value)||'').trim()
-      };
-      if(!o.title){ toast('标题不能为空','warn'); return; }
-      if(!o.src && !o.iframe){ toast('视频地址或 iframe 地址至少填一个','warn'); return; }
-      if(isNew) this.arr.unshift(o); else this.arr[i]=o;
-      this.close(); this.render();
-    };
-    const cancel=()=>this.close();
-    const okB=$('vd-ok'), ccB=$('vd-cancel');
-    if(okB) okB.onclick=sv;
-    if(ccB) ccB.onclick=cancel;
-    this._esc=isNew?cancel:null;
-  },
-
-  close(){ const m=$('mask'); if(m&&this._esc){ m.onclick=null; this._esc=null; } if(window.Dlg&&Dlg.close) Dlg.close(); },
-
-  pick(){
-    if(typeof Media==='undefined'){ toast('媒体库模块未加载','err'); return; }
-    if(Media.ensure) Media.ensure();
-    const files=(Media.all||[]).filter(f=>/\.(mp4|webm|ogg|mov|m3u8|mp3|jpg|jpeg|png|webp|gif)\$/i.test(f.name||f.path||''));
-    if(!files.length){ toast('媒体库里没有视频/图片，先去媒体库上传'); return; }
-    const list=files.slice(0,200).map(f=>{ const p=(f.path||f.name||'').replace(/^\.?\//,'');
-      return '<label style="display:flex;gap:.5rem;align-items:center;padding:.35rem;font-size:12px">'+
-        '<input type="checkbox" value="'+esc(p)+'"><span>'+esc(p)+'</span></label>'; }).join('');
-    const box=$('dlg-b'); if(!box) return;
-    $('dlg-t').textContent='从媒体库选文件';
-    box.innerHTML='<div style="max-height:52vh;overflow:auto;border:1px solid var(--line);padding:.4rem;border-radius:6px">'+
-      list+'</div><p style="font-size:12px;color:var(--ink-3);margin:.5rem 0">视频文件会填进 src，图片可当 poster 封面</p>'+
-      '<div style="display:flex;gap:.6rem"><button class="btn btn-primary" id="vd-pok">加入清单</button>'+
-      '<button class="btn btn-ghost" id="vd-pcancel">取消</button></div>';
-    $('vd-pok').onclick=()=>{
-      const ck=[].slice.call(box.querySelectorAll('input[type=checkbox]:checked')).map(x=>x.value);
-      if(!ck.length){ toast('先勾选文件'); return; }
-      ck.forEach(p=>{
-        if(/\.(jpg|jpeg|png|webp|gif)\$/i.test(p)){ if(this.arr[0]) this.arr[0].poster=p; else this.arr.push(this.blank()); this.arr[0].poster=p; }
-        else this.arr.push(this._norm({title:p.split('/').pop(),src:p}));
-      });
-      this.close(); this.render();
-    };
-    $('vd-pcancel').onclick=()=>this.close();
-  },
-
-  diag(){
-    const box=$('vd-list'); if(!box) return;
-    const noSrc=this.arr.map((v,i)=>({v,i})).filter(x=>!x.v.src&&!x.v.iframe);
-    const ext=this.arr.filter(v=>v.iframe).length;
-    box.insertAdjacentHTML('afterbegin',
-      '<div class="empty-state" style="text-align:left">'+
-      '<div><b>诊断</b></div>'+
-      '<div>共 '+this.arr.length+' 条 · 外链 '+ext+' · 自托管 '+(this.arr.length-ext)+'</div>'+
-      '<div>缺地址：'+noSrc.length+(noSrc.length?'（第 '+noSrc.map(x=>x.i+1).join(',')+' 条）':'')+'</div>'+
-      '<div>sha：'+(this.sha?esc(this.sha.slice(0,8)):'无（将新建文件）')+'</div>'+
-      '<div>保存目标：'+esc(C.paths.videos)+'</div></div>');
-  },
-
-  async save(){
-    if(!this.ok){ toast('没有写入权限（需要 repo 写权限的 token）','err'); return; }
-    const bad=this.arr.filter(v=>!v.src&&!v.iframe);
-    if(bad.length){ toast('有 '+bad.length+' 条既没填 src 也没填 iframe，已阻止保存','warn'); return; }
-    const json=this._payload();
-    try{
-      await this._freshSha();
-      await API.put(C.paths.videos,json,'chore: 更新视频清单（后台）',this.sha);
-      toast('已保存，等 Actions 构建完前台就更新','ok');
-      await this.load();
-    }catch(e){
-      const m=String(e.message||e);
-      if(/409|sha/i.test(m)){ toast('版本冲突，已重新拉取，再点一次保存',"warn"); await this.load(); }
-      else toast('保存失败：'+m,'err');
-    }
   }
 };
-window.Video=Video;
-
+window.Photo=Photo;
 
 /* =============================================================
    §12  面板：媒体库（上传 / 中文改名 / 删除）
