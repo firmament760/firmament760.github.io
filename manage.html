@@ -324,6 +324,7 @@ textarea.inp{resize:vertical;min-height:60px;line-height:1.6}
         <button data-t="posts"><span class="ico">📝</span>文章</button>
         <button data-t="music"><span class="ico">🎵</span>音乐</button>
         <button data-t="video"><span class="ico">🎬</span>视频</button>
+        <button data-t="photo"><span class="ico">📷</span>照片</button>
         <button data-t="media"><span class="ico">🖼</span>媒体库</button>
         <div class="grp">运维</div>
         <button data-t="build"><span class="ico">🔄</span>构建监视</button>
@@ -452,6 +453,25 @@ textarea.inp{resize:vertical;min-height:60px;line-height:1.6}
           </div>
         </div>
       </div>
+
+      <!-- §11c 面板：照片 photos.json -->
+      <div class="panel" id="t-photo">
+        <h3>照片管理</h3>
+        <p class="hint">在线编辑 <b>photos.json</b>（相册页 gallery.html 的数据源）。图片文件请走「媒体库」上传到 <b>photos</b> 或 <b>assets/img</b>；这里只管图注与排序。支持从媒体库挑图、拖拽排序、批量粘贴。</p>
+        <div class="card">
+          <div class="ct">📷 照片列表 <span class="tag" id="ph-cnt">0 张</span></div>
+          <div id="ph-list"><div class="empty">加载中…</div></div>
+          <pre id="ph-diag" style="display:none;margin:8px 0;padding:10px;background:#0b1220;border:1px solid #1e3a5f;border-radius:6px;color:#7dd3fc;font:12px/1.6 Consolas,Menlo,monospace;white-space:pre-wrap;max-height:340px;overflow:auto"></pre>
+          <div class="row" style="margin-top:9px">
+            <button class="btn" onclick="Photo.add()">＋ 新增照片</button>
+            <button class="btn" onclick="Photo.pick()" title="从媒体库已有的图片里挑">🖼 从媒体库选图</button>
+            <button class="btn" onclick="Photo.bulk()" title="一次粘多行路径">📋 批量粘贴</button>
+            <button class="btn" onclick="Photo.up(Photo._i)" title="上移选中项">↑ 上移</button>
+            <button class="btn" onclick="Photo.dn(Photo._i)" title="下移选中项">↓ 下移</button>
+            <button class="btn pri" onclick="Photo.save()">💾 保存清单</button>
+            <button class="btn gh" onclick="Photo.load()">↺ 重新拉取</button>
+            <button class="btn gh" onclick="Photo.diag()">🔍 诊断</button>
+          </div>
 
       <!-- §12 面板：媒体库 -->
       <div class="panel" id="t-media">
@@ -593,14 +613,14 @@ textarea.inp{resize:vertical;min-height:60px;line-height:1.6}
           <div class="fld"><label>用户名</label><input class="inp" id="s-u"></div>
           <div class="fld"><label>新密码</label><input class="inp" type="password" id="s-p" placeholder="留空＝不修改"><p class="hint">只存哈希，源码和本地都不留明文</p></div>
           <div class="fld"><label>站点地址</label><input class="inp" id="s-site"></div>
-          <button class="btn pri" onclick="Set.save()">💾 保存设置</button>
+          <button class="btn pri" onclick="SetMod.save()">💾 保存设置</button>
         </div>
         <div class="card">
           <div class="ct">🔌 连接检测</div>
           <div class="row">
-            <button class="btn" onclick="Set.test()">测试 Token 与权限</button>
-            <button class="btn gh" onclick="Set.showToken()">查看 Token 信息</button>
-            <button class="btn gh" onclick="Set.exp()">导出文章备份</button>
+            <button class="btn" onclick="SetMod.test()">测试 Token 与权限</button>
+            <button class="btn gh" onclick="SetMod.showToken()">查看 Token 信息</button>
+            <button class="btn gh" onclick="SetMod.exp()">导出文章备份</button>
           </div>
           <div class="pv" style="margin-top:9px" id="s-out">未检测</div>
         </div>
@@ -653,7 +673,7 @@ const C = {
   api  :'https://api.github.com',
   workflow:'deploy.yml',          // ← 工作流文件名，不对就去仓库 .github/workflows/ 看
   dirs :{ img:'assets/img', music:'assets/music', posts:'posts' },
-  paths:{ announce:'announce.json', playlist:'assets/js/playlist.json', videos:'assets/js/videos.json', config:'site.config.js' },
+  paths:{ announce:'announce.json', playlist:'assets/js/playlist.json', videos:'assets/js/videos.json', photos:'assets/js/photos.json', config:'site.config.js' },
   acc  :{ user:'anjs121701',
          /* 密码哈希：SHA-256( 密码 + '|tq-admin' )。源码里不出现明文。
             生成方式：F12 控制台跑 genHash('你的密码')，把打印出的串贴到下面 */
@@ -976,7 +996,7 @@ const Panel={
   },
   /* 渲染函数名映射：模板也救不了时，直接重跑渲染 */
   R:{ announce:()=>window.Ann&&Ann.load, music:()=>window.Music&&Music.load,
-      video:()=>window.Video&&Video.load,
+      video:()=>window.Video&&Video.load, photo:()=>window.Photo&&Photo.load,
       posts:()=>window.Posts&&Posts.load, media:()=>window.Media&&Media.load,
       build:()=>window.Build&&Build.load, files:()=>window.Files&&Files.load,
       stats:()=>window.Stats&&Stats.load, set:()=>window.Set&&Set.load },
@@ -1027,7 +1047,7 @@ function switchTab(name,btn){
   document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b===btn));
   /* 首次切到才拉数据，省 API 额度 */
   const L={media:()=>{ if(window.Media&&Media.ensure) Media.ensure(); if(window.BUp) BUp.init(); return Media.load(); },build:()=>Build.load(),files:()=>Files.load(),
-           stats:()=>{ if(window.Stats&&Stats.load) Stats.load(); else {const b=$('m-bar'); if(b) b.innerHTML='<p class=\'muted\'>❌ Stats 模块未加载，请重新保存 manage.html</p>';} },music:()=>Music.load(),video:()=>Video.load()};
+           stats:()=>{ if(window.Stats&&Stats.load) Stats.load(); else {const b=$('m-bar'); if(b) b.innerHTML='<p class=\'muted\'>❌ Stats 模块未加载，请重新保存 manage.html</p>';} },music:()=>Music.load(),video:()=>Video.load(),photo:()=>{ if(window.BUp&&BUp.init) BUp.init(); return Photo.load(); }};
   if(L[name]) safe(name,L[name]);
 }
 
@@ -2013,6 +2033,7 @@ const Photo={
     if(el) el.textContent=n?n+' 张':'';
   }
 };
+window.Music=Music;
 window.Photo=Photo;
 
 window.Video=Video;
@@ -2352,6 +2373,8 @@ const Media={
       / 不依赖压缩 WASM / 不依赖 m-dir。用 <label for> 原生激活文件框，
       规避 "控制台 input.click() 被 Chrome 拦截" 与 "init 链路中途抛错" 两类故障。
    ============================================================ */
+window.Media=Media;
+
 const BUp={
   busy:false,
   /* UTF-8 安全的 base64 编码（分块 apply，避免大文件爆栈） */
@@ -2582,7 +2605,7 @@ const Files={
 /* =============================================================
    §15  面板：设置
    ============================================================= */
-const Set={
+const SetMod={
   async save(){
     /* 密码留空 = 不修改；填了才重新哈希。哈希同时写回内存里的 C.acc.passSha，本次会话立即生效 */
     const o={user:$('s-u').value.trim(),site:$('s-site').value.trim()};
