@@ -870,6 +870,12 @@ function boot(){
   safe('指标',Metrics.load);
   safe('公告',Ann.load);
   safe('构建',Build.load);
+  /* ★ 原版漏调 Media.init() → 拖放/点击上传事件从未绑定，上传区是死的 */
+  try{ if(window.Media&&Media.init) Media.init(); }catch(e){ console.warn('Media.init 失败',e); }
+  try{ document.querySelectorAll('.panel').forEach(p=>{
+         const id=(p.id||'').replace(/^t-/,'');
+         if(id) window.__panelTpl[id]=p.innerHTML; });
+  }catch(e){}
   setInterval(()=>{ if($('b-auto').checked) safe('构建',Build.load); },10000);
   setInterval(()=>safe('指标',Metrics.load),60000);
 }
@@ -892,11 +898,22 @@ function buildJumpCards(){
    §07  标签页切换
    ============================================================= */
 function switchTab(name,btn){
+  try{ if(!window.__panelTpl) window.__panelTpl={};
+       const cur=$('t-'+name);
+       if(cur && cur.dataset && cur.dataset.tpl!=='0' && !cur.querySelector('.card,.metrics,.drop')){
+         if(window.__panelTpl[name]){
+           cur.innerHTML=window.__panelTpl[name];
+           console.warn('[switchTab] 面板 #t-'+name+' 结构丢失，已从模板重建');
+           if(name==='media'&&window.Media&&Media.init) Media.init();
+         } else console.error('[switchTab] 面板 #t-'+name+' 结构异常且无模板');
+       }
+  }catch(e){ console.warn('面板守卫异常',e); }
   document.querySelectorAll('.panel').forEach(p=>p.classList.remove('on'));
-  $('t-'+name).classList.add('on');
+  const tp=$('t-'+name); if(!tp){ console.error('面板不存在: t-'+name); return; }
+  tp.classList.add('on');
   document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b===btn));
   /* 首次切到才拉数据，省 API 额度 */
-  const L={media:()=>Media.load(),build:()=>Build.load(),files:()=>Files.load(),
+  const L={media:()=>{ if(window.Media&&Media.ensure) Media.ensure(); return Media.load(); },build:()=>Build.load(),files:()=>Files.load(),
            stats:()=>{ if(window.Stats&&Stats.load) Stats.load(); else {const b=$('m-bar'); if(b) b.innerHTML='<p class=\'muted\'>❌ Stats 模块未加载，请重新保存 manage.html</p>';} },music:()=>Music.load()};
   if(L[name]) safe(name,L[name]);
 }
@@ -909,8 +926,18 @@ function switchTab(name,btn){
  * ========================================================= */
 const Stats={
   /* ★ 全部走 gh() 直连，不依赖 API.join/API.list 等不确定封装 */
+  /* ★★ 渲染目标：统计面板是 #s-box；#m-bar 是「构建监视」的指标条，
+        早期版本误写 m-bar → 数据画到别的面板，统计页永远「加载中…」 */
+  box(){
+    return $('s-box') || $('t-stats') ||
+           (function(){ const p=$('t-stats'); return p?p.querySelector('.card>div:last-child'):null; })() ||
+           $('m-bar');
+  },
+  busy:true,
   async load(){
-    const box=$('m-bar'); if(box) box.innerHTML='<p class="muted">加载中…</p>';
+    if(this.busy && this._p) return this._p;      /* 幂等：防连点并发 */
+    const box=this.box(); this.busy=true;
+    if(box) box.innerHTML='<p class="muted">加载中…</p>';
     try{
       const rp='/repos/'+C.owner+'/'+C.repo;
       const [repo,tree,lang]=await Promise.all([
@@ -953,7 +980,7 @@ const Stats={
         `<tr><td>${n+1}</td><td>.${esc(k)}</td><td>${v.n}</td><td>${kb(v.s)}</td></tr>`).join('')
         : '<tr><td colspan="4" class="muted">暂无文件</td></tr>';
 
-      if(box) box.innerHTML=`
+      const html=`
         <div class="card" style="padding:1rem">
           <h3 style="margin:.2rem 0 .8rem">📦 仓库体量</h3>
           <div class="st-grid">${cards}</div>
@@ -968,13 +995,24 @@ const Stats={
           <table class="st-tb"><thead><tr><th>#</th><th>类型</th><th>数量</th><th>占用</th></tr></thead>
           <tbody>${rows}</tbody></table>
         </div>`;
+      const t=this.box(); if(t) t.innerHTML=html;
+      const mb=$('m-bar'); if(mb && mb.style.display!=='none')
+        mb.innerHTML=`<b>${files.length}</b> 个文件 · <b>${cnt(/^posts\/.*\.md$/i)}</b> 篇文章 · 体量 ${kb(Tx)}`;
+      return {files:files.length,size:Tx};
     }catch(e){
-      if(box) box.innerHTML=`<p class="muted">❌ 统计失败：${esc(e.message||e)}${e.status?'（HTTP '+e.status+'）':''}</p>`;
+      const t=this.box();
+      if(t) t.innerHTML=`<p class="muted">❌ 统计失败：${esc(e.message||e)}${e.status?'（HTTP '+e.status+'）':''}</p>`;
       toast('stats 失败: '+(e.message||e),'bad');
-    }
+      throw e;
+    }finally{ this.busy=false; }
   }
 };
-Stats.load=Stats.load.bind(Stats);
+Stats._raw=Stats.load.bind(Stats);          /* 原始实现 */
+Stats.load=function(){                       /* 外包一层：并发幂等 */
+  if(Stats._p) return Stats._p;
+  Stats._p=Stats._raw().finally(()=>{Stats._p=null;});
+  return Stats._p;
+};
 window.Stats=Stats;
 window.diagSha=window.diagSha||((p)=>API.diag(p||'announce.json'));
 
@@ -1492,14 +1530,37 @@ const Media={
   },
   init(){
     const d=$('drop'), f=$('file');
-    if(!d||!f) return;            /* 登录页阶段元素还没渲染，直接跳过 */
-    d.onclick=()=>f.click();
-    d.ondragover=e=>{e.preventDefault();d.classList.add('hv');};
-    d.ondragleave=()=>d.classList.remove('hv');
-    d.ondrop=e=>{e.preventDefault();d.classList.remove('hv');
-      if(e.dataTransfer.files.length) this.up([...e.dataTransfer.files]);};
-    f.onchange=()=>{ if(f.files.length) this.up([...f.files]); f.value=''; };
-    this.onDirChange();
+    if(!d||!f) return false;
+    if(d._bd) return true;
+    d._bd=1;
+    d.addEventListener('click',()=>{ try{ f.click(); }catch(e){ console.error('打开文件选择失败',e); } });
+    d.addEventListener('dragenter',e=>{e.preventDefault();e.stopPropagation();d.classList.add('hv');});
+    d.addEventListener('dragover', e=>{e.preventDefault();e.stopPropagation();d.classList.add('hv');});
+    d.addEventListener('dragleave',e=>{e.preventDefault();d.classList.remove('hv');});
+    d.addEventListener('drop',e=>{
+      e.preventDefault();e.stopPropagation();d.classList.remove('hv');
+      const fl=e.dataTransfer&&e.dataTransfer.files;
+      if(fl&&fl.length) this.up([...fl]); else toast('没读到文件，换个方式选','warn');
+    });
+    f.addEventListener('change',()=>{ if(f.files.length) this.up([...f.files]); f.value=''; });
+    const pn=$('t-media');
+    if(pn){
+      pn.addEventListener('dragover',e=>{ if(e.target.closest&&e.target.closest('#drop')) return; e.preventDefault(); d.classList.add('hv'); });
+      pn.addEventListener('drop',e=>{
+        if(e.target.closest&&e.target.closest('#drop')) return;
+        e.preventDefault(); d.classList.remove('hv');
+        const fl=e.dataTransfer&&e.dataTransfer.files;
+        if(fl&&fl.length) this.up([...fl]);
+      });
+    }
+    try{ this.onDirChange(); }catch(e){}
+    return true;
+  },
+  ensure(){
+    const d=$('drop');
+    if(!d) return false;
+    if(!d._bd){ const r=this.init(); if(r) toast('上传已就绪','ok'); return r; }
+    return true;
   },
   up(files){
     const dir=$('m-dir').value, box=$('m-ren');
