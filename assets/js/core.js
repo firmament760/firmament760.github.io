@@ -487,7 +487,7 @@
         }
       });
     }, { rootMargin: '0px 0px -8% 0px', threshold: .08 });
-    items.forEach(el => io.observe(e.target));
+    items.forEach(el => io.observe(el));
   }
 
   function initScrollUI() {
