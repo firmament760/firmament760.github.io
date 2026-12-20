@@ -1453,7 +1453,7 @@ const Photo={
         const t=(r.content||'').replace(/^\uFEFF/,'').trim();
         let j; try{ j=JSON.parse(t); }catch(e){ throw new Error('photos.json 不是合法 JSON'); }
         this.rawFmt=Array.isArray(j)?'arr':'obj';
-        this.arr=(Array.isArray(j)?j:(j.photos||[])).map(p=>({src:p.src||'',cap:p.cap||'',alt:p.alt||''}));
+        this._cmt=j._comment||''; this.arr=(Array.isArray(j)?j:(j.photos||[])).map(p=>({src:p.src||'',cap:p.cap||'',alt:p.alt||''}));
         this.sha=r.sha||null; this.dirty=false; this.render(); return;
       }
     }catch(e){ if(!/404|not found/i.test(e.message||'')) console.warn('[Photo]',e); }
@@ -1664,7 +1664,26 @@ const Photo={
   PATH(){ return this.path; },
   list(){ return this.arr||[]; },
   add(){ return this.edit(-1); },
-  touch(){ this.dirty=true; this.render(); }
+  touch(){ this.dirty=true; this.render(); },
+  badge(){
+    const b=$('ph-cnt');
+    if(b) b.textContent=(this.arr||[]).length+' 张'+(this.dirty?' · 未保存':'');
+    const s=$('ph-save');
+    if(s) s.style.opacity=this.dirty?'1':'.6';
+  },
+  /* ---- 序列化/拉取（原被误放在 Video 段内，导致 save 报 _payload is not a function）---- */
+  _payload(){
+    if(this.rawFmt==='arr') return JSON.stringify(this.arr,null,2);
+    const o={};
+    o.photos=this.arr;
+    if(this._cmt) o._comment=this._cmt;
+    return JSON.stringify(o,null,2);
+  },
+  async _freshSha(){
+    try{ const r=await API.file(this.PATH()); this.sha=(r&&r.sha)||null; }
+    catch(e){ this.sha=null; }
+    return this.sha;
+  }
 
 };   /* ← Photo 对象收口 */
 
