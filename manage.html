@@ -468,6 +468,31 @@ textarea.inp{resize:vertical;min-height:60px;line-height:1.6}
             <div class="hint" style="margin-top:6px">仅对 jpg / png / webp / gif 生效；mp3、json 等不受影响。原图不会上传。</div>
           </div>
           <div id="m-ren"></div>
+
+          <!-- ★ 内置备用上传器：不依赖 Media.init 绑定链路，用 label[for] 原生激活文件框 -->
+          <div class="card" style="margin-top:10px;border-color:#30363d">
+            <div class="ct">🛟 备用上传 <span class="tag">不受主上传区故障影响</span></div>
+            <div class="hint" style="margin-bottom:8px">主上传区点不动时用这个。走同一套 Token 与仓库配置，中文名自动转英文。</div>
+            <label class="drop" id="bu-zone" for="bu-file" style="display:block;cursor:pointer">
+              <div class="ic">⬆</div>
+              <div class="m1">点击选择文件</div>
+              <div class="m2">或拖到此处 · 多文件可一次选</div>
+            </label>
+            <input type="file" id="bu-file" multiple hidden>
+            <div class="fld" style="margin-top:9px">
+              <label>存放目录</label>
+              <select class="inp" id="bu-dir">
+                <option value="assets/img">assets/img（图片）</option>
+                <option value="assets/music">assets/music（音频）</option>
+                <option value="assets">assets（根目录）</option>
+              </select>
+            </div>
+            <div style="margin-top:8px;display:flex;gap:6px">
+              <button class="btn" id="bu-test">🔍 测试 Token</button>
+              <button class="btn ghost" id="bu-clear">清空日志</button>
+            </div>
+            <div id="bu-log" style="margin-top:8px;max-height:200px;overflow:auto;font-size:12px;line-height:1.7;word-break:break-all"></div>
+          </div>
         </div>
         <div class="card">
           <div class="ct">🗂 文件管理 <span class="tag" id="m-cnt"></span></div>
@@ -913,7 +938,7 @@ function switchTab(name,btn){
   tp.classList.add('on');
   document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b===btn));
   /* 首次切到才拉数据，省 API 额度 */
-  const L={media:()=>{ if(window.Media&&Media.ensure) Media.ensure(); return Media.load(); },build:()=>Build.load(),files:()=>Files.load(),
+  const L={media:()=>{ if(window.Media&&Media.ensure) Media.ensure(); if(window.BUp) BUp.init(); return Media.load(); },build:()=>Build.load(),files:()=>Files.load(),
            stats:()=>{ if(window.Stats&&Stats.load) Stats.load(); else {const b=$('m-bar'); if(b) b.innerHTML='<p class=\'muted\'>❌ Stats 模块未加载，请重新保存 manage.html</p>';} },music:()=>Music.load()};
   if(L[name]) safe(name,L[name]);
 }
@@ -1794,6 +1819,162 @@ const Media={
 /* =============================================================
    §13  面板：构建监视
    ============================================================= */
+/* ============================================================
+   §BU 内置备用上传器（Backup Uploader）
+   —— 完全独立于 Media 对象：不调 Media.init / 不依赖 _bd 绑定标记
+      / 不依赖压缩 WASM / 不依赖 m-dir。用 <label for> 原生激活文件框，
+      规避 "控制台 input.click() 被 Chrome 拦截" 与 "init 链路中途抛错" 两类故障。
+   ============================================================ */
+const BUp={
+  busy:false,
+  /* UTF-8 安全的 base64 编码（分块 apply，避免大文件爆栈） */
+  b64(buf){
+    const u8=new Uint8Array(buf); let s='';
+    const CH=0x8000;
+    for(let i=0;i<u8.length;i+=CH) s+=String.fromCharCode.apply(null,u8.subarray(i,i+CH));
+    return btoa(s);
+  },
+  /* 中文名 → 英文短横线（与 Media.en 同策略，此处自带一份避免耦合） */
+  en(name){
+    const p=name.replace(/\.[^.]+$/,''), e=(name.match(/\.[^.]+$/)||[''])[0];
+    const s=p.replace(/[\u4e00-\u9fa5]/g,'-')
+             .replace(/[^A-Za-z0-9_-]+/g,'-')
+             .replace(/^-+|-+$/g,'').toLowerCase();
+    return (s || ('file-'+Date.now()))+e;
+  },
+  log(m,cls){
+    const box=document.getElementById('bu-log');
+    if(!box) return;
+    const d=document.createElement('div');
+    if(cls) d.style.color=cls;
+    d.innerHTML=m;
+    box.appendChild(d);
+    box.scrollTop=box.scrollHeight;
+  },
+  clear(){ const b=document.getElementById('bu-log'); if(b) b.innerHTML=''; },
+  tk(){
+    const el=document.getElementById('l-token');
+    return el ? el.value.trim() : '';
+  },
+  /* 与主上传区目录联动：切了主目录，备用器跟着切 */
+  syncDir(){
+    const main=document.getElementById('m-dir'), bu=document.getElementById('bu-dir');
+    if(main && bu && main.value) bu.value=main.value;
+  },
+  async test(){
+    const tk=this.tk();
+    if(!tk){ this.log('❌ 请先填写并连接 Token','#f85149'); return; }
+    this.log('⏳ 正在校验 Token…','#8b949e');
+    try{
+      const r=await fetch(`https://api.github.com/repos/${C.owner}/${C.repo}`,{
+        headers:{Authorization:'token '+tk}
+      });
+      if(r.ok){
+        this.log('✅ Token 有效，仓库可访问','#3fb950');
+        const sc=r.headers.get('x-oauth-scopes');
+        this.log('　 scopes: '+(sc||'(细粒度 Token 不显示 scopes)'),'#8b949e');
+      }else{
+        this.log('❌ '+r.status+' '+this.hint(r.status),'#f85149');
+      }
+    }catch(e){
+      this.log('❌ '+esc(e.message)+' '+this.hint(0),'#f85149');
+    }
+  },
+  hint(c){
+    if(c===401) return '← Token 错或已过期';
+    if(c===403) return '← 权限不足，或当前是 file:// 协议被 CORS 拦截，请改用 https 打开后台';
+    if(c===404) return '← 仓库名或分支不对';
+    if(c===409||c===422) return '← 文件已存在，先删旧的或改名';
+    if(c===0) return '← 网络或 CORS 失败，file:// 下常见，请改用 https 打开后台';
+    return '';
+  },
+  async up(file){
+    const tk=this.tk();
+    if(!tk){ this.log('❌ 请先填写并连接 Token','#f85149'); return; }
+    const dirEl=document.getElementById('bu-dir');
+    const dir=dirEl ? dirEl.value : 'assets/img';
+    const name=this.en(file.name);
+    const path=dir+'/'+name;
+    this.log('⏳ '+esc(file.name)+' <span style="color:#8b949e">→ '+esc(path)+' ('+(file.size/1024).toFixed(0)+'KB)</span>');
+    try{
+      const buf=await file.arrayBuffer();
+      const r=await fetch(`https://api.github.com/repos/${C.owner}/${C.repo}/contents/${path}`,{
+        method:'PUT',
+        headers:{Authorization:'token '+tk,'Content-Type':'application/json'},
+        body:JSON.stringify({
+          message:'chore: 上传 '+name,
+          content:this.b64(buf),
+          branch:C.branch
+        })
+      });
+      if(r.ok){
+        const d=await r.json();
+        this.log('✅ 成功　<a href="'+d.content.html_url+'" target="_blank" style="color:#58a6ff">在 GitHub 查看</a>','#3fb950');
+        if(typeof toast==='function') toast('已上传 '+name,'ok');
+      }else{
+        const e=await r.json().catch(()=>({}));
+        this.log('❌ '+r.status+' '+esc(e.message||r.statusText)+' '+this.hint(r.status),'#f85149');
+      }
+    }catch(e){
+      this.log('❌ '+esc(e.message)+' '+this.hint(0),'#f85149');
+    }
+  },
+  async go(files){
+    if(this.busy){ this.log('⚠ 上一批还在传，稍候','#d29922'); return; }
+    if(!files || !files.length) return;
+    this.busy=true;
+    this.log('—— 开始上传 '+files.length+' 个文件 ——','#58a6ff');
+    for(const f of files){ await this.up(f); }
+    this.busy=false;
+    this.log('—— 本批结束 ——','#58a6ff');
+  },
+  init(){
+    const zone=document.getElementById('bu-zone');
+    const fi=document.getElementById('bu-file');
+    if(!zone || !fi) return false;
+    if(zone._bd) return true;
+    zone._bd=1;
+
+    /* 点击：靠 label[for="bu-file"] 原生激活，这里不调 click() */
+    fi.addEventListener('change',()=>{
+      if(fi.files && fi.files.length) this.go([...fi.files]);
+      fi.value='';
+    });
+
+    /* 拖放：drop 事件本身即用户手势，不受 click 拦截策略影响 */
+    ['dragenter','dragover'].forEach(k=>{
+      zone.addEventListener(k,e=>{ e.preventDefault(); e.stopPropagation();
+        zone.style.borderColor='#58a6ff'; zone.style.background='rgba(88,166,255,.08)'; });
+    });
+    ['dragleave','drop'].forEach(k=>{
+      zone.addEventListener(k,e=>{ e.preventDefault(); e.stopPropagation();
+        zone.style.borderColor=''; zone.style.background=''; });
+    });
+    zone.addEventListener('drop',e=>{
+      const fl=e.dataTransfer && e.dataTransfer.files;
+      if(fl && fl.length) this.go([...fl]);
+    });
+
+    const bt=document.getElementById('bu-test');
+    if(bt) bt.addEventListener('click',()=>this.test());
+    const bc=document.getElementById('bu-clear');
+    if(bc) bc.addEventListener('click',()=>this.clear());
+
+    /* 与主目录select联动 */
+    const md=document.getElementById('m-dir');
+    if(md) md.addEventListener('change',()=>this.syncDir());
+
+    this.log('就绪。点上方区域选文件，或把文件拖进去。','#d29922');
+    return true;
+  }
+};
+/* 切到媒体库时确保备用器也初始化（与 Media.ensure 并列，互不干扰） */
+(function(){
+  const _emu=window.Media&&window.Media.ensure;
+  document.addEventListener('DOMContentLoaded',()=>{ setTimeout(()=>BUp.init(),300); });
+  window.addEventListener('load',()=>{ setTimeout(()=>BUp.init(),300); });
+})();
+
 const Build={
   async load(){
     try{
