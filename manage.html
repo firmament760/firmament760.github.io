@@ -1513,6 +1513,52 @@ const Photo={
   dn(i){ if(i<this.arr.length-1){ [this.arr[i+1],this.arr[i]]=[this.arr[i],this.arr[i+1]]; this._i=i+1; this.render(); this.touch(); } },
 
   /* 从「媒体库」清单挑图：Media.ensure() 幂等，没拉过就自动拉一次 */
+  row(p,i){
+    const esc=(x)=>String(x==null?'':x).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    return '<div class="li" style="cursor:pointer" onclick="Photo._i='+i+'">'+
+      '<span class="badge num">'+(i+1)+'</span>'+
+      '<div class="g">'+
+        '<div style="font-size:12px;color:var(--mut)">路径</div>'+
+        '<input class="inp" data-i="'+i+'" data-k="src" value="'+esc(p.src)+'" placeholder="photos/xxx.jpg" style="width:100%">'+
+        '<div style="font-size:12px;color:var(--mut);margin-top:6px">图注</div>'+
+        '<input class="inp" data-i="'+i+'" data-k="cap" value="'+esc(p.cap)+'" placeholder="踩上去会响" style="width:100%">'+
+        '<div style="font-size:12px;color:var(--mut);margin-top:6px">Alt</div>'+
+        '<input class="inp" data-i="'+i+'" data-k="alt" value="'+esc(p.alt)+'" placeholder="秋天的落叶" style="width:100%">'+
+      '</div>'+
+      '<div class="row" style="gap:4px">'+
+        '<button class="btn gh" title="上移" onclick="Photo.up('+i+')">↑</button>'+
+        '<button class="btn gh" title="下移" onclick="Photo.dn('+i+')">↓</button>'+
+        '<button class="btn gh" title="删除" onclick="Photo.del('+i+')">✕</button>'+
+      '</div>'+
+    '</div>';
+  },
+  bindOps(b){
+    if(!b||b._bd) return;
+    b.addEventListener('input',(e)=>{
+      const el=e.target; if(!el.dataset||el.dataset.k===undefined) return;
+      const i=Number(el.dataset.i), k=el.dataset.k;
+      if(this.arr[i]){ this.arr[i][k]=el.value.trim(); this.dirty=true; }
+    });
+    b._bd=1;
+  },
+  /* 批量粘贴：每行一条，支持 路径 | 图注 | alt */
+  bulk(){
+    const box=document.createElement('div');
+    box.innerHTML='<div style="font-size:12px;color:var(--mut);margin-bottom:6px">每行一张，格式：<code>路径 | 图注 | alt</code>（后两项可省）</div>'+
+      '<textarea id="ph-bulk-ta" class="inp" style="width:100%;height:180px;font:12px/1.6 Consolas,monospace" placeholder="photos/a.jpg | 落叶 | 秋天的落叶&#10;photos/b.jpg | 夜色"></textarea>';
+    dlg({t:'📋 批量粘贴照片',b:box,ok:()=>{
+      const ta=box.querySelector('#ph-bulk-ta'); if(!ta) return;
+      const lines=ta.value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+      let n=0;
+      lines.forEach(L=>{
+        const seg=L.split('|').map(s=>(s||'').trim());
+        if(!seg[0]) return;
+        this.arr.push({src:seg[0],cap:seg[1]||'',alt:seg[2]||seg[1]||''}); n++;
+      });
+      if(n){ this.dirty=true; this.render(); toast('已加入 '+n+' 张','ok'); }
+      else toast('没解析到有效行','bad');
+    }});
+  },
   async pick(){
     let files=[];
     try{
@@ -1604,7 +1650,12 @@ const Photo={
     };
     if(silent) return run();
     confirmDo('保存照片清单到 '+this.PATH()+' ？\n（提交后还需 npm run build 才会显示在相册页）',run);
-  }
+  },
+  /* ---- 兼容别名（按钮 onclick 依赖）---- */
+  PATH(){ return this.path; },
+  list(){ return this.arr||[]; },
+  add(){ return this.edit(-1); },
+  touch(){ this.dirty=true; this.render(); }
 
 };   /* ← Photo 对象收口 */
 
