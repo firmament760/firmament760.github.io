@@ -1434,6 +1434,31 @@ const Music={
     if(b.dataset.raw===undefined||b.dataset.raw==='') b.dataset.raw=b.textContent.replace(/\s*●\s*未保存/,'').trim();
     b.textContent = this.dirty ? (b.dataset.raw+' ● 未保存') : b.dataset.raw;
   },
+  up(i){ if(i>0){ const t=this.arr[i]; this.arr[i]=this.arr[i-1]; this.arr[i-1]=t; this.render(); this.touch();
+           if(Music.AUTO_PUSH_ORDER) Music.save(true); } },
+  dn(i){ if(i<this.arr.length-1){ const t=this.arr[i]; this.arr[i]=this.arr[i+1]; this.arr[i+1]=t; this.render(); this.touch();
+           if(Music.AUTO_PUSH_ORDER) Music.save(true); } },
+};
+window.Music=Music;
+
+const Photo={
+  KEY:'admin_photos_draft',
+  path:(window.C&&C.paths&&C.paths.photos)||'assets/js/photos.json',
+  arr:[], sha:null, dirty:false, rawFmt:'obj', _i:-1,
+
+  async load(){
+    try{
+      const r=await API.file(this.path);
+      if(r&&r.content){
+        const t=(r.content||'').replace(/^\uFEFF/,'').trim();
+        let j; try{ j=JSON.parse(t); }catch(e){ throw new Error('photos.json 不是合法 JSON'); }
+        this.rawFmt=Array.isArray(j)?'arr':'obj';
+        this.arr=(Array.isArray(j)?j:(j.photos||[])).map(p=>({src:p.src||'',cap:p.cap||'',alt:p.alt||''}));
+        this.sha=r.sha||null; this.dirty=false; this.render(); return;
+      }
+    }catch(e){ if(!/404|not found/i.test(e.message||'')) console.warn('[Photo]',e); }
+    this.rawFmt='obj'; this.arr=[]; this.sha=null; this.dirty=false; this.render();
+  },
   edit(i){
     /* i<0 或越界 = 新增模式 */
     const isNew=(i<0||i>=this.arr.length);
@@ -1450,7 +1475,7 @@ const Music={
     const mk=(cls,txt,fn)=>{const b=document.createElement('button');b.className=cls;b.textContent=txt;b.onclick=fn;return b;};
     const bar=document.createElement('div');
     bar.style.cssText='display:flex;gap:.6rem;margin-top:1rem';
-    bar.appendChild(mk('btn pri',(isNew?'添加':'保存'),()=>{
+    bar.appendChild(mk('pri',(isNew?'添加':'保存'),()=>{
       const g=id=>{const e=$(id);return e?e.value.trim():'';};
       const sv=g('ph-s');
       if(!sv){ toast('图片路径不能为空','warn'); return; }
@@ -1505,7 +1530,7 @@ const Music={
     const bar=document.createElement('div');
     bar.style.cssText='display:flex;gap:.6rem;margin-top:1rem';
     const mk=(c,t,fn)=>{const b=document.createElement('button');b.className=c;b.textContent=t;b.onclick=fn;return b;};
-    bar.appendChild(mk('btn pri','加入清单',()=>{
+    bar.appendChild(mk('pri','加入清单',()=>{
       const out=[]; const sel=$('pk-sel');
       if(sel) [...sel.selectedOptions].forEach(o=>out.push(o.value));
       const tx=$('pk-txt');
@@ -1572,7 +1597,9 @@ const Music={
     if(silent) return run();
     confirmDo('保存照片清单到 '+this.PATH()+' ？\n（提交后还需 npm run build 才会显示在相册页）',run);
   }
-};
+
+};   /* ← Photo 对象收口 */
+
 window.Photo=Photo;
 
 /* =============================================================
