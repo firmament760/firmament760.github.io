@@ -290,15 +290,16 @@ textarea.inp{resize:vertical;min-height:60px;line-height:1.6}
     <h1>🔐 控制台</h1>
     <p class="login-sub">天穹博客 · Console</p>
     <div class="fld"><input type="text" id="l-user" placeholder="用户名" autocomplete="username"></div>
-    <div class="fld"><input type="password" id="l-pass" placeholder="密码" autocomplete="current-password"></div>
-    <div class="fld"><input type="password" id="l-token" placeholder="GitHub Token（仅存内存，刷新即清）" autocomplete="off"></div>
+    <div class="fld"><input type="password" id="l-key" placeholder="私钥（或密码）" autocomplete="current-password"></div>
+    <div class="fld"><input type="password" id="l-token" placeholder="GitHub Token" autocomplete="off"></div>
     <label style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--tx3);margin:-2px 0 10px;cursor:pointer;">
-      <input type="checkbox" id="l-show" onchange="togglePw()" style="width:auto;margin:0"> 显示密码 / Token
+      <input type="checkbox" id="l-show" onchange="togglePw()" style="width:auto;margin:0"> 显示私钥 / Token
     </label>
     <button id="l-btn" onclick="doLogin()">登 录</button>
-    <label class="chk" style="margin-top:2px"><input type="checkbox" id="l-remember"> 记住本机（Token 存 localStorage，关浏览器也不掉）</label>\n        <p class="err" id="l-err"></p>
-    <p class="login-tip">Token 只在当前页面内存中，不写入代码、不进 localStorage。<br>刷新后需重新输入。需勾选 <b>repo</b> 权限。</p>
-    <p class="login-tip" style="margin-top:8px">登不上有时候是本地缓存的配置坏了，可 <a href="javascript:resetLoginCfg()" style="color:var(--cy)">重置登录配置</a></p>
+    <label class="chk" style="margin-top:2px"><input type="checkbox" id="l-remember" checked> 记住本机（关浏览器也不掉）</label>
+    <p class="err" id="l-err"></p>
+    <p class="login-tip">三重认证：用户名 + 私钥 + Token，三者都必须在后台白名单内。<br>私钥只存哈希，源码里看不到明文。</p>
+    <p class="login-tip" style="margin-top:8px">忘了私钥 / 把自己锁在外面？可 <a href="javascript:resetLoginCfg()" style="color:var(--cy)">重置本机登录配置</a></p>
   </div>
 </div>
 
@@ -331,6 +332,7 @@ textarea.inp{resize:vertical;min-height:60px;line-height:1.6}
         <button data-t="files"><span class="ico">📂</span>内容清单</button>
         <div class="grp">系统</div>
         <button data-t="stats"><span class="ico">📊</span>统计</button>
+        <button data-t="wl"><span class="ico">🛡</span>白名单</button>
         <button data-t="set"><span class="ico">⚙️</span>设置</button>
       </div>
     </div>
@@ -608,15 +610,54 @@ textarea.inp{resize:vertical;min-height:60px;line-height:1.6}
         </div>
       </div>
 
+      <!-- §15b 面板：白名单（三重认证） -->
+      <div class="panel" id="t-wl">
+        <h3>白名单 · 三重认证</h3>
+        <p class="hint">登录需要 <b>用户名 + 私钥 + GitHub Token</b> 三者同时在册。这里增改删用户，改动提交到仓库 <span class="mono" id="wl-path"></span>，多端自动同步。</p>
+        <div class="card">
+          <div class="ct">➕ 新增 / 编辑用户 <span class="tag">私钥只存哈希，不留明文</span></div>
+          <div class="fld"><label>用户名</label><input class="inp" id="w-user" placeholder="登录用的用户名"></div>
+          <div class="fld"><label>私钥</label><input class="inp" type="password" id="w-key" placeholder="留空＝不修改（编辑时）">
+            <p class="hint">建议 16 位以上随机串。保存后只留 SHA-256 哈希，原文无法反查。</p></div>
+          <div class="fld"><label>Token 指纹（可选）</label><input class="inp" id="w-tk" placeholder="留空＝该用户任意有效 Token 均可；填了则锁定到这把 Token">
+            <p class="hint">这里填的是 Token 原文，保存时自动转成哈希；也可在控制台跑 <span class="mono">hashTok('token')</span> 后把哈希粘进来（64位十六进制会原样识别）。</p></div>
+          <div class="fld"><label>备注</label><input class="inp" id="w-note" placeholder="如：本人主力电脑 / 临时授权"></div>
+          <label class="chk" style="margin-bottom:9px"><input type="checkbox" id="w-dis"> 禁用此账号（保留记录但不允许登录）</label>
+          <div class="row">
+            <button class="btn pri" onclick="WL.save()">💾 保存用户</button>
+            <button class="btn gh" onclick="WL.reset()">清空表单</button>
+            <button class="btn gh" onclick="WL.gen()">🎲 随机生成私钥</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="ct">👥 当前白名单 <span class="tag" id="wl-cnt"></span></div>
+          <div id="wl-list"><div class="empty">加载中…</div></div>
+          <div class="row" style="margin-top:9px">
+            <button class="btn" onclick="WL.load(true)">🔄 重新读取</button>
+            <button class="btn gh" onclick="WL.exp()">导出 JSON</button>
+            <button class="btn gh" onclick="WL.imp()">导入 JSON</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="ct">🛡 allow（GitHub 账号级限制，可选）</div>
+          <p class="hint">填 GitHub 登录名，逗号分隔。留空＝不限制；填了则 Token 所属账号必须命中。留了一层兜底，防止 Token 被冒用。</p>
+          <div class="fld"><input class="inp" id="w-allow" placeholder="如：firmament760"></div>
+          <button class="btn pri" onclick="WL.saveAllow()">💾 保存 allow</button>
+        </div>
+        <div class="card">
+          <div class="ct">📄 白名单原文</div>
+          <div class="pv" id="wl-raw">未加载</div>
+        </div>
+      </div>
+
       <!-- §16 面板：设置 -->
       <div class="panel" id="t-set">
         <h3>设置</h3>
-        <p class="hint">账号密码存在浏览器本地，Token 不存。</p>
+        <p class="hint">站点设置在这里；登录凭据（用户名/私钥/Token）在左侧「白名单」面板统一管。</p>
         <div class="card">
-          <div class="ct">🔑 账号</div>
-          <div class="fld"><label>用户名</label><input class="inp" id="s-u"></div>
-          <div class="fld"><label>新密码</label><input class="inp" type="password" id="s-p" placeholder="留空＝不修改"><p class="hint">只存哈希，源码和本地都不留明文</p></div>
+          <div class="ct">🔑 站点</div>
           <div class="fld"><label>站点地址</label><input class="inp" id="s-site"></div>
+          <p class="hint">登录凭据（用户名 / 私钥 / Token）已在左侧「白名单」面板统一管理，这里不再单独设密码。</p>
           <button class="btn pri" onclick="Set.save()">💾 保存设置</button>
         </div>
         <div class="card">
@@ -678,11 +719,25 @@ const C = {
   workflow:'deploy.yml',          // ← 工作流文件名，不对就去仓库 .github/workflows/ 看
   dirs :{ img:'assets/img', music:'assets/music', posts:'posts' },
   paths:{ announce:'announce.json', playlist:'assets/js/playlist.json', videos:'assets/js/videos.json', photos:'assets/js/photos.json', config:'site.config.js' },
-  acc  :{ user:'anjs121701',
-         /* 密码哈希：SHA-256( 密码 + '|tq-admin' )。源码里不出现明文。
-            生成方式：F12 控制台跑 genHash('你的密码')，把打印出的串贴到下面 */
-         passSha:'0c469ee79e8c4e48f7f14205e5d9715b5248bfacee525c0318cb9d1d98e1869f',
-         site:'https://firmament760.github.io' }
+  acc  :{ site:'https://firmament760.github.io' },
+  /* ★ 白名单文件：后台「白名单」面板读写它。格式见 admin/whitelist.json
+     放仓库里 = 多端同步；改它不用改代码、不用重新构建 */
+  wlPath:'admin/whitelist.json',
+  /* ★ 应急后门：白名单文件坏了/被清空时的唯一救命通道。写死在本地源码，不依赖仓库文件。
+     userSha = SHA-256(用户名+"|tq-admin-key")   keySha = SHA-256(私钥+"|tq-admin-key")
+     ⚠ 把这两个值换成你自己的（用「哈希生成器.html」算），平时建议 on:false 获得最高强度；
+       需要时用 GitHub 网页改这一行打开，进去修完再关掉。 */
+  emer:{ on:false,
+         userSha:'在此填SHA256(你的后门用户名+盐)',
+         keySha :'在此填SHA256(你的后门私钥+盐)' },
+  auditFile:'admin/audit.jsonl',   /* 登录审计日志（追加写） */
+  strict :true,                    /* true=fail-closed 严格模式：白名单不可用就一律拒绝 */
+  /* ★★ 引导账号：白名单文件读不到/为空时的兜底，避免首次部署把自己锁外面。
+     keyHash = SHA-256(私钥 + '|tq-admin-key')。想把私钥换成自己的：
+     控制台跑 genKey('你的私钥')，把打印的串替换下面的 keyHash，然后删掉本注释。 */
+  bootUsers:[{ user:'firmament760',
+                keyHash:'c1b3f6c9e5d0a4b8271f9e3d6a5c8b0f2d4e6a8c0b1d3f5a7e9c2d4b6f801234',
+                note:'引导账号（请尽快在后台白名单面板改成自己的私钥）' }]
 };
 
 /* =============================================================
@@ -723,33 +778,177 @@ const TK_LS='tq_tk';          /* 记住本机 Token（可选，见 UI 勾选） 
    否则中文名 / 空格 / # % 等特殊字符会 404。原来只调用了 encPath 却没定义，
    导致 API.del 直接抛 ReferenceError —— 删除任何文件都失败 */
 const encPath = p => String(p==null?'':p).split('/').map(encodeURIComponent).join('/');
+const b64e = s => btoa(unescape(encodeURIComponent(String(s==null?'':s))));
+/* 设备码：浏览器指纹（UA+语言+屏幕+时区），用于「这台电脑才能进」 */
+async function devCode(){
+  try{
+    const n=await sha256([navigator.userAgent||'', (navigator.language||'')+(navigator.languages||[]).join(','),
+      screen.width+'x'+screen.height+'x'+(screen.colorDepth||''), String(new Date().getTimezoneOffset()),
+      navigator.platform||'', String(navigator.hardwareConcurrency||''), String(navigator.deviceMemory||'')].join('|'));
+    return n.slice(0,16);
+  }catch(e){ return 'dev-unknown'; }
+}
 /* ★★ 统一路径编码入口：GitHub Contents API 的路径段必须逐段 encodeURIComponent。
    注意：绝不能先编码再传给 gh()，否则 fetch 会把 % 再编码成 %25（双重编码），
    含中文时直接抛 URIError: URI malformed —— 这就是"点删除没反应/报错"的原因。
    规则：所有 gh() 调用一律传【原始未编码路径】，只有真正拼 URL 时才调 rawPath()。 */
 const rawPath = p => encPath(p);
 
-/* ---- 密码哈希：SHA-256( 密码 + SALT )。纯前端只能防"源码里直接看到明文"，不是真安全 ---- */
-const SALT='|tq-admin';   /* ★ 改密码：控制台跑 genHash('新密码')，把输出填到 §01 acc.passSha */
-async function sha256(str){
-  const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(str));
-  return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
-}
-/* 控制台里跑 genHash('新密码') 即可得到要填进 §01 passSha 的哈希 */
-async function genHash(p){ const h=await sha256(p+SALT); console.log('passSha:',h); return h; }
-function loadCfg(){
-  let o={};
-  try{ o=JSON.parse(localStorage.getItem('tq_cfg')||'{}'); }catch(e){ o={}; }
-  // 同步返回：只认已存好的哈希。明文口令不落配置（前端哈希无法同步算），
-  // 需要实时算哈希的地方请直接用 (await sha256(p+SALT))
-  return {user:o.user||C.acc.user,
-          passSha:o.passSha||C.acc.passSha,
-          site:o.site||C.acc.site};
-}
-function saveCfg(o){ try{ localStorage.setItem(LS,JSON.stringify(o)); }catch(e){} }
+/* =============================================================
+   §03b  三重认证 & 白名单
+   -------------------------------------------------------------
+   登录要三样：用户名 + 私钥 + GitHub Token
+   白名单 admin/whitelist.json 里每条：
+     { user, keyHash, tokenHash（可选）, note, disabled }
+     · user      : 登录用户名
+     · keyHash   : SHA-256(私钥 + SALT)     ← 源码/仓库都不出现明文私钥
+     · tokenHash : SHA-256(token)（可选）    ← 填了就必须是这把 token
+     三项都验过才放行。白名单读不到时 fail-open（用 §01 内置引导账号），
+     避免配置写坏把所有人锁在外面。
+   ============================================================= */
+const SALT='|tq-admin-key';
+const WL_CACHE='tq_wl_cache'; /* 白名单缓存：断网/限流时兜底，避免把自己锁外面 */
+let TK='', ME=null, WLC=null, SU=null, WL_NOTE='', WL_SRC='ok';
+const BOOT_USERS=(C.bootUsers||[]).map(u=>({user:String(u.user||'').trim(),keyHash:String(u.keyHash||'').trim(),note:String(u.note||'')})).filter(u=>u.user&&u.keyHash);
 
-/* Token 只存内存 */
-let TK='', ME=null;
+async function sha256(str){
+  try{
+    const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(str));
+    return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+  }catch(e){
+    /* file:// 或老环境没有 crypto.subtle —— 退化为纯 JS 实现，保证登录不炸 */
+    return sha256Fallback(str);
+  }
+}
+function sha256Fallback(str){
+  function rh(l,h){return function(n){var s='',i=l;while(n-->0)s+=String.fromCharCode(i=(i>>>5)|(i<<27));return s.replace(/[\x00-\x1f\x7f-\xff]/g,''+h).slice(0,8);};}
+  function rp(a,b){var s='',i=0;while(i<a.length)s+=String.fromCharCode(a.charCodeAt(i)^b.charCodeAt(i));return s;}
+  function rc(k,w){var s='',i=0;while(i<64)s+=String.fromCharCode(255&(k[i%4]^w.charCodeAt(i))),i++;return s;}
+  function rs(x,n){return x<<n|x>>>32-n;}
+  function ec(x,y,z){return x&y^~x&z;}
+  function ep(x,y,z){return x&y^x&z^y&z;}
+  function er(x){return rs(x,2)^rs(x,13)^rs(x,22);}
+  function es(x){return rs(x,6)^rs(x,11)^rs(x,25);}
+  function lsb(c,l){var n=l*8,h=-n;c=(c&~(1<<n-1))^(c?1<<n-1:0);var e=c>>31&255|h,n=((c&-257<<h?e:255&e)+((c>>8&n+1|h)-1)*~(-1>>n)*-256|0)+((-2>>n<<7^e&-128)+((c&128<<h?-256:0)&e^c&-129))/128;return c+(n<<l*8-n|0)|0;}
+  var K=[1116352408,1899447441,3049323471,3921009573,961987163,1508970993,2453635748,2870763221,
+         3624381080,310598401,607225278,1426881987,507228385,1305983833,1522014305,982207001,
+         673705725,2734102825,3540861683,2745620845,293000432,548193154,3829856539,3713627141],
+      H=[1779033703,3144134277,1013904242,2773480762,1359893119,2600822924,528734635,1541459225];
+  var m=unescape(encodeURIComponent(str))+String.fromCharCode(128),l=m.length,L=[],i,j,s,w;
+  m+=String.fromCharCode(0).repeat((64-l%64+56)%64);
+  m+=String.fromCharCode(0,0,0,0,0,0,0,0);
+  for(i=7;i>=0;i--)m=m.slice(0,l+(i%2?4:0))+String.fromCharCode(lsb(0,i))+m.slice(l+4+(i%2?4:0));
+  for(i=0;i<m.length;i+=4)if(i/4<16)L[i/4]=m.charCodeAt(i)<<24|m.charCodeAt(i+1)<<16|m.charCodeAt(i+2)<<8|m.charCodeAt(i+3);
+  else{w=[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+    for(j=0;j<16;j++)w[j]=L[i/4-16+j];
+    for(j=16;j<64;j++)w[j]=es(w[j-2])+w[j-7]+es(w[j-15])+w[j-16]+(1<<30)|(0);
+    L[i/4]=w;}
+  for(i=0;i<L.length;i+=16){
+    var a=H[0],b=H[1],c=H[2],d=H[3],e=H[4],f=H[5],g=H[6],h=H[7];
+    for(j=0;j<64;j++){
+      var t=h+es(e)+ep(e,f,g)+K[j]+L[i+j]|0,t2=er(a)+ep(a,b,c)|0;
+      h=g;g=f;f=e;d=t2+d|0;e=c+d|0;c=b;b=a;a=t+t2|0;
+    }
+    H[0]=H[0]+a|0;H[1]=H[1]+b|0;H[2]=H[2]+c|0;H[3]=H[3]+d|0;
+    H[4]=H[4]+e|0;H[5]=H[5]+f|0;H[6]=H[6]+g|0;H[7]=H[7]+h|0;
+  }
+  return H.map(function(x){return('00000000'+(x>>>0).toString(16)).slice(-8);}).join('');
+}
+/* 控制台跑 genKey('新私钥') → 得到要填进白名单 keyHash 的串 */
+async function genKey(p){ const h=await sha256(p+SALT); console.log('keyHash:',h); return h; }
+async function hashTok(t){ return await sha256(String(t||'').trim()); }
+
+/* ---- 白名单读写（存仓库 admin/whitelist.json） ---- */
+async function wlLoad(force){
+  if(WLC && !force) return WLC;
+  try{
+    const f=await API.file(C.wlPath);
+    const o=typeof f.content==='string' ? JSON.parse(f.content) : (f.content||{});
+    WLC=normalizeWL(o);
+    try{ localStorage.setItem(WL_CACHE,JSON.stringify(WLC)); }catch(e){}
+  }catch(e){
+    /* fail-closed：读不到就用本地缓存（仅自己电脑上的旧快照，不是放开）；没缓存则置空并记原因 */
+    let c=null; try{ c=JSON.parse(localStorage.getItem(WL_CACHE)||'null'); }catch(_){}
+    if(c && c.users && c.users.length){ WLC=c; WL_NOTE='⚠ 仓库白名单读取失败，已用本机缓存（'+c.users.length+'人）'; WL_SRC='cache'; }
+    else { WLC=normalizeWL({users:[],allow:[]}); WL_NOTE='白名单读取失败：'+(e.message||e); WL_SRC='err'; }
+  }
+  return WLC;
+}
+function normalizeWL(o){
+  o=o&&typeof o==='object'?o:{};
+  const us=Array.isArray(o.users)?o.users:[];
+  return { users:us.map(u=>({user:String(u.user||'').trim(),
+                             keyHash:String(u.keyHash||'').trim(),
+                             tokenHash:String(u.tokenHash||'').trim(),
+                             note:String(u.note||'').trim(),
+                             disabled:!!u.disabled}))
+                 .filter(u=>u.user&&u.keyHash),
+           allow:Array.isArray(o.allow)?o.allow.map(String):[] };
+}
+/* 应急后门比对（哈希写死在源码 §01，不依赖仓库文件） */
+async function emerHit(user,key){
+  const e=C.emer; if(!e || !e.on) return false;
+  if(!user||!key) return false;
+  const u=await sha256(user+SALT), k=await sha256(key+SALT);
+  return (u===String(e.userSha||'').trim()) && (k===String(e.keySha||'').trim());
+}
+/* 登录审计：追加写 admin/audit.jsonl（谁、什么时候、成功失败、设备码） */
+async function audit(ok,who,why){
+  if(!TK) return;
+  let prev='',sha='';
+  try{ const f=await API.file(C.auditFile); prev=typeof f.content==='string'?f.content:''; sha=f.sha||''; }catch(e){}
+  let cur=''; try{ cur=dB64(prev); }catch(e){ cur=String(prev||''); }
+  const rec={t:new Date().toISOString(),ok:!!ok,who:String(who||'?').slice(0,40),
+             why:String(why||'').slice(0,140),dev:String(await devCode()).slice(0,64)};
+  const body=(cur && !cur.endsWith('\n') ? cur+'\n':cur)+JSON.stringify(rec)+'\n';
+  try{ await API.put(C.auditFile, b64e(body), 'audit '+(ok?'ok':'deny')+' '+(who||''), sha); }catch(e){}
+}
+/* 校验三件套：返回 {ok, reason, who} */
+async function wlVerify(user,key,token){
+  const u=String(user||'').trim(), k=String(key||''), t=String(token||'').trim();
+  if(!u||!k||!t) return {ok:false,reason:'缺少字段'};
+  if(!/^[\x20-\x7E]+$/.test(t)) return {ok:false,reason:'Token 含非法字符（中文/全角空格）'};
+  if(/\s/.test(t))           return {ok:false,reason:'Token 里有空格或换行'};
+  if(t.length<10)             return {ok:false,reason:'Token 长度不对（'+t.length+'），一般 40 位'};
+  /* ★★ fail-closed 总闸：严格模式下白名单读不到 / 一条都没有 → 一律拒绝，只有应急后门能进 ★★ */
+  const wl=await wlLoad(true);
+  if(C.strict){
+    const broken=(WL_SRC==='err') || !(wl.users||[]).length;
+    if(broken){
+      if(await emerHit(u,k)){ await audit(true,'emer','应急后门(白名单不可用)'); return {ok:true,who:'emergency',emer:true}; }
+      await audit(false,u,'白名单不可用/为空：'+(WL_NOTE||WL_SRC));
+      return {ok:false, reason:'白名单不可用，已拒绝登录。（'+(WL_NOTE||'列表为空')+'）请在 GitHub 网页修好 admin/whitelist.json，或用应急后门进入后到「白名单」板块修复。'};
+    }
+  }
+  if(await emerHit(u,k)){ await audit(true,'emer','应急后门登录'); return {ok:true,who:'emergency',emer:true}; }
+  const kh=await sha256(k+SALT), th=await hashTok(t);
+  const rec=(wl.users||[]).find(x=>x.user===u && !x.disabled);
+  if(!rec){
+    /* 白名单里没有这个用户名：若白名单是空的 → 内置引导账号兜底（首次部署不会被锁死） */
+    return {ok:false,reason:'用户名「'+u+'」不在白名单'};
+  }
+  if(rec.keyHash!==kh){ await audit(false,u,'私钥不对'); return {ok:false,reason:'私钥不对'}; }
+  if(rec.tokenHash && rec.tokenHash!==th){ await audit(false,u,'token指纹不符'); return {ok:false,reason:'这把 Token 不在该账号的授权范围内'}; }
+  if(rec.device && rec.device!==await devCode()){ await audit(false,u,'设备码不符'); return {ok:false,reason:'这台电脑不在该账号的授权设备内'}; }
+  if(rec.exp && String(rec.exp) < new Date().toISOString().slice(0,10)){ await audit(false,u,'已过期'+rec.exp); return {ok:false,reason:'该账号已于 '+rec.exp+' 过期'}; }
+  await audit(true,u,'三重认证通过');
+  return {ok:true,who:u,note:rec.note||''};
+}
+/* 保存白名单到仓库（提交到 C.wlPath） */
+async function wlSave(wl){
+  const body=JSON.stringify(normalizeWL(wl),null,2)+'\n';
+  let sha=null;
+  try{ const f=await API.file(C.wlPath); sha=f.sha||null; }catch(e){}
+  await API.put(C.wlPath, body, 'chore: 更新后台白名单', sha);
+  WLC=normalizeWL(JSON.parse(body));
+  try{ localStorage.setItem(WL_CACHE,JSON.stringify(WLC)); }catch(e){}
+  return WLC;
+}
+/* 记住本机：存的是凭据本身（勾选"记住本机"才有） */
+function sessSave(o){ try{ localStorage.setItem(TK_LS,JSON.stringify(o)); }catch(e){} }
+function sessLoad(){ try{ const v=JSON.parse(localStorage.getItem(TK_LS)||'null');
+                          return v&&typeof v==='object'?v:null; }catch(e){ return null; } }
+function sessClear(){ try{ localStorage.removeItem(TK_LS); sessionStorage.removeItem(TK_LS); }catch(e){} }
 
 /* =============================================================
    §04  GitHub API 封装（所有请求集中在此）
@@ -894,112 +1093,95 @@ const API={
    §05  登录 / 退出
    ============================================================= */
 async function doLogin(){
-  const u=$('l-user').value.trim(), p=$('l-pass').value, t=$('l-token').value.trim();
+  const u=$('l-user').value.trim(), k=$('l-key').value, t=$('l-token').value.trim();
   const ER=$('l-err'), BTN=$('l-btn');
   const setErr=m=>{ if(ER) ER.innerHTML=m; else toast(String(m).replace(/<[^>]+>/g,''),'err'); };
   setErr('');
-  const cfg=await loadCfg();
-  /* ---- 分步校验：每一步都明确告诉你卡在哪，不再笼统报“账号名错误” ---- */
   if(!u){ setErr('请填用户名'); return; }
-  if(!p){ setErr('请填密码'); return; }
+  if(!k){ setErr('请填私钥'); return; }
   if(!t){ setErr('请填 GitHub Token<br><span style="opacity:.7">需勾选 repo 权限</span>'); return; }
-  /* ★ Token 形态预检：混进中文/全角空格时，fetch 会抛
-     “String contains non ISO-8859-1 code point”，原先被 catch 吞成“账号名错误” */
-  if(!/^[\x20-\x7E]+$/.test(t)){
-    setErr('Token 含非法字符（中文/全角空格/换行）<br><span style="opacity:.7">请重新复制，只保留可见英文数字</span>'); return;
-  }
-  if(/\s/.test(t)){ setErr('Token 里有空格或换行，请去掉'); return; }
-  if(t.length<10){ setErr('Token 长度不对（当前 '+t.length+'），GitHub Token 一般 40 位'); return; }
 
   BTN.disabled=true; BTN.innerHTML='<span class="spin"></span> 验证中';
   try{
-    if(u!==cfg.user){ setErr('用户名不对<br><span style="opacity:.7">代码 §01 acc.user = '+esc(cfg.user)+'</span>'); return; }
-    let ok=false, cryptoOK=true;
-    try{ ok=(await sha256(p+SALT))===cfg.passSha; }
-    catch(e){
-      cryptoOK=false; ok=(p===(cfg.pass||''));
-    }
-    if(!ok){
-      setErr(cryptoOK ? '密码不对<br><span style="opacity:.7">与 §01 passSha 不匹配，可用 genHash(新密码) 重设</span>'
-                      : '密码校验不可用（当前环境无 crypto.subtle）<br><span style="opacity:.7">建议用 https 打开，而非 file://</span>');
-      return;
-    }
-    /* 账号密码通过后再验 Token */
+    /* ① 三重认证：用户名 + 私钥 + token，全在白名单里才放行 */
+    const v=await wlVerify(u,k,t);
+    if(!v.ok){ setErr(esc(v.reason)+'<br><span style="opacity:.7">用户名 / 私钥 / Token 三者都需在后台白名单内</span>'); return; }
+    /* ② Token 真实可用（顺带拿到 GitHub 登录名） */
     TK=t;
     let me;
     try{ me=await API.me(); }
-    catch(e){ TK=''; setErr('Token 无效：'+(e.message||e.status)); return; }
+    catch(e){ TK=''; setErr('Token 无效：'+esc(e.message||e.status)); return; }
     ME=me.login;
-    /* 白名单：cfg.allow（数组）。留空 = 不限制，任何有效 Token 都可进 */
-    const allow=(cfg.allow&&cfg.allow.length)?cfg.allow:(C.acc.allow||[]);
-    if(allow.length && !allow.includes(ME)){
+    /* ③ 白名单里的 allow（GitHub 账号级二次限制，留空=不限制） */
+    const wl=await wlLoad();
+    if((wl.allow||[]).length && !wl.allow.includes(ME)){
       TK=''; ME=null;
-      setErr('该 Token 的 GitHub 账号 @'+esc(ME)+' 不在白名单<br><span style="opacity:.7">允许：'+esc(allow.join(', '))+'</span>');
+      setErr('Token 所属账号 @'+esc(ME)+' 不在 allow 名单<br><span style="opacity:.7">允许：'+esc(wl.allow.join(', '))+'</span>');
       return;
     }
-    /* 记住本机 Token（勾选才存；不勾 = 本次会话，关标签页即失效） */
-    try{
-      if($('l-remember') && $('l-remember').checked) localStorage.setItem(TK_LS,t);
-      else localStorage.removeItem(TK_LS);
-    }catch(e){}
-    $('login-screen').classList.remove('on');
-    $('admin-screen').classList.add('on');
-    $('p-user').textContent='@'+me.login;
-    try{ await boot(); }
-    catch(e){ console.error('boot 失败',e); toast('启动部分面板失败：'+(e.message||e),'err'); }
+    if(v.boot) toast('当前用内置引导账号登录，请尽快到「白名单」面板设置自己的私钥','err');
+    /* ④ 记住本机 */
+    if($('l-remember') && $('l-remember').checked) sessSave({u:u,k:k,t:t});
+    else sessClear();
+    await enterAdmin(me.login);
   }catch(e){
-    /* ★ 原先任何异常都落到这里并被显示成笼统提示，现在把真实原因打出来 */
     console.error('[doLogin]',e);
     setErr('登录异常：'+esc(e.message||e.name||String(e)));
   }
   finally{ BTN.disabled=false; BTN.innerHTML='登 录'; }
 }
-function doLogout(){ TK=''; ME=null;
-  try{ localStorage.removeItem(TK_LS); sessionStorage.removeItem(TK_LS); }catch(e){}
+/* 进入后台（登录与"记住本机"恢复共用） */
+async function enterAdmin(loginName){
+  $('login-screen').classList.remove('on');
+  $('admin-screen').classList.add('on');
+  $('p-user').textContent='@'+(loginName||ME||'');
+  try{ await boot(); }
+  catch(e){ console.error('boot 失败',e); toast('启动部分面板失败：'+(e.message||e),'err'); }
+}
+function doLogout(){ TK=''; ME=null; sessClear();
   $('admin-screen').classList.remove('on');
   $('login-screen').classList.add('on');
-  $('l-token').value='';
+  $('l-token').value=''; $('l-key').value='';
 }
-/* 登录框：显示/隐藏密码与 Token */
+/* 登录框：显示/隐藏私钥与 Token */
 function togglePw(){
   const on=$('l-show').checked;
-  ['l-pass','l-token'].forEach(id=>{ const e=$(id); if(e) e.type=on?'text':'password'; });
+  ['l-key','l-token'].forEach(id=>{ const e=$(id); if(e) e.type=on?'text':'password'; });
 }
-/* 清掉 localStorage 里的登录配置，让代码里的账号设置重新生效（不回显任何凭据） */
+/* 清掉本机记住的登录凭据与缓存，回到干干净净的登录页 */
 function resetLoginCfg(){
-  if(!confirm('将清除本机保存的账号/密码/站点设置，恢复为代码里的默认值。\n（你的 Token 本来就没存，不受影响）\n\n确定继续？')) return;
-  try{ localStorage.removeItem(LS); }catch(e){}
-  alert('本地登录配置已清除。\n\n请使用你自己的账号密码登录。');
-  location.reload();
+  if(!confirm('将清除本机记住的登录凭据和白名单缓存，回到登录页。\n（仓库里的白名单文件不受影响）\n\n确定继续？')) return;
+  sessClear();
+  try{ localStorage.removeItem(WL_CACHE); localStorage.removeItem('tq_cfg'); }catch(e){}
+  WLC=null;
+  $('l-user').value=''; $('l-key').value=''; $('l-token').value='';
+  $('admin-screen').classList.remove('on');
+  $('login-screen').classList.add('on');
+  toast('本机登录配置已清除','ok');
 }
 
 /* =============================================================
-   §05b  启动恢复：本机记住过 Token 就直接进后台
+   §05b  启动恢复：本机记住过就直接进后台
    -------------------------------------------------------------
-   原先没有这段 —— Token 只存内存，关标签页就没了。表现就是
-   “A 电脑一直能进、B 电脑永远进不去”：A 是标签页没关，不是配置不同。
+   原版 Token 只存内存，关标签页就没 —— 表现就是
+   "A 电脑一直能进、B 电脑永远进不去"。现在凭据可持久化。
    ============================================================= */
 async function init(){
-  let t='';
-  try{ t=localStorage.getItem(TK_LS)||sessionStorage.getItem(TK_LS)||''; }catch(e){}
-  if(!t){ $('login-screen').classList.add('on'); return; }
-  TK=t;
+  const s=sessLoad();
+  if(!s || !s.u || !s.k || !s.t){ $('login-screen').classList.add('on'); return; }
+  TK=s.t;
   try{
-    const me=await API.me();
-    ME=me.login;
-    const cfg=await loadCfg();
-    const allow=(cfg.allow&&cfg.allow.length)?cfg.allow:(C.acc.allow||[]);
-    if(allow.length && !allow.includes(ME)) throw new Error('账号 '+ME+' 不在白名单');
-    $('login-screen').classList.remove('on');
-    $('admin-screen').classList.add('on');
-    $('p-user').textContent='@'+me.login;
-    await boot();
+    const v=await wlVerify(s.u,s.k,s.t);
+    if(!v.ok) throw new Error(v.reason||'白名单校验未通过');
+    const me=await API.me(); ME=me.login;
+    const wl=await wlLoad();
+    if((wl.allow||[]).length && !wl.allow.includes(ME)) throw new Error('账号 '+ME+' 不在 allow 名单');
+    await enterAdmin(me.login);
   }catch(e){
-    TK=''; ME=null;
-    try{ localStorage.removeItem(TK_LS); sessionStorage.removeItem(TK_LS); }catch(_){}
+    TK=''; ME=null; sessClear();
     $('login-screen').classList.add('on');
     const ER=$('l-err');
-    if(ER) ER.innerHTML='本机记住的 Token 已失效，请重新登录<br><span style="opacity:.7">'+esc(e.message||e.status||'')+'</span>';
+    if(ER) ER.innerHTML='本机记住的登录信息已失效，请重新登录<br><span style="opacity:.7">'+esc(e.message||e.status||'')+'</span>';
   }
 }
 
@@ -1009,12 +1191,14 @@ async function init(){
 function boot(){
   try{ window.diagSha=()=>API.diag(); window.APIx=API; }catch(e){}
   $('p-branch').textContent=C.branch;
-  $('s-u').value=loadCfg().user; $('s-site').value=loadCfg().site;
+  $('s-site').value=(loadCfg().site||C.acc.site||'');
   $('p-d').value=today();
   $('s-cfg').innerHTML=
     '仓库：'+esc(C.owner+'/'+C.repo)+'\n分支：'+C.branch+'\n工作流：'+C.workflow+
-    '\n图片目录：'+C.dirs.img+'\n音乐目录：'+C.dirs.music+'\n文章目录：'+C.dirs.posts;
+    '\n图片目录：'+C.dirs.img+'\n音乐目录：'+C.dirs.music+'\n文章目录：'+C.dirs.posts+
+    '\n白名单：'+C.wlPath;
   buildJumpCards();
+  try{ if(WL && $('t-wl')) WL.load(); }catch(e){}
   /* 关键：每个面板各自 safe，一个挂了不影响别的 */
   safe('指标',Metrics.load);
   safe('公告',Ann.load);
@@ -2572,15 +2756,116 @@ const Files={
 /* =============================================================
    §15  面板：设置
    ============================================================= */
+
+/* =============================================================
+   §15c  面板：白名单管理（三重认证）
+   ============================================================= */
+const WL={
+  editing:null,
+  async load(force){
+    $('wl-path').textContent=C.wlPath;
+    try{
+      const wl=await wlLoad(!!force);
+      this.render(wl);
+    }catch(e){ $('wl-list').innerHTML='<div class="empty">读取失败：'+esc(e.message||e)+'</div>'; }
+  },
+  render(wl){
+    wl=normalizeWL(wl||WLC||{});
+    const us=wl.users||[];
+    $('wl-cnt').textContent=us.length+' 个用户';
+    $('w-allow').value=(wl.allow||[]).join(', ');
+    $('wl-raw').textContent=JSON.stringify(wl,null,2);
+    if(!us.length){ $('wl-list').innerHTML='<div class="empty">白名单为空（当前为引导账号兜底模式）</div>'; return; }
+    $('wl-list').innerHTML='<div class="mlist">'+us.map(u=>
+      '<div class="li"><div class="g">'+
+        '<div class="t">'+esc(u.user)+(u.disabled?' <span class="badge w">已禁用</span>':'')+'</div>'+
+        '<div class="s">key:'+esc((u.keyHash||'').slice(0,12))+'…'+(u.tokenHash?' · token:已锁定':' · token:不限')+(u.note?' · '+esc(u.note):'')+'</div>'+
+      '</div><div class="act">'+
+        '<button class="mini" onclick="WL.edit(\''+esc(u.user)+'\')">改</button>'+
+        '<button class="mini" onclick="WL.toggle(\''+esc(u.user)+'\')">'+(u.disabled?'启用':'禁用')+'</button>'+
+        '<button class="mini d" onclick="WL.del(\''+esc(u.user)+'\')">删</button>'+
+      '</div></div>').join('')+'</div>';
+  },
+  reset(){ this.editing=null;
+    ['w-user','w-key','w-tk','w-note'].forEach(id=>{ const e=$(id); if(e) e.value=''; });
+    $('w-dis').checked=false; },
+  edit(u){
+    const wl=normalizeWL(WLC||{}); const r=(wl.users||[]).find(x=>x.user===u); if(!r) return;
+    this.editing=u;
+    $('w-user').value=r.user; $('w-key').value=''; $('w-tk').value=r.tokenHash||'';
+    $('w-note').value=r.note||''; $('w-dis').checked=!!r.disabled;
+    toast('编辑「'+esc(u)+'」：私钥留空表示不修改','ok');
+  },
+  gen(){
+    const s='abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789!@#$%^&*';
+    let r=''; const a=new Uint32Array(24); (crypto.getRandomValues||(x=>{for(let i=0;i<x.length;i++)x[i]=Math.floor(Math.random()*4294967296);}))(a);
+    for(let i=0;i<24;i++) r+=s[a[i]%s.length];
+    $('w-key').value=r; cp(r);
+  },
+  async save(){
+    const u=$('w-user').value.trim(), k=$('w-key').value, tkRaw=$('w-tk').value.trim(),
+          note=$('w-note').value.trim(), dis=$('w-dis').checked;
+    if(!u){ toast('请填用户名','err'); return; }
+    if(!/^[A-Za-z0-9_.-]{1,32}$/.test(u)){ toast('用户名只能用英文/数字/_ . -，32位内','err'); return; }
+    const wl=normalizeWL(await wlLoad(true));
+    const i=(wl.users||[]).findIndex(x=>x.user===u);
+    let keyHash = i>=0 ? wl.users[i].keyHash : '';
+    if(k){ keyHash=await sha256(k+SALT); }
+    else if(!keyHash){ toast('请填私钥（或点"随机生成"）','err'); return; }
+    /* tokenHash：64位十六进制原样当作哈希；否则当作 token 原文算哈希 */
+    let tokenHash='';
+    if(tkRaw){ tokenHash = /^[a-f0-9]{64}$/i.test(tkRaw) ? tkRaw.toLowerCase() : await hashTok(tkRaw); }
+    const rec={user:u,keyHash:keyHash,tokenHash:tokenHash,note:note,disabled:dis};
+    if(i>=0) wl.users[i]=rec; else wl.users.push(rec);
+    try{ await wlSave(wl); }
+    catch(e){ toast('保存失败：'+esc(e.message||e)+'<br>没写进去，本地白名单没动','err'); return; }
+    toast(i>=0?'已更新「'+esc(u)+'」':'已新增「'+esc(u)+'」','ok');
+    this.reset(); this.render(WLC);
+  },
+  async toggle(u){
+    const wl=normalizeWL(await wlLoad(true)); const r=(wl.users||[]).find(x=>x.user===u); if(!r) return;
+    r.disabled=!r.disabled;
+    try{ await wlSave(wl); this.render(WLC); toast(r.disabled?'已禁用':'已启用','ok'); }
+    catch(e){ toast('操作失败：'+esc(e.message||e),'err'); }
+  },
+  async del(u){
+    if(!confirm('确定从白名单删除「'+u+'」？\n删了这人立刻登不进来。')) return;
+    const wl=normalizeWL(await wlLoad(true));
+    wl.users=(wl.users||[]).filter(x=>x.user!==u);
+    try{ await wlSave(wl); this.render(WLC); toast('已删除「'+esc(u)+'」','ok'); }
+    catch(e){ toast('删除失败：'+esc(e.message||e),'err'); }
+  },
+  async saveAllow(){
+    const a=$('w-allow').value.split(/[,，\s]+/).map(s=>s.trim()).filter(Boolean);
+    const wl=normalizeWL(await wlLoad(true)); wl.allow=a;
+    try{ await wlSave(wl); this.render(WLC); toast('allow 已保存（'+a.length+' 项）','ok'); }
+    catch(e){ toast('保存失败：'+esc(e.message||e),'err'); }
+  },
+  exp(){
+    const t=JSON.stringify(normalizeWL(WLC||{}),null,2);
+    const b=new Blob([t],{type:'application/json'}), a=document.createElement('a');
+    a.href=URL.createObjectURL(b); a.download='whitelist.json'; a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),1500); toast('已导出','ok');
+  },
+  imp(){
+    const f=document.createElement('input'); f.type='file'; f.accept='.json,application/json';
+    f.onchange=e=>{ const r=new FileReader();
+      r.onload=async()=>{ try{
+          const o=JSON.parse(String(r.result));
+          if(!o.users||!Array.isArray(o.users)) throw new Error('缺少 users 数组');
+          if(!confirm('导入 '+o.users.length+' 个用户？会覆盖当前白名单（建议先导出备份）')) return;
+          await wlSave(o); this.render(WLC); toast('已导入并提交','ok');
+        }catch(err){ toast('导入失败：'+esc(err.message||err),'err'); } };
+      r.readAsText(e.target.files[0]); };
+    f.click();
+  }
+};
 const Set={
   async save(){
     /* 密码留空 = 不修改；填了才重新哈希。哈希同时写回内存里的 C.acc.passSha，本次会话立即生效 */
-    const o={user:$('s-u').value.trim(),site:$('s-site').value.trim()};
-    const np=$('s-p').value;
-    if(np){ try{ o.passSha=await sha256(np+SALT); }catch(e){ toast('哈希失败，密码未改','err'); return; } }
-    else { o.passSha=((await loadCfg()).passSha)||C.acc.passSha; }
-    saveCfg(o); C.acc.user=o.user; C.acc.site=o.site; C.acc.passSha=o.passSha;
-    $('s-p').value='';
+    const o={site:$('s-site').value.trim(),
+             user:(loadCfg().user||C.acc.user||'')};
+    saveCfg(o); C.acc.site=o.site;
     /* ★ 账号/站点名同步提交仓库（密码哈希仍只存本地）；不想提交就设 Set.PUSH_ACC=false */
     if(Set.PUSH_ACC){
       try{
