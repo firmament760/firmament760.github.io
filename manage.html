@@ -706,7 +706,26 @@ const $  = id => document.getElementById(id);
 const diagSha = p => API.diag(p);   /* ★ 控制台直接用 diagSha('assets/js/playlist.json') */
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 const b64u = s => btoa(unescape(encodeURIComponent(s)));           // UTF-8 → base64
-const dB64 = s => decodeURIComponent(escape(atob((s||'').replace(/\n/g,''))));
+/* ★★ 关键修复：GitHub Contents API 的 content 是 Base64(UTF-8 原文)。
+   旧写法 decodeURIComponent(escape(atob())) 碰到 BOM / 某些多字节序列会抛
+   "The string to be decoded contains characters outside of the latin1 range"，
+   导致白名单永远读不出来。这里改成 TextDecoder 按字节硬解，并剥掉 BOM。 */
+function dB64(s){
+  if(!s) return '';
+  const bin = atob(String(s).replace(/[\r\n\s]/g,''));
+  const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+  const txt = new TextDecoder('utf-8').decode(bytes);
+  return txt.charCodeAt(0) === 0xFEFF ? txt.slice(1) : txt;   // 剥 BOM
+}
+/* 安全解析：解码失败不再让整个登录崩掉，返回可读原因 */
+function parseWl(text){
+  let t = String(text||'').replace(/^\uFEFF/,'').trim();
+  if(!t) throw new Error('文件内容为空');
+  try{ return JSON.parse(t); }
+  catch(e){
+    throw new Error('JSON 解析失败：'+(e.message||e)+'（检查逗号/引号是否成对）');
+  }
+}
 const slug = s => (s||'').toLowerCase().replace(/[^\w\u4e00-\u9fa5]+/g,'-').replace(/^-|-$/g,'')||'untitled';
 const nowISO = () => new Date().toISOString();
 const today  = () => new Date().toISOString().slice(0,10);
@@ -917,7 +936,7 @@ const API={
                             content:b64u(JSON.stringify(obj,null,2)),
                             sha:sha,branch:C.branch})});
   },
-  async getWl(){ const f=await this.file2(C.wlFile); return JSON.parse(dB64(f.content||'')); },
+  async getWl(){ const f=await this.file2(C.wlFile); return parseWl(dB64(f.content||'')); },
   commits:()=>gh('/repos/'+C.owner+'/'+C.repo+'/commits?sha='+C.branch+'&per_page=30'),
   runs   :()=>gh('/repos/'+C.owner+'/'+C.repo+'/actions/runs?per_page=10'),
   trigger:()=>gh('/repos/'+C.owner+'/'+C.repo+'/actions/workflows/'+C.workflow+'/dispatches',
@@ -976,12 +995,18 @@ async function readUsers(){
   if(C.wlFile){
     try{
       const f=await API.file(C.wlFile);
-      const j=JSON.parse(dB64(f.content||''));
+      const j=parseWl(dB64(f.content||''));
       if(j&&Array.isArray(j.users)) return j;
       throw new Error('白名单格式不对（缺 users 数组）');
     }catch(e){
-      if(e && e.status===404) throw new Error('白名单文件不存在：'+C.wlFile+'（请先在仓库建好）');
-      throw new Error('白名单读取失败：'+(e.message||e));
+      const msg=(e&&e.message)||String(e);
+      /* ★ 文件读不出来时，若配置了内嵌白名单就走内嵌，保证自己不会被锁在门外 */
+      if(C.wlData && Array.isArray(C.wlData.users) && C.wlData.users.length){
+        console.warn('[天穹] 白名单文件不可用，改用内嵌白名单：'+msg);
+        return C.wlData;
+      }
+      if(e && e.status===404) throw new Error('白名单文件不存在：'+C.wlFile+'（请先在仓库建好，或改用内嵌白名单）');
+      throw new Error('白名单读取失败：'+msg);
     }
   }
   if(C.wlData&&C.wlData.users&&C.wlData.users.length) return C.wlData;
