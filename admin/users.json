@@ -3,7 +3,7 @@
     {
       "user": "mnjs121701",
       "keyHash": "81d5fab2c21e185ba07cb79a57e32b3cc310414d2985c29d8f275c0ecce1bbf7",
-      "tokenHash": "",
+      "tokenHash": "5b4746ba6135a9c6ba0ee3c56a2c438596a4aa608f4625cf03dc0ecaf6562fa1",
       "note": "站长主账号（tokenHash 留空=任意有效token可进；换完新token再填哈希锁死）",
       "device": "",
       "exp": "",
