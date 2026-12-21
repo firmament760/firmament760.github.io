@@ -732,16 +732,14 @@ async function sha256(str){
 }
 /* 控制台里跑 genHash('新密码') 即可得到要填进 §01 passSha 的哈希 */
 async function genHash(p){ const h=await sha256(p+SALT); console.log('passSha:',h); return h; }
-async function loadCfg(){
-  /* 返回 {user, passSha, site}。localStorage 里若存的是旧版明文 pass，自动转成哈希并回写 */
+function loadCfg(){
   let o={};
-  try{ o=JSON.parse(localStorage.getItem(LS)||'{}'); }catch(e){ o={}; }
-  const r={user:o.user||C.acc.user, passSha:o.passSha||C.acc.passSha, site:o.site||C.acc.site};
-  /* ★ 原写法 r.passSha=sha256(o.pass) 少 await，塞进去的是 Promise，
-     后续 === 比较永远为 false（旧版明文配置迁移会静默失效）。设为 async 后补 await */
-  if(o.pass && !o.passSha){ try{ r.passSha=await sha256(o.pass); }catch(e){ r.passSha=String(o.pass); }
-                           delete o.pass; saveCfg(r); }
-  return r;
+  try{ o=JSON.parse(localStorage.getItem('tq_cfg')||'{}'); }catch(e){ o={}; }
+  // 同步返回：只认已存好的哈希。明文口令不落配置（前端哈希无法同步算），
+  // 需要实时算哈希的地方请直接用 (await sha256(p+SALT))
+  return {user:o.user||C.acc.user,
+          passSha:o.passSha||C.acc.passSha,
+          site:o.site||C.acc.site};
 }
 function saveCfg(o){ try{ localStorage.setItem(LS,JSON.stringify(o)); }catch(e){} }
 
@@ -1229,7 +1227,9 @@ function bindNav(){
 }
 bindNav();                       /* 首次绑定 */
 document.addEventListener('DOMContentLoaded', bindNav);   /* 兜底：DOM 未就绪时再绑一次 */
-  try{ await init(); }catch(e){ console.error('init 失败',e); $('login-screen').classList.add('on'); }
+  // 顶层不允许 await，用立即执行的异步函数包一层
+  (async()=>{ try{ await init(); }catch(e){ console.error('init 失败',e);
+    const ls=$('login-screen'); if(ls) ls.classList.add('on'); } })();
 
 /* =============================================================
    §08  顶部五大指标（警情台 → 仓库运维）
@@ -2568,7 +2568,7 @@ const Set={
     const o={user:$('s-u').value.trim(),site:$('s-site').value.trim()};
     const np=$('s-p').value;
     if(np){ try{ o.passSha=await sha256(np+SALT); }catch(e){ toast('哈希失败，密码未改','err'); return; } }
-    else { o.passSha=(loadCfg().passSha)||C.acc.passSha; }
+    else { o.passSha=((await loadCfg()).passSha)||C.acc.passSha; }
     saveCfg(o); C.acc.user=o.user; C.acc.site=o.site; C.acc.passSha=o.passSha;
     $('s-p').value='';
     /* ★ 账号/站点名同步提交仓库（密码哈希仍只存本地）；不想提交就设 Set.PUSH_ACC=false */
