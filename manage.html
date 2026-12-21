@@ -296,7 +296,7 @@ textarea.inp{resize:vertical;min-height:60px;line-height:1.6}
       <input type="checkbox" id="l-show" onchange="togglePw()" style="width:auto;margin:0"> 显示密码 / Token
     </label>
     <button id="l-btn" onclick="doLogin()">登 录</button>
-    <p class="err" id="l-err"></p>
+    <label class="chk" style="margin-top:2px"><input type="checkbox" id="l-remember"> 记住本机（Token 存 localStorage，关浏览器也不掉）</label>\n        <p class="err" id="l-err"></p>
     <p class="login-tip">Token 只在当前页面内存中，不写入代码、不进 localStorage。<br>刷新后需重新输入。需勾选 <b>repo</b> 权限。</p>
     <p class="login-tip" style="margin-top:8px">登不上有时候是本地缓存的配置坏了，可 <a href="javascript:resetLoginCfg()" style="color:var(--cy)">重置登录配置</a></p>
   </div>
@@ -718,21 +718,29 @@ function confirmDo(msg,fn){ if(confirm(msg)) fn(); }
    §03  本地存储（Token 绝不进这里）
    ============================================================= */
 const LS='tq_cfg';
+const TK_LS='tq_tk';          /* 记住本机 Token（可选，见 UI 勾选） */
+/* ★ 路径编码：GitHub Contents API 要求每段分别 encodeURIComponent，
+   否则中文名 / 空格 / # % 等特殊字符会 404。原来只调用了 encPath 却没定义，
+   导致 API.del 直接抛 ReferenceError —— 删除任何文件都失败 */
+const encPath = p => String(p==null?'':p).split('/').map(encodeURIComponent).join('/');
 
 /* ---- 密码哈希：SHA-256( 密码 + SALT )。纯前端只能防"源码里直接看到明文"，不是真安全 ---- */
-const SALT='|tq-admin';
+const SALT='|tq-admin';   /* ★ 改密码：控制台跑 genHash('新密码')，把输出填到 §01 acc.passSha */
 async function sha256(str){
   const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(str));
   return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
 }
 /* 控制台里跑 genHash('新密码') 即可得到要填进 §01 passSha 的哈希 */
 async function genHash(p){ const h=await sha256(p+SALT); console.log('passSha:',h); return h; }
-function loadCfg(){
+async function loadCfg(){
   /* 返回 {user, passSha, site}。localStorage 里若存的是旧版明文 pass，自动转成哈希并回写 */
   let o={};
   try{ o=JSON.parse(localStorage.getItem(LS)||'{}'); }catch(e){ o={}; }
   const r={user:o.user||C.acc.user, passSha:o.passSha||C.acc.passSha, site:o.site||C.acc.site};
-  if(o.pass && !o.passSha){ r.passSha=sha256(o.pass); delete o.pass; saveCfg(r); }
+  /* ★ 原写法 r.passSha=sha256(o.pass) 少 await，塞进去的是 Promise，
+     后续 === 比较永远为 false（旧版明文配置迁移会静默失效）。设为 async 后补 await */
+  if(o.pass && !o.passSha){ try{ r.passSha=await sha256(o.pass); }catch(e){ r.passSha=String(o.pass); }
+                           delete o.pass; saveCfg(r); }
   return r;
 }
 function saveCfg(o){ try{ localStorage.setItem(LS,JSON.stringify(o)); }catch(e){} }
@@ -747,7 +755,14 @@ async function gh(path,opt){
   opt=opt||{};
   const h=Object.assign({'Accept':'application/vnd.github+json'},opt.headers||{});
   if(TK) h.Authorization='Bearer '+TK;
-  const r=await fetch(C.api+path,Object.assign({},opt,{headers:h}));
+  /* ★ 原版没有超时：网络卡住时 fetch 可能永久 pending，登录按钮一直转圈 */
+  const ctl=new AbortController();
+  const tm=setTimeout(()=>ctl.abort(), (opt.timeout||30000));
+  opt=Object.assign({},opt,{signal:ctl.signal});
+  let r;
+  try{ r=await fetch(C.api+path,Object.assign({},opt,{headers:h})); }
+  catch(e){ clearTimeout(tm); if(e.name==='AbortError') throw new Error('请求超时（30s），检查网络能否访问 api.github.com'); throw e; }
+  clearTimeout(tm);
   const t=await r.text(); let j=null; try{ j=JSON.parse(t); }catch(e){ j={raw:t}; }
   if(!r.ok){
     const e=new Error(j.message||('HTTP '+r.status));
@@ -872,41 +887,67 @@ const API={
    ============================================================= */
 async function doLogin(){
   const u=$('l-user').value.trim(), p=$('l-pass').value, t=$('l-token').value.trim();
-  const ER=$('l-err');
-  ER.innerHTML='';
-  const cfg=loadCfg();
-  /* ---- 分步校验：每一步都告诉你到底哪错了，不再笼统报“账号或密码错误” ---- */
-  if(!u){ ER.textContent='请填用户名'; return; }
-  if(!p){ ER.textContent='请填密码'; return; }
-  if(!t){ ER.innerHTML='请填 GitHub Token<br><span style="opacity:.7">需勾选 repo 权限，仅在本次会话内存中</span>'; return; }
-  if(u!==cfg.user){ ER.innerHTML='用户名不对'; return; }
-  $('l-btn').disabled=true; $('l-btn').innerHTML='<span class="spin"></span> 验证中';
-  let ok=false, cryptoOK=true;
-  try{ ok=(await sha256(p+SALT))===cfg.passSha; }
-  catch(e){
-    /* file:// 或旧浏览器可能没有 crypto.subtle，退回明文比较 */
-    cryptoOK=false; ok=(p===cfg.pass);
+  const ER=$('l-err'), BTN=$('l-btn');
+  const setErr=m=>{ if(ER) ER.innerHTML=m; else toast(String(m).replace(/<[^>]+>/g,''),'err'); };
+  setErr('');
+  const cfg=await loadCfg();
+  /* ---- 分步校验：每一步都明确告诉你卡在哪，不再笼统报“账号名错误” ---- */
+  if(!u){ setErr('请填用户名'); return; }
+  if(!p){ setErr('请填密码'); return; }
+  if(!t){ setErr('请填 GitHub Token<br><span style="opacity:.7">需勾选 repo 权限</span>'); return; }
+  /* ★ Token 形态预检：混进中文/全角空格时，fetch 会抛
+     “String contains non ISO-8859-1 code point”，原先被 catch 吞成“账号名错误” */
+  if(!/^[\x20-\x7E]+$/.test(t)){
+    setErr('Token 含非法字符（中文/全角空格/换行）<br><span style="opacity:.7">请重新复制，只保留可见英文数字</span>'); return;
   }
-  if(!ok){
-    $('l-btn').disabled=false; $('l-btn').textContent='登 录';
-    ER.innerHTML = cryptoOK
-      ? '密码不对'
-      : '密码校验不可用（当前环境无 crypto.subtle）<br><span style="opacity:.7">建议用 http(s) 打开，而非 file://</span>';
-    return;
-  }
-  TK=t;
-  API.me().then(me=>{
+  if(/\s/.test(t)){ setErr('Token 里有空格或换行，请去掉'); return; }
+  if(t.length<10){ setErr('Token 长度不对（当前 '+t.length+'），GitHub Token 一般 40 位'); return; }
+
+  BTN.disabled=true; BTN.innerHTML='<span class="spin"></span> 验证中';
+  try{
+    if(u!==cfg.user){ setErr('用户名不对<br><span style="opacity:.7">代码 §01 acc.user = '+esc(cfg.user)+'</span>'); return; }
+    let ok=false, cryptoOK=true;
+    try{ ok=(await sha256(p+SALT))===cfg.passSha; }
+    catch(e){
+      cryptoOK=false; ok=(p===(cfg.pass||''));
+    }
+    if(!ok){
+      setErr(cryptoOK ? '密码不对<br><span style="opacity:.7">与 §01 passSha 不匹配，可用 genHash(新密码) 重设</span>'
+                      : '密码校验不可用（当前环境无 crypto.subtle）<br><span style="opacity:.7">建议用 https 打开，而非 file://</span>');
+      return;
+    }
+    /* 账号密码通过后再验 Token */
+    TK=t;
+    let me;
+    try{ me=await API.me(); }
+    catch(e){ TK=''; setErr('Token 无效：'+(e.message||e.status)); return; }
     ME=me.login;
+    /* 白名单：cfg.allow（数组）。留空 = 不限制，任何有效 Token 都可进 */
+    const allow=(cfg.allow&&cfg.allow.length)?cfg.allow:(C.acc.allow||[]);
+    if(allow.length && !allow.includes(ME)){
+      TK=''; ME=null;
+      setErr('该 Token 的 GitHub 账号 @'+esc(ME)+' 不在白名单<br><span style="opacity:.7">允许：'+esc(allow.join(', '))+'</span>');
+      return;
+    }
+    /* 记住本机 Token（勾选才存；不勾 = 本次会话，关标签页即失效） */
+    try{
+      if($('l-remember') && $('l-remember').checked) localStorage.setItem(TK_LS,t);
+      else localStorage.removeItem(TK_LS);
+    }catch(e){}
     $('login-screen').classList.remove('on');
     $('admin-screen').classList.add('on');
     $('p-user').textContent='@'+me.login;
-    boot();
-  }).catch(e=>{
-    TK='';
-    $('l-err').textContent='Token 无效：'+(e.message||e.status);
-  }).finally(()=>{ $('l-btn').disabled=false; $('l-btn').textContent='登 录'; });
+    try{ await boot(); }
+    catch(e){ console.error('boot 失败',e); toast('启动部分面板失败：'+(e.message||e),'err'); }
+  }catch(e){
+    /* ★ 原先任何异常都落到这里并被显示成笼统提示，现在把真实原因打出来 */
+    console.error('[doLogin]',e);
+    setErr('登录异常：'+esc(e.message||e.name||String(e)));
+  }
+  finally{ BTN.disabled=false; BTN.innerHTML='登 录'; }
 }
 function doLogout(){ TK=''; ME=null;
+  try{ localStorage.removeItem(TK_LS); sessionStorage.removeItem(TK_LS); }catch(e){}
   $('admin-screen').classList.remove('on');
   $('login-screen').classList.add('on');
   $('l-token').value='';
@@ -922,6 +963,36 @@ function resetLoginCfg(){
   try{ localStorage.removeItem(LS); }catch(e){}
   alert('本地登录配置已清除。\n\n请使用你自己的账号密码登录。');
   location.reload();
+}
+
+/* =============================================================
+   §05b  启动恢复：本机记住过 Token 就直接进后台
+   -------------------------------------------------------------
+   原先没有这段 —— Token 只存内存，关标签页就没了。表现就是
+   “A 电脑一直能进、B 电脑永远进不去”：A 是标签页没关，不是配置不同。
+   ============================================================= */
+async function init(){
+  let t='';
+  try{ t=localStorage.getItem(TK_LS)||sessionStorage.getItem(TK_LS)||''; }catch(e){}
+  if(!t){ $('login-screen').classList.add('on'); return; }
+  TK=t;
+  try{
+    const me=await API.me();
+    ME=me.login;
+    const cfg=await loadCfg();
+    const allow=(cfg.allow&&cfg.allow.length)?cfg.allow:(C.acc.allow||[]);
+    if(allow.length && !allow.includes(ME)) throw new Error('账号 '+ME+' 不在白名单');
+    $('login-screen').classList.remove('on');
+    $('admin-screen').classList.add('on');
+    $('p-user').textContent='@'+me.login;
+    await boot();
+  }catch(e){
+    TK=''; ME=null;
+    try{ localStorage.removeItem(TK_LS); sessionStorage.removeItem(TK_LS); }catch(_){}
+    $('login-screen').classList.add('on');
+    const ER=$('l-err');
+    if(ER) ER.innerHTML='本机记住的 Token 已失效，请重新登录<br><span style="opacity:.7">'+esc(e.message||e.status||'')+'</span>';
+  }
 }
 
 /* =============================================================
@@ -1158,6 +1229,7 @@ function bindNav(){
 }
 bindNav();                       /* 首次绑定 */
 document.addEventListener('DOMContentLoaded', bindNav);   /* 兜底：DOM 未就绪时再绑一次 */
+  try{ await init(); }catch(e){ console.error('init 失败',e); $('login-screen').classList.add('on'); }
 
 /* =============================================================
    §08  顶部五大指标（警情台 → 仓库运维）
