@@ -2301,7 +2301,35 @@ const Video={
     document.onkeyup=ev=>{ if(ev.key==='Escape') this.close(); };
     if(!this._escCap){ this._escCap=true;
       document.addEventListener('keydown',ev=>{ if(this._mk&&this._mk.classList.contains('on')&&ev.key==='Escape') this.close(); },true); }
+    /* ★ 委托绑定在 bx(#vd-c) 上：bx 自身不被 innerHTML 替换，按钮每次重建也能命中。
+       旧写法在 _build 里 querySelector 拿按钮引用直绑，绑到的是上一次的旧节点 → 点了没反应 */
+    if(bx && !bx.__vdDlg){
+      bx.__vdDlg=1;
+      const H=this;
+      const act=function(e){
+        const b=e.target && e.target.closest ? e.target.closest('button') : null;
+        if(!b || !bx.contains(b)) return;
+        const id=b.id||'', t=(b.textContent||'').trim();
+        if(/^vd-(ok|pok|save)$/.test(id) || /^(添加|保存|加入清单)$/.test(t)){
+          e.stopPropagation(); e.preventDefault();
+          if(typeof H._submit==='function') H._submit();
+          else H.close();
+        }else if(/^vd-(cancel|no|pcancel|close)$/.test(id) || /^(取消|关闭)$/.test(t)){
+          e.stopPropagation(); e.preventDefault();
+          H.close();
+          if(window.toast) toast('已取消','ok');
+        }
+      };
+      bx.addEventListener('click',act);
+      bx.addEventListener('mousedown',act,true);
+      bx.addEventListener('touchend',act,true);
+    }
     return bx;
+  },
+  /* 提交：由委托调用，优先用 _build 现存的 _pendingSubmit */
+  _submit(){
+    if(typeof this._pendingSubmit==='function'){ const f=this._pendingSubmit; this._pendingSubmit=null; return f(); }
+    this.close();
   },
   close(){
     /* 优先按 DOM 真实状态关，不依赖闭包变量，避免状态不同步 */
@@ -2404,19 +2432,24 @@ const Video={
     const _BI=(el,fn)=>{ if(!el) return; el.onclick=fn;
       el.addEventListener('mousedown',e=>{e.stopPropagation();fn();},true);
       el.addEventListener('touchend',e=>{e.preventDefault();e.stopPropagation();fn();},true); };
-    _BI(no,()=>this.close());
-    if(ok) ok.onclick=()=>{
+    /* ★ 不再对按钮节点直绑（节点每次 _open 都被 innerHTML 重建，引用会失效）。
+       提交逻辑挂到 _pendingSubmit，由 _open 里的容器委托触发 */
+    this._pendingSubmit=()=>{
       const o={title:g('vd-f-t'), src:ext?'':g('vd-f-s'), iframe:ext?g('vd-f-s'):g('vd-f-if'),
                poster:g('vd-f-p'), duration:g('vd-f-d'), site:g('vd-f-c'), desc:g('vd-f-ds')};
       const fail=!o.title?'标题不能为空':((!o.src&&!o.iframe)?'视频地址或 iframe 至少填一个':'');
-      if(fail){ if(window.toast) toast(fail,'err'); else alert(fail); return; }
+      if(fail){ if(window.toast) toast(fail,'err'); else alert(fail); return false; }
       if(o.iframe) o.src='';
       this.arr=this.arr||[];
       if(isNew) this.arr.unshift(o); else this.arr[i]=o;
-      this.close();
       if(this.render) this.render();
       if(window.toast) toast(isNew?'已添加，记得点「保存清单」':'已保存，记得点「保存清单」','ok');
+      this.close();
+      return true;
     };
+    /* 兜底：若委托未生效，按钮节点上也挂一份 */
+    _BI(no,()=>this.close());
+    if(ok) ok.onclick=()=>this._submit();
     setTimeout(()=>{const t=box.querySelector('#vd-f-t'); if(t) t.focus();},60);
   },
   _editLegacy(i,extMode){
@@ -2548,6 +2581,26 @@ const Video={
   }
 };
 window.Video=Video;
+
+/* ★ document 级兜底关闭：任何模板的取消按钮（vd-cancel/vd-no/…）都关得掉，不依赖节点直绑 */
+if(!window.__VDCAP){ window.__VDCAP=1;
+  const kill=function(e){
+    const mm=document.getElementById('vd-m');
+    if(!mm||!mm.classList.contains('on')) return;
+    const b=e.target&&e.target.closest?e.target.closest('button'):null; if(!b) return;
+    const id=b.id||'', t=(b.textContent||'').trim();
+    if(/^vd-(cancel|no|pcancel|close)$/.test(id)||/^(取消|关闭)$/.test(t)){
+      e.stopPropagation(); e.preventDefault();
+      if(window.Video&&Video.close) Video.close(); else mm.classList.remove('on');
+    }
+  };
+  document.addEventListener('mousedown',kill,true);
+  document.addEventListener('click',kill,true);
+  document.addEventListener('keydown',function(e){
+    const mm=document.getElementById('vd-m');
+    if(mm&&mm.classList.contains('on')&&e.key==='Escape'){ if(window.Video&&Video.close) Video.close(); }
+  },true);
+}
 
 /* ★ 启动：列表渲染后自动绑定四项操作（MutationObserver 兜住 render() 重绘） */
 (function(){
