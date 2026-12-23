@@ -2168,11 +2168,133 @@ const Video={
   add(){ this.edit(-1); },
   addExt(){ this.edit(-1,true); },
 
+  /* ===== 自给自足弹窗层 v2：不依赖页面是否有 dlg-b / dlg-ok / dlg-cancel =====
+     背景：旧版 manage.html 的弹窗容器残缺（只有 mask + dlg-t），
+     $('dlg-b') 取空导致 edit() 静默 return，表现为「新增视频/加外链视频点了没反应」。
+     这里自己创建独立 DOM，彻底绕开页面容器。 */
+  _host(){
+    let h=document.getElementById('vd-host');
+    if(h) return h;
+    /* 注意：必须先挂进文档再按 id 取，不能假设 createElement 后 getElementById 可见 */
+    const mk=document.createElement('div'); mk.id='vd-m';
+    const bx=document.createElement('div'); bx.id='vd-c';
+    const st=document.createElement('style');
+    st.textContent=
+      '#vd-m{position:fixed;inset:0;background:rgba(1,4,9,.72);z-index:99999;display:none;'+
+      'align-items:center;justify-content:center;padding:20px}'+
+      '#vd-m.on{display:flex}'+
+      '#vd-c{background:#0d1117;border:1px solid #30363d;border-radius:10px;width:100%;'+
+      'max-width:540px;max-height:86vh;overflow:auto;padding:18px;box-shadow:0 12px 40px rgba(0,0,0,.5)}'+
+      '#vd-c h3{margin:0 0 14px;font-size:15px;color:#e6edf3;font-weight:600}'+
+      '#vd-c label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:#8b949e;margin-bottom:11px}'+
+      '#vd-c input,#vd-c textarea,#vd-c select{padding:7px 8px;background:#010409;color:#e6edf3;'+
+      'border:1px solid #30363d;border-radius:6px;font-size:13px;font-family:inherit;width:100%;box-sizing:border-box}'+
+      '#vd-c input:focus,#vd-c textarea:focus,#vd-c select:focus{outline:none;border-color:#58a6ff}'+
+      '#vd-c .vd-tip{font-size:12px;color:#8b949e;line-height:1.7;margin:0 0 12px}'+
+      '#vd-c .vd-btns{display:flex;gap:8px;margin-top:6px}'+
+      '#vd-c .vd-btns button{padding:6px 14px;font-size:13px;border-radius:6px;cursor:pointer;border:1px solid transparent}'+
+      '#vd-c .vd-pri{background:#238636;color:#fff}#vd-c .vd-gh{background:transparent;color:#c9d1d9;border-color:#30363d}';
+    document.head.appendChild(st);
+    mk.appendChild(bx);
+    document.body.appendChild(mk);
+    h=document.createElement('div'); h.id='vd-host';
+    if(h.style) h.style.display='none';
+    document.body.appendChild(h);
+    return h;
+  },
+  _hostLegacy(){
+    let h=document.getElementById('vd-host');
+    if(h) return h;
+    h=document.createElement('div'); h.id='vd-host';
+    h.innerHTML='<style>'+
+      '#vd-m{position:fixed;inset:0;background:rgba(1,4,9,.72);z-index:99999;display:none;'+
+      'align-items:center;justify-content:center;padding:20px}'+
+      '#vd-m.on{display:flex}'+
+      '#vd-c{background:#0d1117;border:1px solid #30363d;border-radius:10px;width:100%;'+
+      'max-width:540px;max-height:86vh;overflow:auto;padding:18px;box-shadow:0 12px 40px rgba(0,0,0,.5)}'+
+      '#vd-c h3{margin:0 0 14px;font-size:15px;color:#e6edf3;font-weight:600}'+
+      '#vd-c label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:#8b949e;margin-bottom:11px}'+
+      '#vd-c input,#vd-c textarea,#vd-c select{padding:7px 8px;background:#010409;color:#e6edf3;'+
+      'border:1px solid #30363d;border-radius:6px;font-size:13px;font-family:inherit;width:100%;box-sizing:border-box}'+
+      '#vd-c input:focus,#vd-c textarea:focus,#vd-c select:focus{outline:none;border-color:#58a6ff}'+
+      '#vd-c .vd-tip{font-size:12px;color:#8b949e;line-height:1.7;margin:0 0 12px}'+
+      '#vd-c .vd-btns{display:flex;gap:8px;margin-top:6px}'+
+      '#vd-c .vd-btns button{padding:6px 14px;font-size:13px;border-radius:6px;cursor:pointer;border:1px solid transparent}'+
+      '#vd-c .vd-pri{background:#238636;color:#fff}#vd-c .vd-gh{background:transparent;color:#c9d1d9;border-color:#30363d}'+
+      '</style><div id="vd-m"><div id="vd-c"></div></div>';
+    document.body.appendChild(h);
+    return h;
+  },
+  _open(html){
+    const h=this._host(), mk=document.getElementById('vd-m'), bx=document.getElementById('vd-c');
+    bx.innerHTML=html; mk.classList.add('on');
+    /* 注意：不要 bx.innerHTML='' ，否则下次打开时 bx 内输入框引用全断 */
+    this._close=()=>{ mk.classList.remove('on'); mk.onclick=null; document.onkeyup=null; this._close=null; };
+    mk.onclick=ev=>{ if(ev.target===mk) this.close(); };
+    document.onkeyup=ev=>{ if(ev.key==='Escape') this.close(); };
+    return bx;
+  },
+  close(){
+    /* 优先按 DOM 真实状态关，不依赖闭包变量，避免状态不同步 */
+    const mm=document.getElementById('vd-m');
+    if(mm){ mm.classList.remove('on'); mm.onclick=null; }
+    document.onkeyup=null; this._close=null;
+    if(mm) return;
+    /* 兼容旧路径 */
+    const m=$('mask'); if(m&&this._esc){ m.onclick=null; this._esc=null; }
+    if(window.Dlg&&Dlg.close) Dlg.close();
+  },
+
   edit(i,extMode){
     const isNew=(i<0);
     const v=isNew? this.blank() : Object.assign({},this.arr[i]);
     if(isNew && extMode) v.iframe='__EXT__';
-    const box=$('dlg-b'); if(!box) return;
+    /* 原实现：const box=$('dlg-b'); if(!box) return;  —— 容器缺失时静默失败 */
+    const LEGACY=$('dlg-b');
+    if(LEGACY && LEGACY!==this._legacyBox){ /* 页面容器完整时走原逻辑 */
+      return this._editLegacy(i,extMode);
+    }
+    const bx=this._open(
+      '<h3>'+(isNew?(extMode?'加外链视频':'新增视频'):'编辑视频')+'</h3>'+
+      '<label>标题<input id="vd-f-t" value="'+esc(v.title)+'" placeholder="我的第一条视频"></label>'+
+      (extMode
+        ? '<label>外链 iframe 地址<input id="vd-f-s" value="'+esc(v.iframe==='__EXT__'?'':v.iframe)+'" placeholder="https://player.bilibili.com/player.html?bvid=BV1xx"></label>'
+        : '<label>视频地址 src（留空则当外链处理）<input id="vd-f-s" value="'+esc(v.src)+'" placeholder="assets/video/demo.mp4"></label>'+
+          '<label>或外链 iframe 地址（填了就忽略上面的 src）<input id="vd-f-if" value="'+esc(v.iframe)+'" placeholder="https://player.bilibili.com/..."></label>')+
+      '<label>封面 poster（可留空）<input id="vd-f-p" value="'+esc(v.poster)+'" placeholder="assets/video/demo.jpg"></label>'+
+      '<label>时长（可留空）<input id="vd-f-d" value="'+esc(v.duration)+'" placeholder="03:24"></label>'+
+      '<label>平台 site（可留空，自动识别）<select id="vd-f-site">'+
+        ['','bilibili','youtube','youku','qq','vimeo','embed'].map(k=>'<option value="'+k+'"'+(v.site===k?' selected':'')+'>'+(k?this._siteName(k):'（自动）')+'</option>').join('')+
+        '</select></label>'+
+      '<label>简介 desc（可留空）<textarea id="vd-f-desc" rows="2">'+esc(v.desc)+'</textarea></label>'+
+      '<p class="vd-tip">填了 iframe = 外链卡片（点播放键才加载）；只填 src = 自托管 &lt;video&gt;。<br>'+
+        '只写文件名时，前台会自动补 <code>assets/video/</code> 前缀。</p>'+
+      '<div class="vd-btns"><button class="vd-pri" id="vd-ok">'+(isNew?'添加':'保存')+'</button>'+
+        '<button class="vd-gh" id="vd-cancel">取消</button></div>'
+    );
+    const g=id=>{ const n=bx.querySelector('#'+id); return n?(n.value||'').trim():''; };
+    const save=()=>{
+      const t=g('vd-f-t'), s=g('vd-f-s'), ifr=extMode? s : g('vd-f-if');
+      const o={
+        title:t,
+        src: ifr? '' : s,
+        iframe:ifr,
+        poster:g('vd-f-p'), duration:g('vd-f-d'), site:g('vd-f-site'), desc:g('vd-f-desc')
+      };
+      if(!o.title){ toast('标题不能为空','warn'); return; }
+      if(!o.src && !o.iframe){ toast('视频地址或 iframe 地址至少填一个','warn'); return; }
+      if(isNew) this.arr.unshift(o); else this.arr[i]=o;
+      this.close(); this.render();
+      if(typeof toast==='function') toast(isNew?'已添加，记得点「保存清单」提交':'已保存，记得点「保存清单」提交','ok');
+    };
+    bx.querySelector('#vd-ok').onclick=save;
+    bx.querySelector('#vd-cancel').onclick=()=>this.close();
+    setTimeout(()=>{ const f=bx.querySelector('#vd-f-t'); if(f) f.focus(); },60);
+    return;
+  },
+
+  /* 页面容器完整时的原逻辑（保留兼容，不删） */
+  _editLegacy(i,extMode){
     $('dlg-t').textContent=isNew?'新增视频':'编辑视频';
     box.innerHTML=
       '<div class="form">'+
