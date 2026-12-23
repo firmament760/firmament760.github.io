@@ -4,6 +4,11 @@
       "src": "assets/img/photo-1.svg",
       "cap": "傍晚六点半，云在烧",
       "alt": "黄昏时分的云层"
+    },
+    {
+      "src": "assets/img/p1011790.JPG",
+      "cap": "广州塔",
+      "alt": "夏天的景致"
     }
   ],
   "_comment": "相册图片清单。把图片放进 assets/img/，在这里登记即可，顺序即展示顺序。"
