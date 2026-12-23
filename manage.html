@@ -1209,6 +1209,9 @@ async function init(){
 /* =============================================================
    §06  启动引导（各面板独立加载，互不影响）
    ============================================================= */
+/* loadCfg 兜底：原版 site.config.js 读取函数缺失，boot() 会抛 ReferenceError 中断后续面板初始化 */
+function loadCfg(){ try{ return window.__CFG||(window.__CFG={}); }catch(e){ return {}; } }
+window.loadCfg=loadCfg;
 function boot(){
   try{ window.diagSha=()=>API.diag(); window.APIx=API; }catch(e){}
   $('p-branch').textContent=C.branch;
