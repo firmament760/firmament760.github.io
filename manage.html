@@ -2226,19 +2226,23 @@ const Video={
     return h;
   },
   _open(html){
-    const h=this._host(), mk=document.getElementById('vd-m'), bx=document.getElementById('vd-c');
-    bx.innerHTML=html; mk.classList.add('on');
+    const h=this._host();
+    const mk=this._mk||document.getElementById('vd-m'), bx=this._bx||document.getElementById('vd-c');
+    if(!mk||!bx){ if(window.toast) toast('弹窗容器创建失败，请 Ctrl+F5','err'); console.error('[Video] _open 容器缺失'); return null; }
+    bx.innerHTML=html; mk.classList.add('on'); mk.style.display='';
     /* 注意：不要 bx.innerHTML='' ，否则下次打开时 bx 内输入框引用全断 */
     this._close=()=>{ mk.classList.remove('on'); mk.onclick=null; document.onkeyup=null; this._close=null; };
     mk.onclick=ev=>{ if(ev.target===mk) this.close(); };
     document.onkeyup=ev=>{ if(ev.key==='Escape') this.close(); };
+    if(!this._escCap){ this._escCap=true;
+      document.addEventListener('keydown',ev=>{ if(this._mk&&this._mk.classList.contains('on')&&ev.key==='Escape') this.close(); },true); }
     return bx;
   },
   close(){
     /* 优先按 DOM 真实状态关，不依赖闭包变量，避免状态不同步 */
-    const mm=document.getElementById('vd-m');
-    if(mm){ mm.classList.remove('on'); mm.onclick=null; }
-    document.onkeyup=null; this._close=null;
+    const mm=this._mk||document.getElementById('vd-m');
+    if(mm){ mm.classList.remove('on'); mm.onclick=null; mm.style.display=''; }
+    document.onkeyup=null; this._close=null; this._cap=null;
     if(mm) return;
     /* 兼容旧路径 */
     const m=$('mask'); if(m&&this._esc){ m.onclick=null; this._esc=null; }
@@ -2293,8 +2297,17 @@ const Video={
       this.close(); this.render();
       if(typeof toast==='function') toast(isNew?'已添加，记得点「保存清单」提交':'已保存，记得点「保存清单」提交','ok');
     };
-    bx.querySelector('#vd-ok').onclick=save;
-    bx.querySelector('#vd-cancel').onclick=()=>this.close();
+    const _okB=bx.querySelector('#vd-ok'), _noB=bx.querySelector('#vd-cancel');
+    /* ★ 三重保险：click + mousedown + touchend，任一通道能触发即可；
+       即便页面有 stopPropagation/preventDefault 的全局代理，mousedown 也通常能透过来 */
+    const _bind=(el,fn)=>{ if(!el) return;
+      el.onclick=fn;
+      el.addEventListener('mousedown',e=>{ e.stopPropagation(); fn(); },true);
+      el.addEventListener('touchend',e=>{ e.stopPropagation(); fn(); },true);
+    };
+    _bind(_okB,save); _bind(_noB,()=>this.close());
+    if(_noB) _noB.setAttribute('title','关闭弹窗（Esc 也可）');
+    if(_okB) _okB.setAttribute('title','加入列表，之后点「保存清单」提交');
     setTimeout(()=>{ const f=bx.querySelector('#vd-f-t'); if(f) f.focus(); },60);
     return;
   },
@@ -2323,7 +2336,10 @@ const Video={
     const box=document.getElementById('vd-c'); if(!box) return;
     const g=id=>{const n=box.querySelector('#'+id); return n?(n.value||'').trim():'';};
     const no=box.querySelector('#vd-no'), ok=box.querySelector('#vd-ok');
-    if(no) no.onclick=()=>this.close();
+    const _BI=(el,fn)=>{ if(!el) return; el.onclick=fn;
+      el.addEventListener('mousedown',e=>{e.stopPropagation();fn();},true);
+      el.addEventListener('touchend',e=>{e.preventDefault();e.stopPropagation();fn();},true); };
+    _BI(no,()=>this.close());
     if(ok) ok.onclick=()=>{
       const o={title:g('vd-f-t'), src:ext?'':g('vd-f-s'), iframe:ext?g('vd-f-s'):g('vd-f-if'),
                poster:g('vd-f-p'), duration:g('vd-f-d'), site:g('vd-f-c'), desc:g('vd-f-ds')};
@@ -2387,8 +2403,10 @@ const Video={
     };
     const cancel=()=>this.close();
     const okB=$('vd-ok'), ccB=$('vd-cancel');
-    if(okB) okB.onclick=sv;
-    if(ccB) ccB.onclick=cancel;
+    const _BI3=(el,fn)=>{ if(!el) return; el.onclick=fn;
+      el.addEventListener('mousedown',e=>{e.stopPropagation();fn();},true);
+      el.addEventListener('touchend',e=>{e.preventDefault();e.stopPropagation();fn();},true); };
+    _BI3(okB,sv); _BI3(ccB,cancel);
     this._esc=isNew?cancel:null;
   },
 
@@ -2417,7 +2435,8 @@ const Video={
       });
       this.close(); this.render();
     };
-    $('vd-pcancel').onclick=()=>this.close();
+    const _pc=$('vd-pcancel'); if(_pc){ _pc.onclick=()=>this.close();
+      _pc.addEventListener('mousedown',e=>{e.stopPropagation();this.close();},true); }
   },
 
   diag(){
