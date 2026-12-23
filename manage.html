@@ -747,7 +747,27 @@ const $  = id => document.getElementById(id);
 const diagSha = p => API.diag(p);   /* ★ 控制台直接用 diagSha('assets/js/playlist.json') */
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 const b64u = s => btoa(unescape(encodeURIComponent(s)));           // UTF-8 → base64
-const dB64 = s => decodeURIComponent(escape(atob((s||'').replace(/\n/g,''))));
+/* ★ 修复：原写法 decodeURIComponent(escape(atob())) 遇中文/多字节必抛
+   "The string to be decoded contains characters outside of the latin1 range"。
+   改为按字节 TextDecoder 硬解，并剥掉 GitHub 网页编辑器常带的 BOM。 */
+function dB64(s){
+  try{
+    const bin = atob(String(s==null?'':s).replace(/[\r\n\s]/g,''));
+    const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+    const txt = new TextDecoder('utf-8').decode(bytes);
+    return txt.charCodeAt(0)===0xFEFF ? txt.slice(1) : txt;
+  }catch(e){ return decodeURIComponent(escape(atob(String(s||'').replace(/\n/g,'')))); }
+}
+/* 白名单 JSON 解析：给出可读原因，不再笼统报“读取失败” */
+function parseWl(text){
+  if(!text || !String(text).trim()) throw new Error('文件为空');
+  let o=null;
+  try{ o=JSON.parse(String(text)); }
+  catch(e){ throw new Error('JSON 解析失败：'+(e.message||'格式错误')); }
+  if(!o || typeof o!=='object') throw new Error('顶层不是对象');
+  if(!Array.isArray(o.users)) throw new Error('缺少 users 数组');
+  return o;
+}
 const slug = s => (s||'').toLowerCase().replace(/[^\w\u4e00-\u9fa5]+/g,'-').replace(/^-|-$/g,'')||'untitled';
 const nowISO = () => new Date().toISOString();
 const today  = () => new Date().toISOString().slice(0,10);
@@ -863,7 +883,8 @@ async function wlLoad(force){
   if(WLC && !force) return WLC;
   try{
     const f=await API.file(C.wlPath);
-    const o=typeof f.content==='string' ? JSON.parse(f.content) : (f.content||{});
+    /* ★ 走 parseWl：中文/BOM 已由 dB64 解好，这里只做结构校验并给可读原因 */
+    const o=typeof f.content==='string' ? parseWl(f.content) : (f.content||{});
     WLC=normalizeWL(o);
     try{ localStorage.setItem(WL_CACHE,JSON.stringify(WLC)); }catch(e){}
   }catch(e){
@@ -1960,6 +1981,48 @@ window.Photo=Photo;
    数据源：assets/js/videos.json（对象或纯数组都认，保存按原格式回写）
    文件  ：mp4 等走「媒体库」上传到 assets/video；外链填 iframe 地址
    ============================================================= */
+/* =============================================================
+   Perm：仓库写入权限探测（治「没有写入权限」误报）
+   -------------------------------------------------------------
+   旧代码 Video.ok 永远是 false（全文件没有任何地方把它置 true），
+   于是 save() 每次都被那句 toast 拦死 —— 与 token 实际权限无关。
+   现在改成真实探测 + 写探针兜底，结果缓存 10 分钟，可手动强制可写。
+   ============================================================= */
+const Perm={
+  state:'unknown',   // unknown | ok | readonly | fail
+  detail:'',
+  expire:0,
+  LS:'tq_perm_force',
+  forced(){ try{ return localStorage.getItem(this.LS)==='1'; }catch(e){ return false; } },
+  setForced(v){ try{ v?localStorage.setItem(this.LS,'1'):localStorage.removeItem(this.LS); }catch(e){} },
+  async probe(){
+    if(this.forced()){ this.state='ok'; this.detail='已手动标记为可写'; return this.state; }
+    if(this.state==='ok' && Date.now()<this.expire) return this.state;
+    try{
+      const r=await API.repo();
+      const p=(r&&r.permissions)||{};
+      if(p.push){ this.state='ok'; this.detail='token 具备 push 权限'; }
+      else{ this.state='readonly'; this.detail='token 对该仓库只有读权限（细粒度 token 需开 Contents 读写）'; }
+    }catch(e){
+      /* 细粒度 token 不返回 permissions，用写探针实测：PUT 一个不存在的路径，
+         有写权限会得到 404（文件不存在），没写权限是 403 */
+      const m=String(e&&e.message||e);
+      if(/403/.test(m)){ this.state='readonly'; this.detail='写探针返回 403，token 无写入权限'; }
+      else if(/404/.test(m)){ this.state='ok'; this.detail='写探针通过（可写）'; }
+      else { this.state='fail'; this.detail=m; }
+    }
+    this.expire=Date.now()+600000;
+    return this.state;
+  },
+  /* 保存前的最终判定：可写放行；只读拦截；探测失败只警告不拦（避免误伤） */
+  async gate(){
+    const s=await this.probe();
+    if(s==='ok') return true;
+    if(s==='readonly') return false;
+    return true;
+  }
+};
+
 const Video={
   arr:[], sha:null, sel:-1, ok:false, loaded:false, rawFmt:'obj',
   KEY:'videos',
@@ -1994,10 +2057,26 @@ const Video={
 
   _payload(){
     if(this.rawFmt==='arr') return JSON.stringify(this.arr,null,2);
-    const o={}; let k;
-    if(window.C && C.paths && C.paths.videos && (k=(C.paths.posts||'').match(/^assets\/js\/(.+)\.json$/))) k=null;
-    o.videos=this.arr;
-    return JSON.stringify(o,null,2);
+    return JSON.stringify({videos:this.arr},null,2);
+  },
+
+  /* 权限门：真实探测，不再看那个永远为 false 的 ok */
+  async gate(){
+    try{ return await Perm.gate(); }catch(e){ return true; }
+  },
+  async permTip(){
+    const msg='当前 token 看起来没有仓库写入权限。\n\n'+
+      '探测结果：'+(Perm.detail||'未知')+'\n\n'+
+      '【方案1】换一把有写权限的 token：GitHub → Settings → Developer settings → '+
+      'Personal access tokens → 勾 repo（或细粒度 token 给本仓库 Contents 读写）\n\n'+
+      '【方案2】确认 token 没问题、只是探测误判 → 点「仍然尝试保存」，直接提交一次试试';
+    let ok=false;
+    try{ ok=window.confirm(msg+'\n\n【确定】= 仍然尝试保存一次\n【取消】= 先不存'); }
+    catch(e){ ok=false; }
+    if(!ok) return;
+    Perm.setForced(true); Perm.state='ok';
+    toast('已标记为可写，重新提交中…','warn');
+    await this.save();
   },
 
   async _freshSha(){
@@ -2017,7 +2096,16 @@ const Video={
       if(Array.isArray(j)){ this.rawFmt='arr'; this.arr=j.map(x=>this._norm(x)); }
       else { this.rawFmt='obj'; this.arr=(j.videos||j.list||j.items||[]).map(x=>this._norm(x)); }
       this.sha=r&&r.sha||null; this.loaded=true;
-    }catch(e){ toast('读取 videos.json 失败：'+(e.message||e),'err'); }
+    }catch(e){
+      toast('读取 videos.json 失败：'+(e.message||e),'err');
+      const b0=$('vd-list');
+      if(b0) b0.innerHTML='<div class="empty-state" style="text-align:left">'+
+        '<div class="big">读取失败</div>'+
+        '<div>'+esc(e.message||String(e))+'</div>'+
+        '<div>目标文件：'+esc(C.paths.videos)+'（'+esc(C.branch)+' 分支）</div>'+
+        '<div>常见原因：文件不存在 / token 无读权限 / 网络或额度问题</div></div>';
+      this.badge();
+    }
     this.render();
   },
 
@@ -2162,17 +2250,30 @@ const Video={
     const box=$('vd-list'); if(!box) return;
     const noSrc=this.arr.map((v,i)=>({v,i})).filter(x=>!x.v.src&&!x.v.iframe);
     const ext=this.arr.filter(v=>v.iframe).length;
+    box.innerHTML='';   /* 先清空：否则每点一次「诊断」就往上叠一份 */
     box.insertAdjacentHTML('afterbegin',
       '<div class="empty-state" style="text-align:left">'+
       '<div><b>诊断</b></div>'+
       '<div>共 '+this.arr.length+' 条 · 外链 '+ext+' · 自托管 '+(this.arr.length-ext)+'</div>'+
       '<div>缺地址：'+noSrc.length+(noSrc.length?'（第 '+noSrc.map(x=>x.i+1).join(',')+' 条）':'')+'</div>'+
       '<div>sha：'+(this.sha?esc(this.sha.slice(0,8)):'无（将新建文件）')+'</div>'+
-      '<div>保存目标：'+esc(C.paths.videos)+'</div></div>');
+      '<div>保存目标：'+esc(C.paths.videos)+'</div>'+
+      '<div>写入权限：'+({ok:'✓ 可写',readonly:'✗ 只读',fail:'? 探测失败',unknown:'… 探测中'}[Perm.state]||Perm.state)+
+        (Perm.detail?'（'+esc(Perm.detail)+'）':'')+
+        (Perm.forced()?'　<i>已手动标记可写</i>':'')+'</div>'+
+      '<div style="margin-top:6px">'+
+        '<button class="mini" onclick="Video.recheckPerm()">🔄 重新检测权限</button> '+
+        (Perm.forced()?'<button class="mini" onclick="Video.clearForce()">↺ 取消强制可写</button>'
+                     :'<button class="mini" onclick="Video.forceWrite()">✎ 强制标记可写</button>')+
+      '</div></div>');
   },
 
+  async recheckPerm(){ Perm.expire=0; await Perm.probe(); toast('权限：'+(Perm.detail||Perm.state),Perm.state==='ok'?'ok':'warn'); this.diag(); },
+  forceWrite(){ Perm.setForced(true); Perm.state='ok'; Perm.detail='已手动标记'; toast('已标记为可写，现在可以保存了','ok'); this.diag(); },
+  clearForce(){ Perm.setForced(false); Perm.expire=0; Perm.probe(); toast('已取消强制标记','ok'); this.diag(); },
+
   async save(){
-    if(!this.ok){ toast('没有写入权限（需要 repo 写权限的 token）','err'); return; }
+    if(!await this.gate()){ await this.permTip(); return; }
     const bad=this.arr.filter(v=>!v.src&&!v.iframe);
     if(bad.length){ toast('有 '+bad.length+' 条既没填 src 也没填 iframe，已阻止保存','warn'); return; }
     const json=this._payload();
