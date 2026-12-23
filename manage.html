@@ -2026,6 +2026,41 @@ const Perm={
   }
 };
 
+/* ★ 列表操作图标：内联 SVG（不依赖 iconfont / 伪元素 / 字符，避免显示成空白方块） */
+const ICO={
+  up:'<svg viewBox="0 0 16 16" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M8 3.2l4.5 4.5-.9.9L8.5 5.5V12h-1V5.5L4.4 8.6l-.9-.9L8 3.2z"/></svg>',
+  dn:'<svg viewBox="0 0 16 16" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M8 12.8L3.5 8.3l.9-.9L7.5 10.5V4h1v6.5l2.6-3.1.9.9L8 12.8z"/></svg>',
+  edit:'<svg viewBox="0 0 16 16" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M11.5 1.5l3 3L5 14H2v-3L11.5 1.5zM4.5 12.5l.9.9L11 7.8 9.2 6 4.5 10.7v1.8z"/></svg>',
+  del:'<svg viewBox="0 0 16 16" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M6 2h4v1h3v2H3V3h3V2zM4 6h8l-.7 8H4.7L4 6zm2.5 2v4h1V8h-1zm2 0v4h1V8h-1z"/></svg>'
+};
+const VD_BTN_CSS='vd-op-btn-fix';
+(function(){
+  if(document.getElementById(VD_BTN_CSS)) return;
+  const st=document.createElement('style'); st.id=VD_BTN_CSS;
+  st.textContent='.row-ops{display:inline-flex!important;gap:3px!important;align-items:center!important;flex:0 0 auto!important}'
+    +'.row-ops button{display:inline-flex!important;align-items:center!important;justify-content:center!important;'
+    +'width:26px!important;height:26px!important;min-width:26px!important;padding:0!important;margin:0!important;'
+    +'line-height:1!important;font-size:0!important;background:transparent!important;'
+    +'border:1px solid #30363d!important;border-radius:5px!important;color:#8b949e!important;cursor:pointer!important}'
+    +'.row-ops button:hover{color:#e6edf3!important;border-color:#58a6ff!important}'
+    +'.row-ops button.is-danger:hover{color:#f85149!important;border-color:#f85149!important}'
+    +'.row-ops button svg{display:block!important;pointer-events:none!important;flex:0 0 auto}';
+  document.head.appendChild(st);
+})();
+/* ★ document 级兜底：无论按钮 onclick 是否绑上，按 ID + 文字双匹配关闭弹窗 */
+document.addEventListener('mousedown',function(e){
+  const m=document.getElementById('vd-m'); if(!m||!m.classList.contains('on')) return;
+  const b=e.target&&e.target.closest?e.target.closest('button'):null; if(!b) return;
+  const id=b.id||'', t=(b.textContent||'').trim();
+  if(/^vd-(cancel|no|pcancel)$/.test(id)||/^(取消|关闭)$/.test(t)){
+    e.stopPropagation(); e.preventDefault();
+    if(window.Video&&Video.close) Video.close(); else { m.classList.remove('on'); m.onclick=null; }
+  }
+},true);
+document.addEventListener('keydown',function(e){
+  const m=document.getElementById('vd-m');
+  if(m&&m.classList.contains('on')&&e.key==='Escape'){ if(window.Video&&Video.close) Video.close(); else m.classList.remove('on'); }
+},true);
 const Video={
   arr:[], sha:null, sel:-1, ok:false, loaded:false, rawFmt:'obj',
   KEY:'videos',
@@ -2129,13 +2164,43 @@ const Video={
             (v.src?' · '+esc(v.src):v.iframe?' · '+esc(v.iframe):'')+'</div>'+
         '</div>'+
         '<div class="row-ops">'+
-          '<button data-act="up" data-i="'+i+'" title="上移">↑</button>'+
-          '<button data-act="dn" data-i="'+i+'" title="下移">↓</button>'+
-          '<button data-act="edit" data-i="'+i+'" title="编辑">✎</button>'+
-          '<button data-act="del" data-i="'+i+'" title="删除" class="is-danger">✕</button>'+
+          '<button data-act="up" data-i="'+i+'" title="上移">'+ICO.up+'</button>'+
+          '<button data-act="dn" data-i="'+i+'" title="下移">'+ICO.dn+'</button>'+
+          '<button data-act="edit" data-i="'+i+'" title="编辑">'+ICO.edit+'</button>'+
+          '<button data-act="del" data-i="'+i+'" title="删除" class="is-danger">'+ICO.del+'</button>'+
         '</div></div>';
     }).join('');
     this.badge();
+    this._bindRows();
+  },
+
+  /* ===== 列表四项操作：直接绑定（不依赖事件委托，避免委托链断裂导致点不动）===== */
+  _rowIdx(b){
+    const v=b.getAttribute('data-i');
+    if(v!==null&&v!=="") { const n=parseInt(v,10); if(!isNaN(n)) return n; }
+    const row=b.closest('.row-main');
+    if(row&&row.getAttribute('data-i')!==null){ const n=parseInt(row.getAttribute('data-i'),10); if(!isNaN(n)) return n; }
+    const it=b.closest('.row,.vd-item');
+    return it?[].indexOf.call(it.parentNode.children,it):-1;
+  },
+  _bindRows(){
+    const box=$('vd-list'); if(!box) return 0;
+    let n=0;
+    box.querySelectorAll('button[data-act]').forEach(btn=>{
+      if(btn.__vdBound) { n++; return; }
+      btn.__vdBound=true;
+      btn.addEventListener('click',ev=>{
+        ev.stopPropagation(); ev.preventDefault();
+        const i=this._rowIdx(btn), act=btn.getAttribute('data-act');
+        if(isNaN(i)||i<0||i>=this.arr.length){ toast('索引异常，请刷新页面','err'); return; }
+        if(act==='up'){ if(i<1) return; const a=this.arr; [a[i-1],a[i]]=[a[i],a[i-1]]; this.sel=i-1; this.render(); }
+        else if(act==='dn'){ if(i>=this.arr.length-1) return; const a=this.arr; [a[i+1],a[i]]=[a[i],a[i+1]]; this.sel=i+1; this.render(); }
+        else if(act==='edit'){ this._editIdx=i; this.edit(i); }
+        else if(act==='del'){ this.del(i); }
+      });
+      n++;
+    });
+    return n;
   },
 
   _guess(u){
@@ -2294,7 +2359,7 @@ const Video={
       if(!o.title){ toast('标题不能为空','warn'); return; }
       if(!o.src && !o.iframe){ toast('视频地址或 iframe 地址至少填一个','warn'); return; }
       if(isNew) this.arr.unshift(o); else this.arr[i]=o;
-      this.close(); this.render();
+      this._editIdx=-1; this.close(); this.render();
       if(typeof toast==='function') toast(isNew?'已添加，记得点「保存清单」提交':'已保存，记得点「保存清单」提交','ok');
     };
     const _okB=bx.querySelector('#vd-ok'), _noB=bx.querySelector('#vd-cancel');
@@ -2399,7 +2464,7 @@ const Video={
       if(!o.title){ toast('标题不能为空','warn'); return; }
       if(!o.src && !o.iframe){ toast('视频地址或 iframe 地址至少填一个','warn'); return; }
       if(isNew) this.arr.unshift(o); else this.arr[i]=o;
-      this.close(); this.render();
+      this._editIdx=-1; this.close(); this.render();
     };
     const cancel=()=>this.close();
     const okB=$('vd-ok'), ccB=$('vd-cancel');
@@ -2483,6 +2548,18 @@ const Video={
   }
 };
 window.Video=Video;
+
+/* ★ 启动：列表渲染后自动绑定四项操作（MutationObserver 兜住 render() 重绘） */
+(function(){
+  if(window.__VDROWS) return; window.__VDROWS=1;
+  const run=()=>{ if(window.Video&&Video._bindRows) Video._bindRows(); };
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',run); else run();
+  try{
+    const mo=new MutationObserver(()=>{ clearTimeout(window.__VDT); window.__VDT=setTimeout(run,120); });
+    const t=document.getElementById('vd-list')||document.body;
+    mo.observe(t,{childList:true,subtree:true});
+  }catch(e){}
+})();
 
 
 /* =============================================================
