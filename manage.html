@@ -2251,9 +2251,15 @@ const Video={
     if(isNew && extMode) v.iframe='__EXT__';
     /* 原实现：const box=$('dlg-b'); if(!box) return;  —— 容器缺失时静默失败 */
     const LEGACY=$('dlg-b');
-    if(LEGACY && LEGACY!==this._legacyBox){ /* 页面容器完整时走原逻辑 */
-      return this._editLegacy(i,extMode);
+    /* 自建弹窗为默认通道：不依赖页面 dlg-b/dlg-ok 容器是否完整、esc 等全局函数是否存在。
+       旧逻辑 _editLegacy 仅在显式 this._useLegacy=true 时启用（它依赖外部 _open 显示，线上环境不可靠） */
+    if(this._useLegacy && LEGACY && LEGACY!==this._legacyBox){
+      try{ return this._editLegacy(i,extMode); }
+      catch(err){ console.warn('[Video] _editLegacy 异常，改用自建弹窗:', err&&err.message);
+        try{ LEGACY.innerHTML=''; }catch(e2){} }
     }
+    if(typeof this._build!=='function'){ if(window.toast) toast('弹窗组件缺失，请 Ctrl+F5 刷新','err'); return; }
+    return this._build(i,extMode);
     const bx=this._open(
       '<h3>'+(isNew?(extMode?'加外链视频':'新增视频'):'编辑视频')+'</h3>'+
       '<label>标题<input id="vd-f-t" value="'+esc(v.title)+'" placeholder="我的第一条视频"></label>'+
@@ -2294,8 +2300,47 @@ const Video={
   },
 
   /* 页面容器完整时的原逻辑（保留兼容，不删） */
+  _build(i,extMode){
+    const isNew=(i<0), ext=!!extMode;
+    const d=isNew?this.blank():Object.assign({},(this.arr||[])[i]||this.blank());
+    const h=(window.esc&&window.escapeHtml!==undefined?window.esc:null)||(s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'));
+    const I='style="padding:7px;background:#010409;color:#e6edf3;border:1px solid #30363d;border-radius:6px;font-size:13px;width:100%;box-sizing:border-box"';
+    const L='style="display:flex;flex-direction:column;gap:5px;font-size:12px;color:#8b949e;margin-bottom:11px"';
+    let html='<h3 style="margin:0 0 14px;font-size:15px;color:#e6edf3">'+(isNew?(ext?'加外链视频':'新增视频'):'编辑视频')+'</h3>'
+      +'<label '+L+'>标题<input id="vd-f-t" '+I+' value="'+h(d.title)+'"></label>'
+      +'<label '+L+'>'+(ext?'外链 iframe 地址':'视频地址 src')+'<input id="vd-f-s" '+I+' value="'+h(ext?d.iframe:d.src)+'" placeholder="'+(ext?'https://player.bilibili.com/player.html?bvid=BV1xx':'assets/video/demo.mp4')+'"></label>';
+    if(!ext) html+='<label '+L+'>或 iframe 外链（填了忽略 src）<input id="vd-f-if" '+I+' value="'+h(d.iframe)+'" placeholder="https://player.bilibili.com/..."></label>';
+    html+='<label '+L+'>封面 poster<input id="vd-f-p" '+I+' value="'+h(d.poster)+'"></label>'
+      +'<label '+L+'>时长<input id="vd-f-d" '+I+' value="'+h(d.duration)+'" placeholder="03:24"></label>'
+      +'<label '+L+'>平台<select id="vd-f-c" '+I+'>'
+      +['','bilibili','youtube','youku','qq','vimeo','embed'].map(k=>'<option value="'+k+'"'+(d.site===k?' selected':'')+'>'+(k||'（自动）')+'</option>').join('')+'</select></label>'
+      +'<label '+L+'>简介<textarea id="vd-f-ds" rows="3" '+I+'>'+h(d.desc)+'</textarea></label>'
+      +'<p style="font-size:12px;color:#8b949e;line-height:1.7;margin:0 0 12px">填 iframe = 外链卡片；只填 src = 自托管 video；都填时优先 iframe</p>'
+      +'<div style="display:flex;gap:8px">'
+      +'<button id="vd-ok" style="padding:6px 14px;font-size:13px;border-radius:6px;cursor:pointer;border:1px solid transparent;background:#238636;color:#fff">'+(isNew?'添加':'保存')+'</button>'
+      +'<button id="vd-no" style="padding:6px 14px;font-size:13px;border-radius:6px;cursor:pointer;border:1px solid #30363d;background:transparent;color:#c9d1d9">取消</button></div>';
+    this._open(html);
+    const box=document.getElementById('vd-c'); if(!box) return;
+    const g=id=>{const n=box.querySelector('#'+id); return n?(n.value||'').trim():'';};
+    const no=box.querySelector('#vd-no'), ok=box.querySelector('#vd-ok');
+    if(no) no.onclick=()=>this.close();
+    if(ok) ok.onclick=()=>{
+      const o={title:g('vd-f-t'), src:ext?'':g('vd-f-s'), iframe:ext?g('vd-f-s'):g('vd-f-if'),
+               poster:g('vd-f-p'), duration:g('vd-f-d'), site:g('vd-f-c'), desc:g('vd-f-ds')};
+      const fail=!o.title?'标题不能为空':((!o.src&&!o.iframe)?'视频地址或 iframe 至少填一个':'');
+      if(fail){ if(window.toast) toast(fail,'err'); else alert(fail); return; }
+      if(o.iframe) o.src='';
+      this.arr=this.arr||[];
+      if(isNew) this.arr.unshift(o); else this.arr[i]=o;
+      this.close();
+      if(this.render) this.render();
+      if(window.toast) toast(isNew?'已添加，记得点「保存清单」':'已保存，记得点「保存清单」','ok');
+    };
+    setTimeout(()=>{const t=box.querySelector('#vd-f-t'); if(t) t.focus();},60);
+  },
   _editLegacy(i,extMode){
     const isNew=(i<0);
+    const esc=(window.esc||window.escapeHtml||(x=>String(x==null?'':x).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')));
     const v=isNew?this.blank():Object.assign({},this.arr[i]);
     const box=$('dlg-b');
     if(!box||!$('dlg-t')){ return this._open?this._build(i,extMode):undefined; }
