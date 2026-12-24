@@ -2164,25 +2164,50 @@ const Video={
             (v.src?' · '+esc(v.src):v.iframe?' · '+esc(v.iframe):'')+'</div>'+
         '</div>'+
         '<div class="row-ops">'+
-          '<button onclick="Video.rowAct(\'up\','+i+')" data-act="up" data-i="'+i+'" title="上移">'+ICO.up+'</button>'+
-          '<button onclick="Video.rowAct(\'dn\','+i+')" data-act="dn" data-i="'+i+'" title="下移">'+ICO.dn+'</button>'+
-          '<button onclick="Video.rowAct(\'edit\','+i+')" data-act="edit" data-i="'+i+'" title="编辑">'+ICO.edit+'</button>'+
-          '<button onclick="Video.rowAct('+String.fromCharCode(39)+'del'+String.fromCharCode(39)+',"+i+")" data-act="del" data-i="'+i+'" title="删除" class="is-danger">'+ICO.del+'</button>'+
+          '<button data-act="up" data-i="'+i+'" title="上移" onmousedown="Video.rowAct(&#39;up&#39;,'+i+');return false;">'+ICO.up+'</button>'+
+          '<button data-act="dn" data-i="'+i+'" title="下移" onmousedown="Video.rowAct(&#39;dn&#39;,'+i+');return false;">'+ICO.dn+'</button>'+
+          '<button data-act="edit" data-i="'+i+'" title="编辑" onmousedown="Video.rowAct(&#39;edit&#39;,'+i+');return false;">'+ICO.edit+'</button>'+
+          '<button data-act="del" data-i="'+i+'" title="删除" class="is-danger" onmousedown="Video.rowAct(&#39;del&#39;,'+i+');return false;">'+ICO.del+'</button>'+
         '</div></div>';
     }).join('');
     this.badge();
     this._bindRows();
   },
 
-  /* ===== 列表四项操作：直接绑定（不依赖事件委托，避免委托链断裂导致点不动）===== */
+  /* ===== 列表四项操作唯一入口（由 render() 输出的 onmousedown 直接调用）=====
+     不走事件委托、不靠 querySelector 事后绑定 —— innerHTML 重建后旧节点引用必失效。 */
   rowAct(a,i){
-    a=String(a||''); i=parseInt(i,10);
-    if(isNaN(i)||i<0||i>=(this.arr||[]).length){ toast('索引异常，请刷新页面','err'); return; }
-    if(a==='up'){ if(i<1) return; const x=this.arr; [x[i-1],x[i]]=[x[i],x[i-1]]; this.sel=i-1; this.render(); }
-    else if(a==='dn'){ if(i>=this.arr.length-1) return; const x=this.arr; [x[i+1],x[i]]=[x[i],x[i+1]]; this.sel=i+1; this.render(); }
-    else if(a==='edit'){ this._editIdx=i; this.edit(i); }
-    else if(a==='del'){ this.del(i); }
+    a=String(a==null?'':a).toLowerCase();
+    i=Number(i);
+    if(!Array.isArray(this.arr)){ if(window.toast) toast('列表未就绪，请刷新','err'); return false; }
+    if(this._busy) return false;
+    if(a==='up'||a==='dn'||a==='down'){
+      const j=(a==='up')? i-1 : i+1;
+      if(i<0||i>=this.arr.length||j<0||j>=this.arr.length) return false;
+      this._busy=1;
+      const t=this.arr[i]; this.arr[i]=this.arr[j]; this.arr[j]=t;
+      this.sel=(a==='up')? i-1 : i+1;
+      this._editIdx=-1;
+      if(this.render) this.render();
+      setTimeout(()=>{ this._busy=0; },120);
+      return false;
+    }
+    if(a==='edit'){ this._editIdx=i; if(this.edit) this.edit(i); return false; }
+    if(a==='del'||a==='delete'){
+      if(i<0||i>=this.arr.length){ if(window.toast) toast('索引异常，请刷新页面','err'); return false; }
+      const okFn=()=>{ this.arr.splice(i,1);
+        if(this.sel===i) this.sel=-1;
+        if(this._editIdx===i) this._editIdx=-1;
+        if(this.render) this.render();
+        if(window.toast) toast('已删除，记得点「保存清单」','ok'); };
+      if(typeof confirmDo==='function'){ confirmDo('删除这条视频记录？不会删除已上传的视频文件', okFn); }
+      else if(confirm('删除这条视频记录？不会删除已上传的视频文件')){ okFn(); }
+      return false;
+    }
+    return false;
   },
+
+  /* ===== 列表四项操作：直接绑定（保留兼容，不作为主通道）===== */
   _rowIdx(b){
     const v=b.getAttribute('data-i');
     if(v!==null&&v!=="") { const n=parseInt(v,10); if(!isNaN(n)) return n; }
@@ -2201,11 +2226,9 @@ const Video={
       const onAct=ev=>{
         ev.stopPropagation(); ev.preventDefault();
         const i=H._rowIdx(btn), act=btn.getAttribute('data-act');
-        if(isNaN(i)||i<0||i>=this.arr.length){ toast('索引异常，请刷新页面','err'); return; }
-        if(act==='up'){ if(i<1) return; const a=this.arr; [a[i-1],a[i]]=[a[i],a[i-1]]; this.sel=i-1; this.render(); }
-        else if(act==='dn'){ if(i>=this.arr.length-1) return; const a=this.arr; [a[i+1],a[i]]=[a[i],a[i+1]]; this.sel=i+1; this.render(); }
-        else if(act==='edit'){ this._editIdx=i; this.edit(i); }
-        else if(act==='del'){ this.del(i); }
+        /* 统一走 rowAct，避免与 render() 里直挂的 onmousedown 重复执行 */
+        if(btn.__vdAct) return;
+        H.rowAct(act, i);
       };
       btn.addEventListener('click',onAct);
       /* ★ 同弹窗：click 可能被外部脚本劫持，补 pointerup 通道 */
@@ -2309,7 +2332,7 @@ const Video={
     const h=this._host();
     const mk=this._mk||document.getElementById('vd-m'), bx=this._bx||document.getElementById('vd-c');
     if(!mk||!bx){ if(window.toast) toast('弹窗容器创建失败，请 Ctrl+F5','err'); console.error('[Video] _open 容器缺失'); return null; }
-    bx.innerHTML=html; mk.classList.add('on'); mk.style.display='';
+    bx.innerHTML=html; mk.classList.add('on'); mk.style.display='flex';
     /* 注意：不要 bx.innerHTML='' ，否则下次打开时 bx 内输入框引用全断 */
     this._close=()=>{ mk.classList.remove('on'); mk.onclick=null; document.onkeyup=null; this._close=null; };
     mk.onclick=ev=>{ if(ev.target===mk) this.close(); };
@@ -2318,37 +2341,35 @@ const Video={
       document.addEventListener('keydown',ev=>{ if(this._mk&&this._mk.classList.contains('on')&&ev.key==='Escape') this.close(); },true); }
     /* ★ 委托绑定在 bx(#vd-c) 上：bx 自身不被 innerHTML 替换，按钮每次重建也能命中。
        旧写法在 _build 里 querySelector 拿按钮引用直绑，绑到的是上一次的旧节点 → 点了没反应 */
-    if(bx && !bx.__vdDlg){
-      bx.__vdDlg=1;
-      const H=this;
-      const act=function(e){
-        const b=e.target && e.target.closest ? e.target.closest('button') : null;
-        if(!b || !bx.contains(b)) return;
-        const id=b.id||'', t=(b.textContent||'').trim();
-        if(/^vd-(ok|pok|save)$/.test(id) || /^(添加|保存|加入清单)$/.test(t)){
-          e.stopPropagation(); e.preventDefault();
-          if(typeof H._submit==='function') H._submit();
-          else H.close();
-        }else if(/^vd-(cancel|no|pcancel|close)$/.test(id) || /^(取消|关闭)$/.test(t)){
-          e.stopPropagation(); e.preventDefault();
-          H.close();
-          if(window.toast) toast('已取消','ok');
-        }
-      };
-      bx.addEventListener('click',act);
-      bx.addEventListener('mousedown',act,true);
-      bx.addEventListener('touchend',act,true);
-      /* ★★ 关键：pointerup 通道。线上环境发现 document.onclick 被页面其它脚本
-         （内联 script 里的点击烟花/统计等）用 document.onclick=fn 霸占，并在内部
-         调 preventDefault/stopImmediatePropagation，导致 click 永远走不到委托。
-         pointerup 不在其拦截范围，实测可稳定触发。点击只认主按钮，避免拖拽误触。 */
-      bx.addEventListener('pointerup',e=>{
-        if(e.button!==undefined && e.button!==0) return;
-        act(e);
-      },true);
-    }
+    /* 按钮直挂：每次 _open 都重建 innerHTML，所以每次都得重新挂。
+       只用 onmousedown —— 该环境 click 时有时无，mousedown/pointerdown 从未失手。 */
+    this._bindDlg();
     return bx;
   },
+  /* ===== 弹窗按钮统一绑定（唯一绑定入口，不做事件委托、不叠监听器）=====
+     三套模板的取消按钮 id 不同（vd-no / vd-cancel / vd-pcancel），全部覆盖。
+     用 onmousedown 而非 onclick：实测该环境 click 事件时有时无，mousedown 稳定。 */
+  _bindDlg(){
+    const bx=document.getElementById('vd-c'); if(!bx) return 0;
+    const H=this, MD='onmousedown';
+    const cancel=function(){ if(H._busy) return false; H._busy=1;
+      try{ H.close(); }catch(e){}
+      setTimeout(function(){ H._busy=0; },300); return false; };
+    const submit=function(){ if(H._busy) return false; H._busy=1;
+      try{ if(typeof H._submit==='function') H._submit(); else H.close(); }catch(e){}
+      setTimeout(function(){ H._busy=0; },400); return false; };
+    let n=0;
+    bx.querySelectorAll('button').forEach(function(b){
+      const id=b.id||'', t=(b.textContent||'').trim();
+      if(/^(vd-ok|vd-pok|vd-save)$/.test(id) || /^(添加|保存|加入清单)$/.test(t)){
+        b[MD]=submit; n++;
+      }else if(/^(vd-no|vd-cancel|vd-pcancel|vd-close)$/.test(id) || /^(取消|关闭)$/.test(t)){
+        b[MD]=cancel; n++;
+      }
+    });
+    return n;
+  },
+
   /* 提交：由委托调用，优先用 _build 现存的 _pendingSubmit */
   _submit(){
     if(typeof this._pendingSubmit==='function'){ const f=this._pendingSubmit; this._pendingSubmit=null; return f(); }
@@ -2357,7 +2378,7 @@ const Video={
   close(){
     /* 优先按 DOM 真实状态关，不依赖闭包变量，避免状态不同步 */
     const mm=this._mk||document.getElementById('vd-m');
-    if(mm){ mm.classList.remove('on'); mm.onclick=null; mm.style.display=''; }
+    if(mm){ mm.classList.remove('on'); mm.onclick=null; mm.style.display='none'; }
     document.onkeyup=null; this._close=null; this._cap=null;
     if(mm) return;
     /* 兼容旧路径 */
@@ -2395,8 +2416,8 @@ const Video={
       '<label>简介 desc（可留空）<textarea id="vd-f-desc" rows="2">'+esc(v.desc)+'</textarea></label>'+
       '<p class="vd-tip">填了 iframe = 外链卡片（点播放键才加载）；只填 src = 自托管 &lt;video&gt;。<br>'+
         '只写文件名时，前台会自动补 <code>assets/video/</code> 前缀。</p>'+
-      '<div class="vd-btns"><button class="vd-pri" id="vd-ok" onclick="Video._submit()">'+(isNew?'添加':'保存')+'</button>'+
-        '<button class="vd-gh" id="vd-cancel" onclick="Video.vdClose()">取消</button></div>'
+      '<div class="vd-btns"><button class="vd-pri" id="vd-ok">'+(isNew?'添加':'保存')+'</button>'+
+        '<button class="vd-gh" id="vd-cancel">取消</button></div>'
     );
     const g=id=>{ const n=bx.querySelector('#'+id); return n?(n.value||'').trim():''; };
     const save=()=>{
@@ -2416,12 +2437,9 @@ const Video={
     const _okB=bx.querySelector('#vd-ok'), _noB=bx.querySelector('#vd-cancel');
     /* ★ 三重保险：click + mousedown + touchend，任一通道能触发即可；
        即便页面有 stopPropagation/preventDefault 的全局代理，mousedown 也通常能透过来 */
-    const _bind=(el,fn)=>{ if(!el) return;
-      el.onclick=fn;
-      el.addEventListener('mousedown',e=>{ e.stopPropagation(); fn(); },true);
-      el.addEventListener('touchend',e=>{ e.stopPropagation(); fn(); },true);
-    };
-    _bind(_okB,save); _bind(_noB,()=>this.close());
+    /* 同 _BI：捕获阶段 + stopPropagation 会掐断外层所有绑定，已废弃 */
+    if(_okB) _okB.onmousedown=save;
+    if(_noB) _noB.onmousedown=()=>this.close();
     if(_noB) _noB.setAttribute('title','关闭弹窗（Esc 也可）');
     if(_okB) _okB.setAttribute('title','加入列表，之后点「保存清单」提交');
     setTimeout(()=>{ const f=bx.querySelector('#vd-f-t'); if(f) f.focus(); },60);
@@ -2446,15 +2464,15 @@ const Video={
       +'<label '+L+'>简介<textarea id="vd-f-ds" rows="3" '+I+'>'+h(d.desc)+'</textarea></label>'
       +'<p style="font-size:12px;color:#8b949e;line-height:1.7;margin:0 0 12px">填 iframe = 外链卡片；只填 src = 自托管 video；都填时优先 iframe</p>'
       +'<div style="display:flex;gap:8px">'
-      +'<button id="vd-ok" onclick="Video._submit()" style="padding:6px 14px;font-size:13px;border-radius:6px;cursor:pointer;border:1px solid transparent;background:#238636;color:#fff">'+(isNew?'添加':'保存')+'</button>'
-      +'<button id="vd-no" onclick="Video.vdClose()" style="padding:6px 14px;font-size:13px;border-radius:6px;cursor:pointer;border:1px solid #30363d;background:transparent;color:#c9d1d9">取消</button></div>';
+      +'<button id="vd-ok" style="padding:6px 14px;font-size:13px;border-radius:6px;cursor:pointer;border:1px solid transparent;background:#238636;color:#fff">'+(isNew?'添加':'保存')+'</button>'
+      +'<button id="vd-no" style="padding:6px 14px;font-size:13px;border-radius:6px;cursor:pointer;border:1px solid #30363d;background:transparent;color:#c9d1d9">取消</button></div>';
     this._open(html);
     const box=document.getElementById('vd-c'); if(!box) return;
     const g=id=>{const n=box.querySelector('#'+id); return n?(n.value||'').trim():'';};
     const no=box.querySelector('#vd-no'), ok=box.querySelector('#vd-ok');
-    const _BI=(el,fn)=>{ if(!el) return; el.onclick=fn;
-      el.addEventListener('mousedown',e=>{e.stopPropagation();fn();},true);
-      el.addEventListener('touchend',e=>{e.preventDefault();e.stopPropagation();fn();},true); };
+    /* 原 _BI 会绑 mousedown 捕获 + stopPropagation，抢在一切之前调 close()，
+       把外层绑定整条掐断 —— 这是“按钮点了没反应”的元凶。已废弃，改由 _bindDlg 统一挂。 */
+    const _BI=(el,fn)=>{ if(el) el.onmousedown=fn; };
     /* ★ 不再对按钮节点直绑（节点每次 _open 都被 innerHTML 重建，引用会失效）。
        提交逻辑挂到 _pendingSubmit，由 _open 里的容器委托触发 */
     this._pendingSubmit=()=>{
@@ -2470,9 +2488,7 @@ const Video={
       this.close();
       return true;
     };
-    /* 兜底：若委托未生效，按钮节点上也挂一份 */
-    _BI(no,()=>this.close());
-    if(ok) ok.onclick=()=>this._submit();
+    /* 按钮绑定统一交给 _open() 末尾的 _bindDlg()（那里 DOM 已就绪） */
     setTimeout(()=>{const t=box.querySelector('#vd-f-t'); if(t) t.focus();},60);
   },
   _editLegacy(i,extMode){
@@ -2501,8 +2517,8 @@ const Video={
         '前台 video.js 判定：填了 iframe = 外链卡片（点播放键才加载）；只填 src = 自托管 &lt;video&gt;。<br>'+
         '只写文件名时，前台会自动补 <code>assets/video/</code> 前缀。</p>'+
       '<div style="display:flex;gap:.6rem;margin-top:.8rem">'+
-        '<button class="btn btn-primary" id="vd-ok" onclick="Video._submit()">'+(isNew?'添加':'保存')+'</button>'+
-        '<button class="btn btn-ghost" id="vd-cancel" onclick="Video.vdClose()">取消</button>'+
+        '<button class="btn btn-primary" id="vd-ok">'+(isNew?'添加':'保存')+'</button>'+
+        '<button class="btn btn-ghost" id="vd-cancel">取消</button>'+
       '</div></div>';
     const sv=()=>{
       const t=($('vd-f-t').value||'').trim();
@@ -2524,10 +2540,9 @@ const Video={
     };
     const cancel=()=>this.close();
     const okB=$('vd-ok'), ccB=$('vd-cancel');
-    const _BI3=(el,fn)=>{ if(!el) return; el.onclick=fn;
-      el.addEventListener('mousedown',e=>{e.stopPropagation();fn();},true);
-      el.addEventListener('touchend',e=>{e.preventDefault();e.stopPropagation();fn();},true); };
-    _BI3(okB,sv); _BI3(ccB,cancel);
+    /* 同 _BI：不再用捕获阶段 + stopPropagation，直接挂 mousedown 属性 */
+    if(okB) okB.onmousedown=sv;
+    if(ccB) ccB.onmousedown=cancel;
     this._esc=isNew?cancel:null;
   },
 
@@ -2556,8 +2571,7 @@ const Video={
       });
       this.close(); this.render();
     };
-    const _pc=$('vd-pcancel'); if(_pc){ _pc.onclick=()=>this.close();
-      _pc.addEventListener('mousedown',e=>{e.stopPropagation();this.close();},true); }
+    const _pc=$('vd-pcancel'); if(_pc){ _pc.onmousedown=()=>this.close(); }
   },
 
   diag(){
@@ -2603,41 +2617,7 @@ const Video={
     }
   }
 };
-Video.vdClose=function(){ const m=document.getElementById('vd-m'); if(m){ m.classList.remove('on'); m.style.cssText=''; } document.onkeyup=null; this._editIdx=-1; };
 window.Video=Video;
-
-/* ★ document 级兜底关闭：任何模板的取消按钮（vd-cancel/vd-no/…）都关得掉，不依赖节点直绑 */
-if(!window.__VDCAP){ window.__VDCAP=1;
-  const kill=function(e){
-    const mm=document.getElementById('vd-m');
-    if(!mm||!mm.classList.contains('on')) return;
-    const b=e.target&&e.target.closest?e.target.closest('button'):null; if(!b) return;
-    const id=b.id||'', t=(b.textContent||'').trim();
-    if(/^vd-(cancel|no|pcancel|close)$/.test(id)||/^(取消|关闭)$/.test(t)){
-      e.stopPropagation(); e.preventDefault();
-      if(window.Video&&Video.close) Video.close(); else mm.classList.remove('on');
-    }
-  };
-  document.addEventListener('mousedown',kill,true);
-  document.addEventListener('click',kill,true);
-  document.addEventListener('keydown',function(e){
-    const mm=document.getElementById('vd-m');
-    if(mm&&mm.classList.contains('on')&&e.key==='Escape'){ if(window.Video&&Video.close) Video.close(); }
-  },true);
-}
-
-/* ★ 启动：列表渲染后自动绑定四项操作（MutationObserver 兜住 render() 重绘） */
-(function(){
-  if(window.__VDROWS) return; window.__VDROWS=1;
-  const run=()=>{ if(window.Video&&Video._bindRows) Video._bindRows(); };
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',run); else run();
-  try{
-    const mo=new MutationObserver(()=>{ clearTimeout(window.__VDT); window.__VDT=setTimeout(run,120); });
-    const t=document.getElementById('vd-list')||document.body;
-    mo.observe(t,{childList:true,subtree:true});
-  }catch(e){}
-})();
-
 
 /* =============================================================
    §12  面板：媒体库（上传 / 中文改名 / 删除）
