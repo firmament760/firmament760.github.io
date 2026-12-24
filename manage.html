@@ -2046,6 +2046,20 @@ const VD_BTN_CSS='vd-op-btn-fix';
     +'.row-ops button.is-danger:hover{color:#f85149!important;border-color:#f85149!important}'
     +'.row-ops button svg{display:block!important;pointer-events:none!important;flex:0 0 auto}';
   document.head.appendChild(st);
+})();
+/* ★ document 级兜底：无论按钮 onclick 是否绑上，按 ID + 文字双匹配关闭弹窗 */
+document.addEventListener('mousedown',function(e){
+  const m=document.getElementById('vd-m'); if(!m||!m.classList.contains('on')) return;
+  const b=e.target&&e.target.closest?e.target.closest('button'):null; if(!b) return;
+  const id=b.id||'', t=(b.textContent||'').trim();
+  if(/^vd-(cancel|no|pcancel)$/.test(id)||/^(取消|关闭)$/.test(t)){
+    e.stopPropagation(); e.preventDefault();
+    if(window.Video&&Video.close) Video.close(); else { m.classList.remove('on'); m.onclick=null; }
+  }
+},true);
+document.addEventListener('keydown',function(e){
+  const m=document.getElementById('vd-m');
+  if(m&&m.classList.contains('on')&&e.key==='Escape'){ if(window.Video&&Video.close) Video.close(); else m.classList.remove('on'); }
 },true);
 const Video={
   arr:[], sha:null, sel:-1, ok:false, loaded:false, rawFmt:'obj',
@@ -2150,16 +2164,25 @@ const Video={
             (v.src?' · '+esc(v.src):v.iframe?' · '+esc(v.iframe):'')+'</div>'+
         '</div>'+
         '<div class="row-ops">'+
-          '<button onclick="Video.rowAct(\'up\','+i+')" title="上移">'+ICO.up+'</button>'+
-          '<button onclick="Video.rowAct(\'dn\','+i+')" title="下移">'+ICO.dn+'</button>'+
-          '<button onclick="Video.rowAct(\'edit\','+i+')" title="编辑">'+ICO.edit+'</button>'+
-          '<button onclick="Video.rowAct(\'del\','+i+')" title="删除" class="is-danger">'+ICO.del+'</button>'+
+          '<button onclick="Video.rowAct(\'up\','+i+')" data-act="up" data-i="'+i+'" title="上移">'+ICO.up+'</button>'+
+          '<button onclick="Video.rowAct(\'dn\','+i+')" data-act="dn" data-i="'+i+'" title="下移">'+ICO.dn+'</button>'+
+          '<button onclick="Video.rowAct(\'edit\','+i+')" data-act="edit" data-i="'+i+'" title="编辑">'+ICO.edit+'</button>'+
+          '<button onclick="Video.rowAct('+String.fromCharCode(39)+'del'+String.fromCharCode(39)+',"+i+")" data-act="del" data-i="'+i+'" title="删除" class="is-danger">'+ICO.del+'</button>'+
         '</div></div>';
     }).join('');
     this.badge();
+    this._bindRows();
   },
 
   /* ===== 列表四项操作：直接绑定（不依赖事件委托，避免委托链断裂导致点不动）===== */
+  rowAct(a,i){
+    a=String(a||''); i=parseInt(i,10);
+    if(isNaN(i)||i<0||i>=(this.arr||[]).length){ toast('索引异常，请刷新页面','err'); return; }
+    if(a==='up'){ if(i<1) return; const x=this.arr; [x[i-1],x[i]]=[x[i],x[i-1]]; this.sel=i-1; this.render(); }
+    else if(a==='dn'){ if(i>=this.arr.length-1) return; const x=this.arr; [x[i+1],x[i]]=[x[i],x[i+1]]; this.sel=i+1; this.render(); }
+    else if(a==='edit'){ this._editIdx=i; this.edit(i); }
+    else if(a==='del'){ this.del(i); }
+  },
   _rowIdx(b){
     const v=b.getAttribute('data-i');
     if(v!==null&&v!=="") { const n=parseInt(v,10); if(!isNaN(n)) return n; }
@@ -2168,6 +2191,33 @@ const Video={
     const it=b.closest('.row,.vd-item');
     return it?[].indexOf.call(it.parentNode.children,it):-1;
   },
+  _bindRows(){
+    const box=$('vd-list'); if(!box) return 0;
+    let n=0;
+    box.querySelectorAll('button[data-act]').forEach(btn=>{
+      if(btn.__vdBound) { n++; return; }
+      btn.__vdBound=true;
+      const H=this;
+      const onAct=ev=>{
+        ev.stopPropagation(); ev.preventDefault();
+        const i=H._rowIdx(btn), act=btn.getAttribute('data-act');
+        if(isNaN(i)||i<0||i>=this.arr.length){ toast('索引异常，请刷新页面','err'); return; }
+        if(act==='up'){ if(i<1) return; const a=this.arr; [a[i-1],a[i]]=[a[i],a[i-1]]; this.sel=i-1; this.render(); }
+        else if(act==='dn'){ if(i>=this.arr.length-1) return; const a=this.arr; [a[i+1],a[i]]=[a[i],a[i+1]]; this.sel=i+1; this.render(); }
+        else if(act==='edit'){ this._editIdx=i; this.edit(i); }
+        else if(act==='del'){ this.del(i); }
+      };
+      btn.addEventListener('click',onAct);
+      /* ★ 同弹窗：click 可能被外部脚本劫持，补 pointerup 通道 */
+      btn.addEventListener('pointerup',ev=>{
+        if(ev.button!==undefined && ev.button!==0) return;
+        onAct(ev);
+      },true);
+      n++;
+    });
+    return n;
+  },
+
   _guess(u){
     const s=String(u||'');
     if(/bilibili\.com|b23\.tv/i.test(s)) return 'bilibili';
@@ -2232,42 +2282,1139 @@ const Video={
     document.body.appendChild(h);
     return h;
   },
+  _hostLegacy(){
+    let h=document.getElementById('vd-host');
+    if(h) return h;
+    h=document.createElement('div'); h.id='vd-host';
+    h.innerHTML='<style>'+
+      '#vd-m{position:fixed;inset:0;background:rgba(1,4,9,.72);z-index:99999;display:none;'+
+      'align-items:center;justify-content:center;padding:20px}'+
+      '#vd-m.on{display:flex}'+
+      '#vd-c{background:#0d1117;border:1px solid #30363d;border-radius:10px;width:100%;'+
+      'max-width:540px;max-height:86vh;overflow:auto;padding:18px;box-shadow:0 12px 40px rgba(0,0,0,.5)}'+
+      '#vd-c h3{margin:0 0 14px;font-size:15px;color:#e6edf3;font-weight:600}'+
+      '#vd-c label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:#8b949e;margin-bottom:11px}'+
+      '#vd-c input,#vd-c textarea,#vd-c select{padding:7px 8px;background:#010409;color:#e6edf3;'+
+      'border:1px solid #30363d;border-radius:6px;font-size:13px;font-family:inherit;width:100%;box-sizing:border-box}'+
+      '#vd-c input:focus,#vd-c textarea:focus,#vd-c select:focus{outline:none;border-color:#58a6ff}'+
+      '#vd-c .vd-tip{font-size:12px;color:#8b949e;line-height:1.7;margin:0 0 12px}'+
+      '#vd-c .vd-btns{display:flex;gap:8px;margin-top:6px}'+
+      '#vd-c .vd-btns button{padding:6px 14px;font-size:13px;border-radius:6px;cursor:pointer;border:1px solid transparent}'+
+      '#vd-c .vd-pri{background:#238636;color:#fff}#vd-c .vd-gh{background:transparent;color:#c9d1d9;border-color:#30363d}'+
+      '</style><div id="vd-m"><div id="vd-c"></div></div>';
+    document.body.appendChild(h);
+    return h;
+  },
   _open(html){
     const h=this._host();
     const mk=this._mk||document.getElementById('vd-m'), bx=this._bx||document.getElementById('vd-c');
     if(!mk||!bx){ if(window.toast) toast('弹窗容器创建失败，请 Ctrl+F5','err'); console.error('[Video] _open 容器缺失'); return null; }
     bx.innerHTML=html; mk.classList.add('on'); mk.style.display='';
     /* 注意：不要 bx.innerHTML='' ，否则下次打开时 bx 内输入框引用全断 */
+    this._close=()=>{ mk.classList.remove('on'); mk.onclick=null; document.onkeyup=null; this._close=null; };
     mk.onclick=ev=>{ if(ev.target===mk) this.close(); };
-    if(!this._escCap){ this._escCap=true;   /* Esc 关窗：全页只注册这一次 */
+    document.onkeyup=ev=>{ if(ev.key==='Escape') this.close(); };
+    if(!this._escCap){ this._escCap=true;
       document.addEventListener('keydown',ev=>{ if(this._mk&&this._mk.classList.contains('on')&&ev.key==='Escape') this.close(); },true); }
+    /* ★ 委托绑定在 bx(#vd-c) 上：bx 自身不被 innerHTML 替换，按钮每次重建也能命中。
+       旧写法在 _build 里 querySelector 拿按钮引用直绑，绑到的是上一次的旧节点 → 点了没反应 */
+    if(bx && !bx.__vdDlg){
+      bx.__vdDlg=1;
+      const H=this;
+      const act=function(e){
+        const b=e.target && e.target.closest ? e.target.closest('button') : null;
+        if(!b || !bx.contains(b)) return;
+        const id=b.id||'', t=(b.textContent||'').trim();
+        if(/^vd-(ok|pok|save)$/.test(id) || /^(添加|保存|加入清单)$/.test(t)){
+          e.stopPropagation(); e.preventDefault();
+          if(typeof H._submit==='function') H._submit();
+          else H.close();
+        }else if(/^vd-(cancel|no|pcancel|close)$/.test(id) || /^(取消|关闭)$/.test(t)){
+          e.stopPropagation(); e.preventDefault();
+          H.close();
+          if(window.toast) toast('已取消','ok');
+        }
+      };
+      bx.addEventListener('click',act);
+      bx.addEventListener('mousedown',act,true);
+      bx.addEventListener('touchend',act,true);
+      /* ★★ 关键：pointerup 通道。线上环境发现 document.onclick 被页面其它脚本
+         （内联 script 里的点击烟花/统计等）用 document.onclick=fn 霸占，并在内部
+         调 preventDefault/stopImmediatePropagation，导致 click 永远走不到委托。
+         pointerup 不在其拦截范围，实测可稳定触发。点击只认主按钮，避免拖拽误触。 */
+      bx.addEventListener('pointerup',e=>{
+        if(e.button!==undefined && e.button!==0) return;
+        act(e);
+      },true);
+    }
     return bx;
+  },
+  /* 提交：由委托调用，优先用 _build 现存的 _pendingSubmit */
+  _submit(){
+    if(typeof this._pendingSubmit==='function'){ const f=this._pendingSubmit; this._pendingSubmit=null; return f(); }
+    this.close();
+  },
+  close(){
+    /* 优先按 DOM 真实状态关，不依赖闭包变量，避免状态不同步 */
+    const mm=this._mk||document.getElementById('vd-m');
+    if(mm){ mm.classList.remove('on'); mm.onclick=null; mm.style.display=''; }
+    document.onkeyup=null; this._close=null; this._cap=null;
+    if(mm) return;
+    /* 兼容旧路径 */
+    const m=$('mask'); if(m&&this._esc){ m.onclick=null; this._esc=null; }
+    if(window.Dlg&&Dlg.close) Dlg.close();
   },
 
   edit(i,extMode){
-    /* 新建 i<0；编辑 i>=0。统一走 _build（自建弹窗 #vd-m），不再依赖遗留 #Mask/Dlg */
-    return this._build(i<0?-1:i, extMode);
+    const isNew=(i<0);
+    const v=isNew? this.blank() : Object.assign({},this.arr[i]);
+    if(isNew && extMode) v.iframe='__EXT__';
+    /* 原实现：const box=$('dlg-b'); if(!box) return;  —— 容器缺失时静默失败 */
+    const LEGACY=$('dlg-b');
+    /* 自建弹窗为默认通道：不依赖页面 dlg-b/dlg-ok 容器是否完整、esc 等全局函数是否存在。
+       旧逻辑 _editLegacy 仅在显式 this._useLegacy=true 时启用（它依赖外部 _open 显示，线上环境不可靠） */
+    if(this._useLegacy && LEGACY && LEGACY!==this._legacyBox){
+      try{ return this._editLegacy(i,extMode); }
+      catch(err){ console.warn('[Video] _editLegacy 异常，改用自建弹窗:', err&&err.message);
+        try{ LEGACY.innerHTML=''; }catch(e2){} }
+    }
+    if(typeof this._build!=='function'){ if(window.toast) toast('弹窗组件缺失，请 Ctrl+F5 刷新','err'); return; }
+    return this._build(i,extMode);
+    const bx=this._open(
+      '<h3>'+(isNew?(extMode?'加外链视频':'新增视频'):'编辑视频')+'</h3>'+
+      '<label>标题<input id="vd-f-t" value="'+esc(v.title)+'" placeholder="我的第一条视频"></label>'+
+      (extMode
+        ? '<label>外链 iframe 地址<input id="vd-f-s" value="'+esc(v.iframe==='__EXT__'?'':v.iframe)+'" placeholder="https://player.bilibili.com/player.html?bvid=BV1xx"></label>'
+        : '<label>视频地址 src（留空则当外链处理）<input id="vd-f-s" value="'+esc(v.src)+'" placeholder="assets/video/demo.mp4"></label>'+
+          '<label>或外链 iframe 地址（填了就忽略上面的 src）<input id="vd-f-if" value="'+esc(v.iframe)+'" placeholder="https://player.bilibili.com/..."></label>')+
+      '<label>封面 poster（可留空）<input id="vd-f-p" value="'+esc(v.poster)+'" placeholder="assets/video/demo.jpg"></label>'+
+      '<label>时长（可留空）<input id="vd-f-d" value="'+esc(v.duration)+'" placeholder="03:24"></label>'+
+      '<label>平台 site（可留空，自动识别）<select id="vd-f-site">'+
+        ['','bilibili','youtube','youku','qq','vimeo','embed'].map(k=>'<option value="'+k+'"'+(v.site===k?' selected':'')+'>'+(k?this._siteName(k):'（自动）')+'</option>').join('')+
+        '</select></label>'+
+      '<label>简介 desc（可留空）<textarea id="vd-f-desc" rows="2">'+esc(v.desc)+'</textarea></label>'+
+      '<p class="vd-tip">填了 iframe = 外链卡片（点播放键才加载）；只填 src = 自托管 &lt;video&gt;。<br>'+
+        '只写文件名时，前台会自动补 <code>assets/video/</code> 前缀。</p>'+
+      '<div class="vd-btns"><button class="vd-pri" id="vd-ok" onclick="Video._submit()">'+(isNew?'添加':'保存')+'</button>'+
+        '<button class="vd-gh" id="vd-cancel" onclick="Video.vdClose()">取消</button></div>'
+    );
+    const g=id=>{ const n=bx.querySelector('#'+id); return n?(n.value||'').trim():''; };
+    const save=()=>{
+      const t=g('vd-f-t'), s=g('vd-f-s'), ifr=extMode? s : g('vd-f-if');
+      const o={
+        title:t,
+        src: ifr? '' : s,
+        iframe:ifr,
+        poster:g('vd-f-p'), duration:g('vd-f-d'), site:g('vd-f-site'), desc:g('vd-f-desc')
+      };
+      if(!o.title){ toast('标题不能为空','warn'); return; }
+      if(!o.src && !o.iframe){ toast('视频地址或 iframe 地址至少填一个','warn'); return; }
+      if(isNew) this.arr.unshift(o); else this.arr[i]=o;
+      this._editIdx=-1; this.close(); this.render();
+      if(typeof toast==='function') toast(isNew?'已添加，记得点「保存清单」提交':'已保存，记得点「保存清单」提交','ok');
+    };
+    const _okB=bx.querySelector('#vd-ok'), _noB=bx.querySelector('#vd-cancel');
+    /* ★ 三重保险：click + mousedown + touchend，任一通道能触发即可；
+       即便页面有 stopPropagation/preventDefault 的全局代理，mousedown 也通常能透过来 */
+    const _bind=(el,fn)=>{ if(!el) return;
+      el.onclick=fn;
+      el.addEventListener('mousedown',e=>{ e.stopPropagation(); fn(); },true);
+      el.addEventListener('touchend',e=>{ e.stopPropagation(); fn(); },true);
+    };
+    _bind(_okB,save); _bind(_noB,()=>this.close());
+    if(_noB) _noB.setAttribute('title','关闭弹窗（Esc 也可）');
+    if(_okB) _okB.setAttribute('title','加入列表，之后点「保存清单」提交');
+    setTimeout(()=>{ const f=bx.querySelector('#vd-f-t'); if(f) f.focus(); },60);
+    return;
   },
 
+  /* 页面容器完整时的原逻辑（保留兼容，不删） */
+  _build(i,extMode){
+    const isNew=(i<0), ext=!!extMode;
+    const d=isNew?this.blank():Object.assign({},(this.arr||[])[i]||this.blank());
+    const h=(window.esc&&window.escapeHtml!==undefined?window.esc:null)||(s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'));
+    const I='style="padding:7px;background:#010409;color:#e6edf3;border:1px solid #30363d;border-radius:6px;font-size:13px;width:100%;box-sizing:border-box"';
+    const L='style="display:flex;flex-direction:column;gap:5px;font-size:12px;color:#8b949e;margin-bottom:11px"';
+    let html='<h3 style="margin:0 0 14px;font-size:15px;color:#e6edf3">'+(isNew?(ext?'加外链视频':'新增视频'):'编辑视频')+'</h3>'
+      +'<label '+L+'>标题<input id="vd-f-t" '+I+' value="'+h(d.title)+'"></label>'
+      +'<label '+L+'>'+(ext?'外链 iframe 地址':'视频地址 src')+'<input id="vd-f-s" '+I+' value="'+h(ext?d.iframe:d.src)+'" placeholder="'+(ext?'https://player.bilibili.com/player.html?bvid=BV1xx':'assets/video/demo.mp4')+'"></label>';
+    if(!ext) html+='<label '+L+'>或 iframe 外链（填了忽略 src）<input id="vd-f-if" '+I+' value="'+h(d.iframe)+'" placeholder="https://player.bilibili.com/..."></label>';
+    html+='<label '+L+'>封面 poster<input id="vd-f-p" '+I+' value="'+h(d.poster)+'"></label>'
+      +'<label '+L+'>时长<input id="vd-f-d" '+I+' value="'+h(d.duration)+'" placeholder="03:24"></label>'
+      +'<label '+L+'>平台<select id="vd-f-c" '+I+'>'
+      +['','bilibili','youtube','youku','qq','vimeo','embed'].map(k=>'<option value="'+k+'"'+(d.site===k?' selected':'')+'>'+(k||'（自动）')+'</option>').join('')+'</select></label>'
+      +'<label '+L+'>简介<textarea id="vd-f-ds" rows="3" '+I+'>'+h(d.desc)+'</textarea></label>'
+      +'<p style="font-size:12px;color:#8b949e;line-height:1.7;margin:0 0 12px">填 iframe = 外链卡片；只填 src = 自托管 video；都填时优先 iframe</p>'
+      +'<div style="display:flex;gap:8px">'
+      +'<button id="vd-ok" onclick="Video._submit()" style="padding:6px 14px;font-size:13px;border-radius:6px;cursor:pointer;border:1px solid transparent;background:#238636;color:#fff">'+(isNew?'添加':'保存')+'</button>'
+      +'<button id="vd-no" onclick="Video.vdClose()" style="padding:6px 14px;font-size:13px;border-radius:6px;cursor:pointer;border:1px solid #30363d;background:transparent;color:#c9d1d9">取消</button></div>';
+    this._open(html);
+    const box=document.getElementById('vd-c'); if(!box) return;
+    const g=id=>{const n=box.querySelector('#'+id); return n?(n.value||'').trim():'';};
+    const no=box.querySelector('#vd-no'), ok=box.querySelector('#vd-ok');
+    const _BI=(el,fn)=>{ if(!el) return; el.onclick=fn;
+      el.addEventListener('mousedown',e=>{e.stopPropagation();fn();},true);
+      el.addEventListener('touchend',e=>{e.preventDefault();e.stopPropagation();fn();},true); };
+    /* ★ 不再对按钮节点直绑（节点每次 _open 都被 innerHTML 重建，引用会失效）。
+       提交逻辑挂到 _pendingSubmit，由 _open 里的容器委托触发 */
+    this._pendingSubmit=()=>{
+      const o={title:g('vd-f-t'), src:ext?'':g('vd-f-s'), iframe:ext?g('vd-f-s'):g('vd-f-if'),
+               poster:g('vd-f-p'), duration:g('vd-f-d'), site:g('vd-f-c'), desc:g('vd-f-ds')};
+      const fail=!o.title?'标题不能为空':((!o.src&&!o.iframe)?'视频地址或 iframe 至少填一个':'');
+      if(fail){ if(window.toast) toast(fail,'err'); else alert(fail); return false; }
+      if(o.iframe) o.src='';
+      this.arr=this.arr||[];
+      if(isNew) this.arr.unshift(o); else this.arr[i]=o;
+      if(this.render) this.render();
+      if(window.toast) toast(isNew?'已添加，记得点「保存清单」':'已保存，记得点「保存清单」','ok');
+      this.close();
+      return true;
+    };
+    /* 兜底：若委托未生效，按钮节点上也挂一份 */
+    _BI(no,()=>this.close());
+    if(ok) ok.onclick=()=>this._submit();
+    setTimeout(()=>{const t=box.querySelector('#vd-f-t'); if(t) t.focus();},60);
+  },
+  _editLegacy(i,extMode){
+    const isNew=(i<0);
+    const esc=(window.esc||window.escapeHtml||(x=>String(x==null?'':x).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')));
+    const v=isNew?this.blank():Object.assign({},this.arr[i]);
+    const box=$('dlg-b');
+    if(!box||!$('dlg-t')){ return this._open?this._build(i,extMode):undefined; }
+    $('dlg-t').textContent=isNew?'新增视频':'编辑视频';
+    box.innerHTML=
+      '<div class="form">'+
+      '<label>标题<input id="vd-f-t" value="'+esc(v.title)+'" placeholder="我的第一条视频"></label>'+
+      '<label>'+(extMode?'外链嵌入地址 iframe URL':'视频地址 src（留空则当外链处理）')+
+        '<input id="vd-f-s" value="'+esc(extMode?(v.iframe==='__EXT__'?'':v.iframe):v.src)+'" placeholder="'+
+        (extMode?'https://player.bilibili.com/player.html?bvid=BV1xx':'assets/video/demo.mp4')+'"></label>'+
+      (extMode?'':'<label>或外链 iframe 地址（填了就忽略上面的 src）'+
+        '<input id="vd-f-if" value="'+esc(v.iframe)+'" placeholder="https://player.bilibili.com/..."></label>')+
+      '<label>封面 poster（可留空）<input id="vd-f-p" value="'+esc(v.poster)+'" placeholder="assets/video/demo.jpg"></label>'+
+      '<label>时长（可留空）<input id="vd-f-d" value="'+esc(v.duration)+'" placeholder="03:24"></label>'+
+      '<label>平台 site（可留空，自动识别）'+
+        '<select id="vd-f-site">'+
+        ['','bilibili','youtube','youku','qq','vimeo','embed'].map(k=>'<option value="'+k+'"'+(v.site===k?' selected':'')+'>'+(k?this._siteName(k):'（自动）')+'</option>').join('')+
+        '</select></label>'+
+      '<label>简介 desc（可留空）<textarea id="vd-f-desc" rows="2">'+esc(v.desc)+'</textarea></label>'+
+      '<p style="font-size:12px;color:var(--ink-3);line-height:1.7">'+
+        '前台 video.js 判定：填了 iframe = 外链卡片（点播放键才加载）；只填 src = 自托管 &lt;video&gt;。<br>'+
+        '只写文件名时，前台会自动补 <code>assets/video/</code> 前缀。</p>'+
+      '<div style="display:flex;gap:.6rem;margin-top:.8rem">'+
+        '<button class="btn btn-primary" id="vd-ok" onclick="Video._submit()">'+(isNew?'添加':'保存')+'</button>'+
+        '<button class="btn btn-ghost" id="vd-cancel" onclick="Video.vdClose()">取消</button>'+
+      '</div></div>';
+    const sv=()=>{
+      const t=($('vd-f-t').value||'').trim();
+      let s=($('vd-f-s').value||'').trim();
+      const ifr=extMode? s : (($('vd-f-if')&&$('vd-f-if').value||'').trim());
+      const o={
+        title:t,
+        src: ifr? '' : s,
+        iframe: ifr,
+        poster:(($('vd-f-p')&&$('vd-f-p').value)||'').trim(),
+        duration:(($('vd-f-d')&&$('vd-f-d').value)||'').trim(),
+        site:(($('vd-f-site')&&$('vd-f-site').value)||'').trim(),
+        desc:(($('vd-f-desc')&&$('vd-f-desc').value)||'').trim()
+      };
+      if(!o.title){ toast('标题不能为空','warn'); return; }
+      if(!o.src && !o.iframe){ toast('视频地址或 iframe 地址至少填一个','warn'); return; }
+      if(isNew) this.arr.unshift(o); else this.arr[i]=o;
+      this._editIdx=-1; this.close(); this.render();
+    };
+    const cancel=()=>this.close();
+    const okB=$('vd-ok'), ccB=$('vd-cancel');
+    const _BI3=(el,fn)=>{ if(!el) return; el.onclick=fn;
+      el.addEventListener('mousedown',e=>{e.stopPropagation();fn();},true);
+      el.addEventListener('touchend',e=>{e.preventDefault();e.stopPropagation();fn();},true); };
+    _BI3(okB,sv); _BI3(ccB,cancel);
+    this._esc=isNew?cancel:null;
+  },
 
-  /* 视频弹窗唯一关闭入口：只管 #vd-m（与遗留 #Mask/Dlg 那套无关，本页不存在） */
-  close(){
-    const mm=this._mk||document.getElementById('vd-m');
-    if(mm){ mm.classList.remove('on'); mm.onclick=null; mm.style.display=''; }
-    document.onkeyup=null; this._close=null; this._cap=null; this._editIdx=-1;
+  close(){ const m=$('mask'); if(m&&this._esc){ m.onclick=null; this._esc=null; } if(window.Dlg&&Dlg.close) Dlg.close(); },
+
+  pick(){
+    if(typeof Media==='undefined'){ toast('媒体库模块未加载','err'); return; }
+    if(Media.ensure) Media.ensure();
+    const files=(Media.all||[]).filter(f=>/\.(mp4|webm|ogg|mov|m3u8|mp3|jpg|jpeg|png|webp|gif)\$/i.test(f.name||f.path||''));
+    if(!files.length){ toast('媒体库里没有视频/图片，先去媒体库上传'); return; }
+    const list=files.slice(0,200).map(f=>{ const p=(f.path||f.name||'').replace(/^\.?\//,'');
+      return '<label style="display:flex;gap:.5rem;align-items:center;padding:.35rem;font-size:12px">'+
+        '<input type="checkbox" value="'+esc(p)+'"><span>'+esc(p)+'</span></label>'; }).join('');
+    const box=$('dlg-b'); if(!box) return;
+    $('dlg-t').textContent='从媒体库选文件';
+    box.innerHTML='<div style="max-height:52vh;overflow:auto;border:1px solid var(--line);padding:.4rem;border-radius:6px">'+
+      list+'</div><p style="font-size:12px;color:var(--ink-3);margin:.5rem 0">视频文件会填进 src，图片可当 poster 封面</p>'+
+      '<div style="display:flex;gap:.6rem"><button class="btn btn-primary" id="vd-pok">加入清单</button>'+
+      '<button class="btn btn-ghost" id="vd-pcancel">取消</button></div>';
+    $('vd-pok').onclick=()=>{
+      const ck=[].slice.call(box.querySelectorAll('input[type=checkbox]:checked')).map(x=>x.value);
+      if(!ck.length){ toast('先勾选文件'); return; }
+      ck.forEach(p=>{
+        if(/\.(jpg|jpeg|png|webp|gif)\$/i.test(p)){ if(this.arr[0]) this.arr[0].poster=p; else this.arr.push(this.blank()); this.arr[0].poster=p; }
+        else this.arr.push(this._norm({title:p.split('/').pop(),src:p}));
+      });
+      this.close(); this.render();
+    };
+    const _pc=$('vd-pcancel'); if(_pc){ _pc.onclick=()=>this.close();
+      _pc.addEventListener('mousedown',e=>{e.stopPropagation();this.close();},true); }
   },
-  /* 列表四项操作：索引 i 在 render 输出时已写进 onclick，不依赖任何绑定时机 */
-  rowAct(act,i){
-    i=parseInt(i,10);
-    if(isNaN(i)||i<0||i>=this.arr.length){ toast('索引异常，请刷新页面','err'); return; }
-    if(act==='up'){ if(i<1) return; const a=this.arr; [a[i-1],a[i]]=[a[i],a[i-1]]; this.sel=i-1; this.render(); }
-    else if(act==='dn'){ if(i>=this.arr.length-1) return; const a=this.arr; [a[i+1],a[i]]=[a[i],a[i+1]]; this.sel=i+1; this.render(); }
-    else if(act==='edit'){ this._editIdx=i; this.edit(i); }
-    else if(act==='del'){ this.del(i); }
+
+  diag(){
+    const box=$('vd-list'); if(!box) return;
+    const noSrc=this.arr.map((v,i)=>({v,i})).filter(x=>!x.v.src&&!x.v.iframe);
+    const ext=this.arr.filter(v=>v.iframe).length;
+    box.innerHTML='';   /* 先清空：否则每点一次「诊断」就往上叠一份 */
+    box.insertAdjacentHTML('afterbegin',
+      '<div class="empty-state" style="text-align:left">'+
+      '<div><b>诊断</b></div>'+
+      '<div>共 '+this.arr.length+' 条 · 外链 '+ext+' · 自托管 '+(this.arr.length-ext)+'</div>'+
+      '<div>缺地址：'+noSrc.length+(noSrc.length?'（第 '+noSrc.map(x=>x.i+1).join(',')+' 条）':'')+'</div>'+
+      '<div>sha：'+(this.sha?esc(this.sha.slice(0,8)):'无（将新建文件）')+'</div>'+
+      '<div>保存目标：'+esc(C.paths.videos)+'</div>'+
+      '<div>写入权限：'+({ok:'✓ 可写',readonly:'✗ 只读',fail:'? 探测失败',unknown:'… 探测中'}[Perm.state]||Perm.state)+
+        (Perm.detail?'（'+esc(Perm.detail)+'）':'')+
+        (Perm.forced()?'　<i>已手动标记可写</i>':'')+'</div>'+
+      '<div style="margin-top:6px">'+
+        '<button class="mini" onclick="Video.recheckPerm()">🔄 重新检测权限</button> '+
+        (Perm.forced()?'<button class="mini" onclick="Video.clearForce()">↺ 取消强制可写</button>'
+                     :'<button class="mini" onclick="Video.forceWrite()">✎ 强制标记可写</button>')+
+      '</div></div>');
   },
-}; /* Video 对象闭合 */
+
+  async recheckPerm(){ Perm.expire=0; await Perm.probe(); toast('权限：'+(Perm.detail||Perm.state),Perm.state==='ok'?'ok':'warn'); this.diag(); },
+  forceWrite(){ Perm.setForced(true); Perm.state='ok'; Perm.detail='已手动标记'; toast('已标记为可写，现在可以保存了','ok'); this.diag(); },
+  clearForce(){ Perm.setForced(false); Perm.expire=0; Perm.probe(); toast('已取消强制标记','ok'); this.diag(); },
+
+  async save(){
+    if(!await this.gate()){ await this.permTip(); return; }
+    const bad=this.arr.filter(v=>!v.src&&!v.iframe);
+    if(bad.length){ toast('有 '+bad.length+' 条既没填 src 也没填 iframe，已阻止保存','warn'); return; }
+    const json=this._payload();
+    try{
+      await this._freshSha();
+      await API.put(C.paths.videos,json,'chore: 更新视频清单（后台）',this.sha);
+      toast('已保存，等 Actions 构建完前台就更新','ok');
+      await this.load();
+    }catch(e){
+      const m=String(e.message||e);
+      if(/409|sha/i.test(m)){ toast('版本冲突，已重新拉取，再点一次保存',"warn"); await this.load(); }
+      else toast('保存失败：'+m,'err');
+    }
+  }
+};
+Video.vdClose=function(){ const m=document.getElementById('vd-m'); if(m){ m.classList.remove('on'); m.style.cssText=''; } document.onkeyup=null; this._editIdx=-1; };
 window.Video=Video;
 
+/* ★ document 级兜底关闭：任何模板的取消按钮（vd-cancel/vd-no/…）都关得掉，不依赖节点直绑 */
+if(!window.__VDCAP){ window.__VDCAP=1;
+  const kill=function(e){
+    const mm=document.getElementById('vd-m');
+    if(!mm||!mm.classList.contains('on')) return;
+    const b=e.target&&e.target.closest?e.target.closest('button'):null; if(!b) return;
+    const id=b.id||'', t=(b.textContent||'').trim();
+    if(/^vd-(cancel|no|pcancel|close)$/.test(id)||/^(取消|关闭)$/.test(t)){
+      e.stopPropagation(); e.preventDefault();
+      if(window.Video&&Video.close) Video.close(); else mm.classList.remove('on');
+    }
+  };
+  document.addEventListener('mousedown',kill,true);
+  document.addEventListener('click',kill,true);
+  document.addEventListener('keydown',function(e){
+    const mm=document.getElementById('vd-m');
+    if(mm&&mm.classList.contains('on')&&e.key==='Escape'){ if(window.Video&&Video.close) Video.close(); }
+  },true);
+}
+
+/* ★ 启动：列表渲染后自动绑定四项操作（MutationObserver 兜住 render() 重绘） */
+(function(){
+  if(window.__VDROWS) return; window.__VDROWS=1;
+  const run=()=>{ if(window.Video&&Video._bindRows) Video._bindRows(); };
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',run); else run();
+  try{
+    const mo=new MutationObserver(()=>{ clearTimeout(window.__VDT); window.__VDT=setTimeout(run,120); });
+    const t=document.getElementById('vd-list')||document.body;
+    mo.observe(t,{childList:true,subtree:true});
+  }catch(e){}
+})();
+
+
+/* =============================================================
+   §12  面板：媒体库（上传 / 中文改名 / 删除）
+   ============================================================= */
+const Media={
+  /* 中文 → 英文映射表：常用词，命中就用，没命中转拼音首字母兜底 */
+  DICT:{'凸透镜':'lens','成像':'imaging','实验':'experiment','电路':'circuit','物理':'physics',
+        '数学':'math','英语':'english','语文':'chinese','化学':'chemistry','封面':'cover',
+        '头像':'avatar','工具':'tool','博客':'blog','公告':'notice','答题卡':'answer-sheet',
+        '试卷':'paper','笔记':'note','教程':'tutorial','截图':'screenshot','图':'img'},
+  en(name){
+    const dot=name.lastIndexOf('.');
+    const base=dot>0?name.slice(0,dot):name, ext=dot>0?name.slice(dot):'';
+    let s=base;
+    /* 先按词典替换 */
+    for(const k in this.DICT) s=s.split(k).join(this.DICT[k]+'-');
+    /* 剩下非 ASCII：去掉（不想引拼音库，保留数字英文） */
+    s=s.replace(/[^\w]+/g,'-').replace(/^-|-$/g,'').toLowerCase();
+    if(!s) s='img-'+Date.now().toString(36);   // 纯中文且词典没命中：用时间戳，不再一律 file
+    return s+ext;
+  },
+  toB64(buf){
+    const u8=new Uint8Array(buf); let s=''; const CH=8192;
+    for(let i=0;i<u8.length;i+=CH) s+=String.fromCharCode.apply(null,u8.subarray(i,i+CH));
+    return s;   // API.put 内部会再 btoa，这里返回二进制串
+  },
+  /* ---- 图片压缩（原图片管理模块并进来）：canvas 缩尺寸 + WebP ---- */
+  IMG_RE:/\.(png|jpe?g|webp|gif|bmp)$/i,
+  canCompress(file){ return this.IMG_RE.test(file.name||''); },
+  onDirChange(){
+    const box=$('m-opt-img'); if(!box) return;
+    const isImg=['assets/music','assets/video'].includes(($('m-dir')||{}).value||'');
+    box.style.display=isImg?'none':'';
+  },
+  onCmpChange(){
+    const w=$('m-maxw'); if(w) w.style.display=$('m-cmp').checked?'':'none';
+  },
+  /* 返回 {b64, name, note}；不支持或失败时回退原文件 */
+  async compress(file){
+    const maxW=parseInt(($('m-cmp-max')||{}).value||'1920',10)||0;
+    try{
+      const bmp=await createImageBitmap(file);
+      let w=bmp.width, h=bmp.height;
+      if(maxW>0 && Math.max(w,h)>maxW){
+        const r=Math.min(maxW/w, maxW/h);
+        w=Math.max(1,Math.round(w*r)); h=Math.max(1,Math.round(h*r));
+      }
+      const cv=document.createElement('canvas'); cv.width=w; cv.height=h;
+      const cx=cv.getContext('2d');
+      cx.imageSmoothingEnabled=true;
+      if('imageSmoothingQuality' in cx) cx.imageSmoothingQuality='high';
+      cx.drawImage(bmp,0,0,w,h);
+      if(bmp.close) bmp.close();
+      const blob=await new Promise((res,rej)=>{
+        cv.toBlob(b=>b?res(b):rej(new Error('编码失败')),'image/webp',0.82);
+      });
+      if(!blob || blob.size>=file.size) return {b64:this.toB64(await file.arrayBuffer()),name:file.name,note:'原图'};
+      const nn=file.name.replace(/\.[^.]+$/,'.webp');
+      return {b64:this.toB64(await blob.arrayBuffer()),name:nn,
+              note:(file.size/1048576).toFixed(2)+'→'+(blob.size/1048576).toFixed(2)+'MB WebP'};
+    }catch(e){
+      return {b64:this.toB64(await file.arrayBuffer()),name:file.name,note:'压缩失败，用原图'};
+    }
+  },
+  init(){
+    const d=$('drop'), f=$('file');
+    if(!d||!f) return false;
+    if(d._bd) return true;
+    d._bd=1;
+    d.addEventListener('click',()=>{ try{ f.click(); }catch(e){ console.error('打开文件选择失败',e); } });
+    d.addEventListener('dragenter',e=>{e.preventDefault();e.stopPropagation();d.classList.add('hv');});
+    d.addEventListener('dragover', e=>{e.preventDefault();e.stopPropagation();d.classList.add('hv');});
+    d.addEventListener('dragleave',e=>{e.preventDefault();d.classList.remove('hv');});
+    d.addEventListener('drop',e=>{
+      e.preventDefault();e.stopPropagation();d.classList.remove('hv');
+      const fl=e.dataTransfer&&e.dataTransfer.files;
+      if(fl&&fl.length) this.up([...fl]); else toast('没读到文件，换个方式选','warn');
+    });
+    f.addEventListener('change',()=>{ if(f.files.length) this.up([...f.files]); f.value=''; });
+    const pn=$('t-media');
+    if(pn){
+      pn.addEventListener('dragover',e=>{ if(e.target.closest&&e.target.closest('#drop')) return; e.preventDefault(); d.classList.add('hv'); });
+      pn.addEventListener('drop',e=>{
+        if(e.target.closest&&e.target.closest('#drop')) return;
+        e.preventDefault(); d.classList.remove('hv');
+        const fl=e.dataTransfer&&e.dataTransfer.files;
+        if(fl&&fl.length) this.up([...fl]);
+      });
+    }
+    try{ this.onDirChange(); }catch(e){}
+    return true;
+  },
+  ensure(){
+    const d=$('drop');
+    if(!d) return false;
+    if(!d._bd){ const r=this.init(); if(r) toast('上传已就绪','ok'); return r; }
+    return true;
+  },
+  up(files){
+    const dir=$('m-dir').value, box=$('m-ren');
+    box.innerHTML='<h4>待上传</h4>';
+    const doCmp=$('m-cmp') ? $('m-cmp').checked : false;
+    files.forEach(file=>{
+      const isImg=this.canCompress(file);
+      const nn=this.en(isImg && doCmp ? file.name.replace(/\.[^.]+$/,'.webp') : file.name);
+      const row=document.createElement('div');
+      row.className='li';
+      row.innerHTML='<div class="g"><div class="ren">'+esc(nn)+'</div>'+
+        (nn!==file.name?'<div class="oro">'+esc(file.name)+'</div>':'')+
+        '<div class="s" data-s>'+(file.size/1024).toFixed(0)+' KB'+
+        (isImg&&doCmp?' · 待压缩':'')+'</div></div>'+
+        '<button class="mini">上传</button>';
+      row.querySelector('.mini').onclick=async()=>{
+        const btn=row.querySelector('.mini'); btn.textContent='…';
+        await safe('上传',async()=>{
+          let raw, upName=nn;
+          if(isImg && doCmp){
+            btn.textContent='压缩';
+            const r=await this.compress(file);
+            raw=r.b64; upName=this.en(r.name);
+            row.querySelector('[data-s]').textContent=r.note;
+            btn.textContent='上传';
+          }else{
+            raw=this.toB64(await file.arrayBuffer());
+          }
+          await API.put(dir+'/'+upName,raw,'chore: 上传 '+upName,null);
+          row.remove(); toast('已上传 '+esc(upName),'ok'); this.load();
+        });
+      };
+      box.appendChild(row);
+    });
+  },
+  /* ===== 文件管理：递归扫描 + 重命名 + 移动 + 批量 ===== */
+  all:[], view:'list', sel:null,   /* sel 在下面 initSel() 里建，避免 TDZ 崩脚本 */
+  IMGEXT:/\.(png|jpe?g|webp|gif|svg|avif|bmp)$/i,
+  cdn(p){ return 'https://'+C.owner+'.github.io/'+p; },
+  raw(p){ return 'https://raw.githubusercontent.com/'+C.owner+'/'+C.repo+'/'+C.branch+'/'+p; },
+  isImg(n){ return this.IMGEXT.test(n||''); },
+  S(){ if(!this.sel){ try{ this.sel=new Set(); }catch(e){ this.sel={_a:[],add(x){if(this._a.indexOf(x)<0)this._a.push(x)},delete(x){this._a=this._a.filter(v=>v!==x)},has(x){return this._a.indexOf(x)>=0},clear(){this._a=[]},get size(){return this._a.length}}; } } return this.sel; },
+
+  /* 递归列出目录下所有文件（含子文件夹），带深度保护 */
+  async walk(dir,out,depth){
+    out=out||[]; depth=depth||0;
+    if(depth>5) return out;
+    let arr=[];
+    try{ arr=await API.list(dir); }catch(e){ return out; }
+    for(const f of (arr||[])){
+      if(f.type==='dir'){ await this.walk(f.path,out,depth+1); }
+      else out.push(f);
+    }
+    return out;
+  },
+
+  async load(){
+    const box=$('m-list');
+    if(!box) return;
+    box.innerHTML='<div class="empty">扫描中…</div>';
+    try{
+      const dir=($('m-scan')||{}).value||'assets/img';
+      let files=await this.walk(dir,[],0);
+      /* 扫描范围是 assets 根时，排除音乐目录避免列表过长 */
+      if(dir==='assets') files=files.filter(f=>!/^assets\/(music|video)\//i.test(f.path));
+      this.all=files.map(f=>Object.assign({},f,{
+        name:f.name||f.path.split('/').pop(),
+        ext:(f.name||'').split('.').pop().toLowerCase()
+      }));
+      try{ this.S().clear(); }catch(e){}
+      $('m-cnt').textContent=this.all.length+' 个文件';
+      this.render();
+    }catch(e){
+      box.innerHTML='<div class="empty">读取失败：'+esc(e.message)+'</div>';
+    }
+  },
+
+  render(){
+    const box=$('m-list'); if(!box||!this.all) return;
+    const q=(($('m-q')||{}).value||'').trim().toLowerCase();
+    const sort=($('m-sort')||{}).value||'name';
+    let arr=this.all.slice();
+    if(q) arr=arr.filter(f=>(f.name+' '+f.path).toLowerCase().indexOf(q)>=0);
+    arr.sort((a,b)=>{
+      if(sort==='size') return (b.size||0)-(a.size||0);
+      if(sort==='path') return a.path.localeCompare(b.path);
+      return a.name.localeCompare(b.name);
+    });
+    if(!arr.length){ box.innerHTML='<div class="empty">'+(q?'没匹配到文件':'目录为空')+'</div>'; this.bar(); return; }
+    const grid=this.view==='grid';
+    box.className=grid?'mgrid':'mlist';
+    box.innerHTML=arr.map(f=>{
+      const isI=this.isImg(f.name), cdn=this.cdn(f.path), sel=this.S().has(f.path);
+      const sub=f.path.split('/').slice(0,-1).join('/')||'(根)';
+      const act='<div class="act">'+
+        (isI?'<button class="mini" onclick="cp(\'!['+esc(f.name).replace(/'/g,'')+']('+esc(cdn)+')\')">MD</button>'+
+             '<button class="mini" onclick="cp(\''+esc(cdn)+'\')">CDN</button>':'')+
+        '<button class="mini" onclick="Media.ren(\''+esc(f.path)+'\',\''+esc(f.name)+'\')">改名</button>'+
+        '<button class="mini" onclick="Media.mv(\''+esc(f.path)+'\')">移动</button>'+
+        '<button class="mini d" onclick="Media.del(\''+esc(f.path)+'\')">删</button></div>';
+      if(grid){
+        return '<div class="mi'+(sel?' on':'')+'" data-p="'+esc(f.path)+'">'+
+          '<div class="thumb">'+(isI
+            ?'<img src="'+esc(cdn)+'" alt="" loading="lazy" onerror="this.parentNode.classList.add(\'no\')">'
+            :'<span class="fico">'+esc((f.ext||'?').slice(0,4))+'</span>')+'</div>'+
+          '<div class="nm" title="'+esc(f.name)+'">'+esc(f.name)+'</div>'+
+          '<div class="sz">'+((f.size||0)/1024).toFixed(0)+'K · '+esc(sub)+'</div>'+
+          '<label class="pk" onclick="event.stopPropagation()"><input type="checkbox" '+(sel?'checked':'')+
+            ' onchange="Media.pick(\''+esc(f.path)+'\',this.checked)"></label>'+act+'</div>';
+      }
+      return '<div class="li'+(sel?' on':'')+'">'+
+        '<label class="pk"><input type="checkbox" '+(sel?'checked':'')+
+          ' onchange="Media.pick(\''+esc(f.path)+'\',this.checked)"></label>'+
+        (isI?'<img src="'+esc(cdn)+'" alt="" style="width:38px;height:38px;object-fit:cover;border-radius:5px;flex:0 0 auto" loading="lazy" onerror="this.style.display=\'none\'">'
+            :'<span class="badge">'+esc((f.ext||'?').slice(0,4))+'</span>')+
+        '<div class="g"><div class="t">'+esc(f.name)+'</div><div class="s">'+esc(f.path)+'</div></div>'+
+        act+'</div>';
+    }).join('');
+    this.bar();
+  },
+
+  pick(p,on){ if(on) this.S().add(p); else this.S().delete(p); this.render(); },
+  clearSel(){ try{ this.S().clear(); }catch(e){} this.render(); },
+  bar(){
+    const b=$('m-bar'); if(!b) return;
+    let n=0; try{ n=this.S().size; }catch(e){}
+    b.style.display=n?'':'none';
+    if(n) $('m-selcnt').textContent=n;
+  },
+  toggleView(){
+    this.view=this.view==='grid'?'list':'grid';
+    const b=$('m-vbtn'); if(b) b.textContent=this.view==='grid'?'▤ 列表':'▦ 网格';
+    this.render();
+  },
+
+  /* 重命名：同目录内改文件名，自动保留扩展名 */
+  ren(p,old){
+    const dot=old.lastIndexOf('.'), base=dot>0?old.slice(0,dot):old, ext=dot>0?old.slice(dot):'';
+    const nv=prompt('新文件名（不含扩展名）：',base);
+    if(nv===null) return;
+    const nn=(nv||'').trim().replace(/[^\w\u4e00-\u9fa5\-]+/g,'-').replace(/^-|-$/g,'');
+    if(!nn){ toast('名字不能为空','err'); return; }
+    const final=nn+ext, dir=p.split('/').slice(0,-1).join('/');
+    if(final===old){ toast('名字没变'); return; }
+    confirmDo('把「'+old+'」改名为「'+final+'」？\n引用这个图的老文章链接会失效。',async()=>{
+      await safe('重命名',async()=>{
+        const f=await API.file(p);
+        const np=dir+'/'+final;
+        await API.put(np,f.content||'', 'chore: 重命名 '+old+' → '+final, null);
+        await API.del(p,'chore: 删除旧文件 '+old,f.sha);
+        toast('已改名为 '+final,'ok');
+        this.load();
+      });
+    });
+  },
+
+  /* 移动到别的目录（可在仓库内已有目录里挑） */
+  async mv(p){
+    const dirs=['assets/img','assets/images','assets/music','assets','posts','public'];
+    const cur=p.split('/').slice(0,-1).join('/');
+    const list=dirs.filter(d=>d!==cur).concat(cur+'（当前）');
+    const msg='移动到哪个目录？\n\n'+list.map((d,i)=>(i+1)+'. '+d).join('\n')+'\n\n输入序号（1-'+list.length+'）：';
+    const v=prompt(msg,'1');
+    if(v===null) return;
+    const i=parseInt(v,10)-1;
+    if(!(i>=0 && i<dirs.length)){ toast('序号不对','err'); return; }
+    const target=dirs[i], nn=p.split('/').pop();
+    if(target===cur){ toast('就是当前目录'); return; }
+    confirmDo('把「'+nn+'」移到 '+target+' ？链接会变。',async()=>{
+      await safe('移动',async()=>{
+        const f=await API.file(p);
+        await API.put(target+'/'+nn, f.content||'', 'chore: 移动 '+nn+' → '+target, null);
+        await API.del(p,'chore: 移出 '+p, f.sha);
+        toast('已移到 '+target,'ok');
+        this.load();
+      });
+    });
+  },
+
+  copySel(){
+    const md=Array.from(this.S()).map(p=>this.isImg(p)?'![](/'+p+')':'').filter(Boolean).join('\n');
+    if(!md){ toast('选中的没有图片','err'); return; }
+    (navigator.clipboard?navigator.clipboard.writeText(md):Promise.reject()).then(()=>toast('已复制 '+this.S().size+' 张图的 Markdown','ok')).catch(()=>toast('复制失败，请手动复制','err'));
+  },
+  moveSel(){
+    const n=this.S().size; if(!n) return;
+    const v=prompt('把 '+n+' 个文件移动到（填目录路径）：','assets/img');
+    if(!v||!v.trim()) return;
+    const target=v.trim().replace(/^\/|\/$/g,'');
+    confirmDo('移动 '+n+' 个文件到 '+target+' ？链接会变，不可撤销。',async()=>{
+      await safe('批量移动',async()=>{
+        let ok=0;
+        for(const p of Array.from(this.S())){
+          try{
+            const f=await API.file(p);
+            await API.put(target+'/'+p.split('/').pop(), f.content||'', 'chore: 移动 '+p, null);
+            await API.del(p,'chore: 移出 '+p, f.sha);
+            ok++;
+          }catch(e){}
+        }
+        toast('已移动 '+ok+'/'+n+' 个','ok');
+        this.load();
+      });
+    });
+  },
+  delSel(){
+    const n=this.S().size; if(!n) return;
+    confirmDo('删除选中的 '+n+' 个文件？不可恢复。',async()=>{
+      await safe('批量删除',async()=>{
+        let ok=0;
+        for(const p of Array.from(this.S())){
+          try{ const f=await API.file(p); await API.del(p,'chore: 删除 '+p,f.sha); ok++; }catch(e){}
+        }
+        toast('已删除 '+ok+'/'+n+' 个','ok');
+        this.load();
+      });
+    });
+  },
+
+  del(p){
+    confirmDo('删除 '+p+' ？此操作不可恢复。',async()=>{
+      await safe('删除',async()=>{
+        const f=await API.file(p);
+        await API.del(p,'chore: 删除 '+p,f.sha);
+        toast('已删除','ok'); this.load();
+      });
+    });
+  }
+};
+
+/* =============================================================
+   §13  面板：构建监视
+   ============================================================= */
+/* ============================================================
+   §BU 内置备用上传器（Backup Uploader）
+   —— 完全独立于 Media 对象：不调 Media.init / 不依赖 _bd 绑定标记
+      / 不依赖压缩 WASM / 不依赖 m-dir。用 <label for> 原生激活文件框，
+      规避 "控制台 input.click() 被 Chrome 拦截" 与 "init 链路中途抛错" 两类故障。
+   ============================================================ */
+const BUp={
+  busy:false,
+  /* UTF-8 安全的 base64 编码（分块 apply，避免大文件爆栈） */
+  b64(buf){
+    const u8=new Uint8Array(buf); let s='';
+    const CH=0x8000;
+    for(let i=0;i<u8.length;i+=CH) s+=String.fromCharCode.apply(null,u8.subarray(i,i+CH));
+    return btoa(s);
+  },
+  /* 中文名 → 英文短横线（与 Media.en 同策略，此处自带一份避免耦合） */
+  en(name){
+    const p=name.replace(/\.[^.]+$/,''), e=(name.match(/\.[^.]+$/)||[''])[0];
+    const s=p.replace(/[\u4e00-\u9fa5]/g,'-')
+             .replace(/[^A-Za-z0-9_-]+/g,'-')
+             .replace(/^-+|-+$/g,'').toLowerCase();
+    return (s || ('file-'+Date.now()))+e;
+  },
+  log(m,cls){
+    const box=document.getElementById('bu-log');
+    if(!box) return;
+    const d=document.createElement('div');
+    if(cls) d.style.color=cls;
+    d.innerHTML=m;
+    box.appendChild(d);
+    box.scrollTop=box.scrollHeight;
+  },
+  clear(){ const b=document.getElementById('bu-log'); if(b) b.innerHTML=''; },
+  tk(){
+    const el=document.getElementById('l-token');
+    return el ? el.value.trim() : '';
+  },
+  /* 与主上传区目录联动：切了主目录，备用器跟着切 */
+  syncDir(){
+    const main=document.getElementById('m-dir'), bu=document.getElementById('bu-dir');
+    if(main && bu && main.value) bu.value=main.value;
+  },
+  async test(){
+    const tk=this.tk();
+    if(!tk){ this.log('❌ 请先填写并连接 Token','#f85149'); return; }
+    this.log('⏳ 正在校验 Token…','#8b949e');
+    try{
+      const r=await fetch(`https://api.github.com/repos/${C.owner}/${C.repo}`,{
+        headers:{Authorization:'token '+tk}
+      });
+      if(r.ok){
+        this.log('✅ Token 有效，仓库可访问','#3fb950');
+        const sc=r.headers.get('x-oauth-scopes');
+        this.log('　 scopes: '+(sc||'(细粒度 Token 不显示 scopes)'),'#8b949e');
+      }else{
+        this.log('❌ '+r.status+' '+this.hint(r.status),'#f85149');
+      }
+    }catch(e){
+      this.log('❌ '+esc(e.message)+' '+this.hint(0),'#f85149');
+    }
+  },
+  hint(c){
+    if(c===401) return '← Token 错或已过期';
+    if(c===403) return '← 权限不足，或当前是 file:// 协议被 CORS 拦截，请改用 https 打开后台';
+    if(c===404) return '← 仓库名或分支不对';
+    if(c===409||c===422) return '← 文件已存在，先删旧的或改名';
+    if(c===0) return '← 网络或 CORS 失败，file:// 下常见，请改用 https 打开后台';
+    return '';
+  },
+  async up(file){
+    const tk=this.tk();
+    if(!tk){ this.log('❌ 请先填写并连接 Token','#f85149'); return; }
+    const dirEl=document.getElementById('bu-dir');
+    const dir=dirEl ? dirEl.value : 'assets/img';
+    const name=this.en(file.name);
+    const path=dir+'/'+name;
+    this.log('⏳ '+esc(file.name)+' <span style="color:#8b949e">→ '+esc(path)+' ('+(file.size/1024).toFixed(0)+'KB)</span>');
+    try{
+      const buf=await file.arrayBuffer();
+      const r=await fetch(`https://api.github.com/repos/${C.owner}/${C.repo}/contents/${path}`,{
+        method:'PUT',
+        headers:{Authorization:'token '+tk,'Content-Type':'application/json'},
+        body:JSON.stringify({
+          message:'chore: 上传 '+name,
+          content:this.b64(buf),
+          branch:C.branch
+        })
+      });
+      if(r.ok){
+        const d=await r.json();
+        this.log('✅ 成功　<a href="'+d.content.html_url+'" target="_blank" style="color:#58a6ff">在 GitHub 查看</a>','#3fb950');
+        if(typeof toast==='function') toast('已上传 '+name,'ok');
+      }else{
+        const e=await r.json().catch(()=>({}));
+        this.log('❌ '+r.status+' '+esc(e.message||r.statusText)+' '+this.hint(r.status),'#f85149');
+      }
+    }catch(e){
+      this.log('❌ '+esc(e.message)+' '+this.hint(0),'#f85149');
+    }
+  },
+  async go(files){
+    if(this.busy){ this.log('⚠ 上一批还在传，稍候','#d29922'); return; }
+    if(!files || !files.length) return;
+    this.busy=true;
+    this.log('—— 开始上传 '+files.length+' 个文件 ——','#58a6ff');
+    for(const f of files){ await this.up(f); }
+    this.busy=false;
+    this.log('—— 本批结束 ——','#58a6ff');
+  },
+  init(){
+    const zone=document.getElementById('bu-zone');
+    const fi=document.getElementById('bu-file');
+    if(!zone || !fi) return false;
+    if(zone._bd) return true;
+    zone._bd=1;
+
+    /* 点击：靠 label[for="bu-file"] 原生激活，这里不调 click() */
+    fi.addEventListener('change',()=>{
+      if(fi.files && fi.files.length) this.go([...fi.files]);
+      fi.value='';
+    });
+
+    /* 拖放：drop 事件本身即用户手势，不受 click 拦截策略影响 */
+    ['dragenter','dragover'].forEach(k=>{
+      zone.addEventListener(k,e=>{ e.preventDefault(); e.stopPropagation();
+        zone.style.borderColor='#58a6ff'; zone.style.background='rgba(88,166,255,.08)'; });
+    });
+    ['dragleave','drop'].forEach(k=>{
+      zone.addEventListener(k,e=>{ e.preventDefault(); e.stopPropagation();
+        zone.style.borderColor=''; zone.style.background=''; });
+    });
+    zone.addEventListener('drop',e=>{
+      const fl=e.dataTransfer && e.dataTransfer.files;
+      if(fl && fl.length) this.go([...fl]);
+    });
+
+    const bt=document.getElementById('bu-test');
+    if(bt) bt.addEventListener('click',()=>this.test());
+    const bc=document.getElementById('bu-clear');
+    if(bc) bc.addEventListener('click',()=>this.clear());
+
+    /* 与主目录select联动 */
+    const md=document.getElementById('m-dir');
+    if(md) md.addEventListener('change',()=>this.syncDir());
+
+    this.log('就绪。点上方区域选文件，或把文件拖进去。','#d29922');
+    return true;
+  }
+};
+/* 切到媒体库时确保备用器也初始化（与 Media.ensure 并列，互不干扰） */
+(function(){
+  const _emu=window.Media&&window.Media.ensure;
+  document.addEventListener('DOMContentLoaded',()=>{ setTimeout(()=>BUp.init(),300); });
+  window.addEventListener('load',()=>{ setTimeout(()=>BUp.init(),300); });
+})();
+
+const Build={
+  async load(){
+    try{
+      const j=await API.runs(), R=j.workflow_runs||[];
+      $('b-cnt').textContent=R.length+' 条';
+      if(!R.length){ $('b-list').innerHTML='<div class="empty">没有构建记录</div>'; return; }
+      $('b-list').innerHTML=R.slice(0,10).map(r=>{
+        const ing=r.status==='in_progress'||r.status==='queued';
+        const cls=ing?'p':(r.conclusion==='success'?'':'f');
+        return '<div class="it '+cls+'"><div class="th">'+
+          '<span class="badge '+(ing?'w':r.conclusion==='success'?'ok':'')+'">'+
+          (ing?'运行中':r.conclusion||r.status)+'</span> '+
+          esc((r.display_title||r.head_commit&&r.head_commit.message||'').split('\n')[0].slice(0,50))+
+          '</div><div class="tm">'+esc(r.name||'')+' · '+timeAgo(r.created_at)+
+          ' · '+esc((r.head_sha||'').slice(0,7))+'</div></div>';
+      }).join('');
+    }catch(e){ $('b-list').innerHTML='<div class="empty">读取失败：'+esc(e.message)+'</div>'; }
+  },
+  trigger(){
+    confirmDo('触发一次构建？（等价于 push 一次空提交）',async()=>{
+      await safe('触发构建',async()=>{
+        await API.trigger();
+        toast('已触发，约 1 分钟','ok'); setTimeout(()=>this.load(),1500);
+      });
+    });
+  }
+};
+
+/* =============================================================
+   §14  面板：内容清单（posts/）
+   ============================================================= */
+const Files={
+  dirty:false,
+  async load(){
+    try{
+      const arr=(await API.list(C.dirs.posts)).filter(f=>/\.(md|markdown|astro)$/i.test(f.name));
+      $('f-cnt').textContent=arr.length+' 篇';
+      if(!arr.length){ $('f-list').innerHTML='<div class="empty">还没有文章</div>'; return; }
+      $('f-list').innerHTML=arr.sort((a,b)=>b.name.localeCompare(a.name)).map(f=>
+        '<div class="li"><span class="badge">'+esc(f.size/1024>1?(f.size/1024).toFixed(0)+'K':'<1K')+'</span>'+
+        '<div class="g"><div class="t">'+esc(f.name.replace(/\.(md|markdown|astro)$/i,''))+'</div>'+
+        '<div class="s">'+esc(f.path)+'</div></div>'+
+        '<div class="act"><button class="mini" onclick="Files.edit(\''+esc(f.path)+'\')">改</button>'+
+        '<button class="mini d" onclick="Files.del(\''+esc(f.path)+'\')">删</button></div></div>').join('');
+    }catch(e){ $('f-list').innerHTML='<div class="empty">读取失败：'+esc(e.message)+'</div>'; }
+  },
+  async edit(p){
+    try{
+      const f=await API.file(p);
+      const m=f.content.match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/);
+      const fm=m?m[1]:'', body=m?m[2]:f.content;
+      const h='<div class="fld"><label>front matter</label><textarea class="inp" id="f-fm" rows="6">'+esc(fm)+'</textarea></div>'+
+        '<div class="fld"><label>正文</label><textarea class="inp" id="f-bd" rows="14">'+esc(body)+'</textarea></div>'+
+        '<button class="btn pri" onclick="Files.save(\''+esc(p)+'\')">保存</button> '+
+        '<a class="btn gh" href="https://github.com/'+C.owner+'/'+C.repo+'/edit/'+C.branch+'/'+encodeURIComponent(p)+
+        '" target="_blank">去 GitHub 编辑</a>';
+      this._sha=f.sha;
+      $('dlg-t').textContent='编辑 '+p.split('/').pop(); $('dlg-b').innerHTML=h; $('mask').classList.add('on');
+    }catch(e){ toast('读取失败：'+e.message,'err'); }
+  },
+  async save(p){
+    const fm=$('f-fm').value.trim(), bd=$('f-bd').value;
+    const txt=fm?('---\n'+fm+'\n---\n\n'+bd.replace(/^\n+/,'')):bd;
+    await safe('保存',async()=>{
+      await API.put(p,txt,'post: 编辑 '+p.split('/').pop(),this._sha);
+      toast('已保存','ok'); $('mask').classList.remove('on'); this.load();
+    });
+  },
+  del(p){
+    confirmDo('删除文章 '+p+' ？不可恢复。',async()=>{
+      await safe('删除',async()=>{ const f=await API.file(p);
+        await API.del(p,'post: 删除 '+p.split('/').pop(),f.sha);
+        toast('已删除','ok'); this.load(); });
+    });
+  }
+};
+
+/* =============================================================
+   §15  面板：设置
+   ============================================================= */
+
+/* =============================================================
+   §15c  面板：白名单管理（三重认证）
+   ============================================================= */
+const WL={
+  editing:null,
+  async load(force){
+    $('wl-path').textContent=C.wlPath;
+    try{
+      const wl=await wlLoad(!!force);
+      this.render(wl);
+    }catch(e){ $('wl-list').innerHTML='<div class="empty">读取失败：'+esc(e.message||e)+'</div>'; }
+  },
+  render(wl){
+    wl=normalizeWL(wl||WLC||{});
+    const us=wl.users||[];
+    $('wl-cnt').textContent=us.length+' 个用户';
+    $('w-allow').value=(wl.allow||[]).join(', ');
+    $('wl-raw').textContent=JSON.stringify(wl,null,2);
+    if(!us.length){ $('wl-list').innerHTML='<div class="empty">白名单为空（当前为引导账号兜底模式）</div>'; return; }
+    $('wl-list').innerHTML='<div class="mlist">'+us.map(u=>
+      '<div class="li"><div class="g">'+
+        '<div class="t">'+esc(u.user)+(u.disabled?' <span class="badge w">已禁用</span>':'')+'</div>'+
+        '<div class="s">key:'+esc((u.keyHash||'').slice(0,12))+'…'+(u.tokenHash?' · token:已锁定':' · token:不限')+(u.note?' · '+esc(u.note):'')+'</div>'+
+      '</div><div class="act">'+
+        '<button class="mini" onclick="WL.edit(\''+esc(u.user)+'\')">改</button>'+
+        '<button class="mini" onclick="WL.toggle(\''+esc(u.user)+'\')">'+(u.disabled?'启用':'禁用')+'</button>'+
+        '<button class="mini d" onclick="WL.del(\''+esc(u.user)+'\')">删</button>'+
+      '</div></div>').join('')+'</div>';
+  },
+  reset(){ this.editing=null;
+    ['w-user','w-key','w-tk','w-note'].forEach(id=>{ const e=$(id); if(e) e.value=''; });
+    $('w-dis').checked=false; },
+  edit(u){
+    const wl=normalizeWL(WLC||{}); const r=(wl.users||[]).find(x=>x.user===u); if(!r) return;
+    this.editing=u;
+    $('w-user').value=r.user; $('w-key').value=''; $('w-tk').value=r.tokenHash||'';
+    $('w-note').value=r.note||''; $('w-dis').checked=!!r.disabled;
+    toast('编辑「'+esc(u)+'」：私钥留空表示不修改','ok');
+  },
+  gen(){
+    const s='abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789!@#$%^&*';
+    let r=''; const a=new Uint32Array(24); (crypto.getRandomValues||(x=>{for(let i=0;i<x.length;i++)x[i]=Math.floor(Math.random()*4294967296);}))(a);
+    for(let i=0;i<24;i++) r+=s[a[i]%s.length];
+    $('w-key').value=r; cp(r);
+  },
+  async save(){
+    const u=$('w-user').value.trim(), k=$('w-key').value, tkRaw=$('w-tk').value.trim(),
+          note=$('w-note').value.trim(), dis=$('w-dis').checked;
+    if(!u){ toast('请填用户名','err'); return; }
+    if(!/^[A-Za-z0-9_.-]{1,32}$/.test(u)){ toast('用户名只能用英文/数字/_ . -，32位内','err'); return; }
+    const wl=normalizeWL(await wlLoad(true));
+    const i=(wl.users||[]).findIndex(x=>x.user===u);
+    let keyHash = i>=0 ? wl.users[i].keyHash : '';
+    if(k){ keyHash=await sha256(k+SALT); }
+    else if(!keyHash){ toast('请填私钥（或点"随机生成"）','err'); return; }
+    /* tokenHash：64位十六进制原样当作哈希；否则当作 token 原文算哈希 */
+    let tokenHash='';
+    if(tkRaw){ tokenHash = /^[a-f0-9]{64}$/i.test(tkRaw) ? tkRaw.toLowerCase() : await hashTok(tkRaw); }
+    const rec={user:u,keyHash:keyHash,tokenHash:tokenHash,note:note,disabled:dis};
+    if(i>=0) wl.users[i]=rec; else wl.users.push(rec);
+    try{ await wlSave(wl); }
+    catch(e){ toast('保存失败：'+esc(e.message||e)+'<br>没写进去，本地白名单没动','err'); return; }
+    toast(i>=0?'已更新「'+esc(u)+'」':'已新增「'+esc(u)+'」','ok');
+    this.reset(); this.render(WLC);
+  },
+  async toggle(u){
+    const wl=normalizeWL(await wlLoad(true)); const r=(wl.users||[]).find(x=>x.user===u); if(!r) return;
+    r.disabled=!r.disabled;
+    try{ await wlSave(wl); this.render(WLC); toast(r.disabled?'已禁用':'已启用','ok'); }
+    catch(e){ toast('操作失败：'+esc(e.message||e),'err'); }
+  },
+  async del(u){
+    if(!confirm('确定从白名单删除「'+u+'」？\n删了这人立刻登不进来。')) return;
+    const wl=normalizeWL(await wlLoad(true));
+    wl.users=(wl.users||[]).filter(x=>x.user!==u);
+    try{ await wlSave(wl); this.render(WLC); toast('已删除「'+esc(u)+'」','ok'); }
+    catch(e){ toast('删除失败：'+esc(e.message||e),'err'); }
+  },
+  async saveAllow(){
+    const a=$('w-allow').value.split(/[,，\s]+/).map(s=>s.trim()).filter(Boolean);
+    const wl=normalizeWL(await wlLoad(true)); wl.allow=a;
+    try{ await wlSave(wl); this.render(WLC); toast('allow 已保存（'+a.length+' 项）','ok'); }
+    catch(e){ toast('保存失败：'+esc(e.message||e),'err'); }
+  },
+  exp(){
+    const t=JSON.stringify(normalizeWL(WLC||{}),null,2);
+    const b=new Blob([t],{type:'application/json'}), a=document.createElement('a');
+    a.href=URL.createObjectURL(b); a.download='whitelist.json'; a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),1500); toast('已导出','ok');
+  },
+  imp(){
+    const f=document.createElement('input'); f.type='file'; f.accept='.json,application/json';
+    f.onchange=e=>{ const r=new FileReader();
+      r.onload=async()=>{ try{
+          const o=JSON.parse(String(r.result));
+          if(!o.users||!Array.isArray(o.users)) throw new Error('缺少 users 数组');
+          if(!confirm('导入 '+o.users.length+' 个用户？会覆盖当前白名单（建议先导出备份）')) return;
+          await wlSave(o); this.render(WLC); toast('已导入并提交','ok');
+        }catch(err){ toast('导入失败：'+esc(err.message||err),'err'); } };
+      r.readAsText(e.target.files[0]); };
+    f.click();
+  }
+};
+const Set={
+  async save(){
+    /* 密码留空 = 不修改；填了才重新哈希。哈希同时写回内存里的 C.acc.passSha，本次会话立即生效 */
+    const o={site:$('s-site').value.trim(),
+             user:(loadCfg().user||C.acc.user||'')};
+    saveCfg(o); C.acc.site=o.site;
+    /* ★ 账号/站点名同步提交仓库（密码哈希仍只存本地）；不想提交就设 Set.PUSH_ACC=false */
+    if(Set.PUSH_ACC){
+      try{
+        const f=await API.file(C.paths.config);
+        let t=f.content||'';
+        const t2=t.replace(/(user\s*[:=]\s*['"])[^'"]*?(['"])/,(m,a,b)=>a+o.user.replace(/['"\\]/g,'')+b)
+                  .replace(/(site\s*[:=]\s*['"])[^'"]*?(['"])/,(m,a,b)=>a+o.site.replace(/['"\\]/g,'')+b);
+        if(t2!==t){ await API.put(C.paths.config,t2,'chore: 更新后台账号配置',f.sha);
+          toast('设置已存本地，账号已提交仓库','ok'); }
+        else toast('设置已存本地（仓库无变化）','ok');
+      }catch(e){ toast('设置已存本地，仓库提交失败：'+e.message,'err'); }
+    } else toast('设置已存本地','ok');
+  },
+  async test(){
+    $('s-out').textContent='检测中…';
+    await safe('检测',async()=>{
+      const [me,rl,rp]=await Promise.allSettled([API.me(),API.rate(),API.repo()]);
+      $('s-out').textContent=
+        'Token：'+(me.value?'✓ 有效 '+me.value.login:'✗ '+(me.reason&&me.reason.message))+'\n'+
+        '额度：'+(rl.value?rl.value.rate.remaining+' / '+rl.value.rate.limit:'—')+'\n'+
+        '仓库：'+(rp.value?'✓ '+rp.value.full_name+' ('+(rp.value.private?'私有':'公开')+')':'✗ '+(rp.reason&&rp.reason.message))+'\n'+
+        '权限：'+(rp.value&&rp.value.permissions&&rp.value.permissions.push?'✓ 可写':'✗ 只读（需 repo 权限）');
+    });
+  },
+  showToken(){
+    if(!TK){ $('s-out').textContent='未登录'; return; }
+    $('s-out').textContent='Token 前 6 位：'+TK.slice(0,6)+'****（仅内存，不落盘）\n长度：'+TK.length;
+  },
+  async exp(){
+    await safe('导出',async()=>{
+      const arr=await API.list(C.dirs.posts);
+      const md=arr.filter(f=>/\.md$/i.test(f.name)).map(f=>'--- FILE: '+f.path+' ---\n'+dB64(f.content?f.content:'')).join('\n\n');
+      const b=new Blob([md],{type:'text/markdown'});
+      const a=document.createElement('a');
+      a.href=URL.createObjectURL(b); a.download='posts-backup-'+today()+'.md';
+      a.click(); URL.revokeObjectURL(a.href); toast('已导出','ok');
+    });
+  }
+};
+
+/* =============================================================
+   §16  命令面板（Ctrl+K）
+   ============================================================= */
+
+/* ============================================================
+   ★ click 劫持自愈层（加在文件末尾）
+   现象：线上页面有内联 script 用 document.onclick=fn / document.body.onclick=fn
+        霸占全页点击（点击烟花特效、统计等），内部 preventDefault 后，
+        本页所有 click 委托都收不到事件 → 弹窗取消/添加、列表按钮全部点不动。
+        实测 pointerup 通道可绕过（上方 _open / _bindRows 已加）。
+   本层做三件事：① 清除霸道 onclick ② 3 秒守门员防被装回 ③ 暴露手动入口
+   ============================================================ */
+(function(){
+  if(window.__VDFIX) return;
+  window.__VDFIX=1;
+  function clearHijack(){
+    let n=0;
+    try{ if(document.onclick){ document.onclick=null; n++; } }catch(e){}
+    try{ if(document.body&&document.body.onclick){ document.body.onclick=null; n++; } }catch(e){}
+    return n;
+  }
+  clearHijack();
+  /* 守门员：劫持脚本若在本文件之后加载会装回来 → 3 秒内反复清 */
+  let g=0;
+  const tm=setInterval(function(){ if(clearHijack()){ g++; if(g>=8) clearInterval(tm); } },400);
+  setTimeout(function(){ clearInterval(tm); },3400);
+  /* 手动入口：万一某处仍点不动，控制台直接 VdAdd() / VdClose() */
+  window.VdClose=function(){
+    const m=document.getElementById('vd-m');
+    if(m){ m.classList.remove('on'); m.style.display=''; }
+    document.onkeyup=null;
+    if(window.Video){ Video._esc=null; Video._pkesc=null; }
+    return '已关闭';
+  };
+  window.VdAdd=function(){
+    const bx=document.getElementById('vd-c');
+    if(!bx) return '弹窗未打开';
+    const f=function(id){ const n=bx.querySelector('#'+id); return n?String(n.value||'').trim():''; };
+    const any=function(a){ for(let i=0;i<a.length;i++){ const v=f(a[i]); if(v) return v; } return ''; };
+    const o={title:any(['vd-f-t','f1']),src:any(['vd-f-s','f2']),iframe:any(['vd-f-if','f3']),
+             poster:any(['vd-f-p','f4']),duration:any(['vd-f-d','f5']),
+             site:any(['vd-f-c','vd-f-site','f6']),desc:any(['vd-f-ds','f7'])};
+    if(o.iframe) o.src='';
+    if(!o.title) return '标题为空，未添加';
+    if(!o.src&&!o.iframe) return '地址为空，未添加';
+    window.Video.arr=window.Video.arr||[];
+    const ei=(Video._editIdx>=0)?Video._editIdx:-1;
+    if(ei>=0&&ei<Video.arr.length){ Video.arr[ei]=o; Video._editIdx=-1; } else { Video.arr.unshift(o); }
+    window.VdClose();
+    try{ Video.render&&Video.render(); }catch(e){}
+    return '已添加: '+o.title;
+  };
+  /* Esc / Ctrl+Enter 兜底 */
+  document.addEventListener('keyup',function(e){
+    const m=document.getElementById('vd-m');
+    if(!m||!m.classList.contains('on')) return;
+    if(e.key==='Escape') window.VdClose();
+    else if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&!(e.target&&/TEXTAREA|SELECT/.test(e.target.tagName))) window.VdAdd();
+  },true);
+  console.log('%c[Video] 劫持自愈层已就绪（pointerup通道 + 手动入口 VdAdd/VdClose）','color:#3fb950;font-weight:bold');
+})();
 </script>
 </body>
 </html>
