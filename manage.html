@@ -2306,9 +2306,9 @@ const Video={
     return h;
   },
   _hostLegacy(){
-    let h=document.getElementById('vd-host');
+    let h=document.getElementById('vd-host-legacy');
     if(h) return h;
-    h=document.createElement('div'); h.id='vd-host';
+    h=document.createElement('div'); h.id='vd-host-legacy';
     h.innerHTML='<style>'+
       '#vd-m{position:fixed;inset:0;background:rgba(1,4,9,.72);z-index:99999;display:none;'+
       'align-items:center;justify-content:center;padding:20px}'+
@@ -2332,7 +2332,8 @@ const Video={
     const h=this._host();
     const mk=this._mk||document.getElementById('vd-m'), bx=this._bx||document.getElementById('vd-c');
     if(!mk||!bx){ if(window.toast) toast('弹窗容器创建失败，请 Ctrl+F5','err'); console.error('[Video] _open 容器缺失'); return null; }
-    bx.innerHTML=html; mk.classList.add('on'); mk.style.setProperty('display','flex','important');
+    bx.innerHTML=html; mk.classList.add('on');
+    mk.style.cssText=''; mk.style.setProperty('display','flex','important');   /* 必须成对：close 写了 none!important */
     /* 注意：不要 bx.innerHTML='' ，否则下次打开时 bx 内输入框引用全断 */
     this._close=()=>{ mk.classList.remove('on'); mk.onclick=null; document.onkeyup=null; this._close=null; };
     mk.onclick=ev=>{ if(ev.target===mk) this.close(); };
@@ -2376,14 +2377,25 @@ const Video={
     this.close();
   },
   close(){
-    /* 优先按 DOM 真实状态关，不依赖闭包变量，避免状态不同步 */
-    const mm=this._mk||document.getElementById('vd-m');
-    if(mm){ mm.classList.remove('on'); mm.onclick=null; mm.style.setProperty('display','none','important'); }
+    /* 不假设只有一个遮罩节点：_host / _hostLegacy 两套结构都可能留在页面上，全部关掉。
+       打开时写的是 display:flex!important，所以关闭必须同级 important，classList.remove 不够。 */
     document.onkeyup=null; this._close=null; this._cap=null;
-    if(mm) return;
-    /* 兼容旧路径 */
-    const m=$('mask'); if(m&&this._esc){ m.onclick=null; this._esc=null; }
-    if(window.Dlg&&Dlg.close) Dlg.close();
+    let n=0;
+    document.querySelectorAll('#vd-m, #vd-host #vd-m, .vd-mask').forEach(function(el){
+      el.classList.remove('on');
+      el.onclick=null;
+      el.style.setProperty('display','none','important');
+      n++;
+    });
+    if(this._mk){ this._mk.classList.remove('on'); this._mk.onclick=null;
+                  this._mk.style.setProperty('display','none','important'); n++; }
+    /* 兼容旧路径：页面原有的 #mask 通用弹窗 */
+    const m=$('mask');
+    if(m && m.classList.contains('on')){ m.classList.remove('on'); m.onclick=null;
+      if(this._esc){ this._esc=null; } n++; }
+    if(window.Dlg&&Dlg.close){ try{ Dlg.close(); }catch(e){} }
+    this._editIdx=-1;
+    return n;
   },
 
   edit(i,extMode){
@@ -2546,33 +2558,6 @@ const Video={
     this._esc=isNew?cancel:null;
   },
 
-  close(){ const m=$('mask'); if(m&&this._esc){ m.onclick=null; this._esc=null; } if(window.Dlg&&Dlg.close) Dlg.close(); },
-
-  pick(){
-    if(typeof Media==='undefined'){ toast('媒体库模块未加载','err'); return; }
-    if(Media.ensure) Media.ensure();
-    const files=(Media.all||[]).filter(f=>/\.(mp4|webm|ogg|mov|m3u8|mp3|jpg|jpeg|png|webp|gif)\$/i.test(f.name||f.path||''));
-    if(!files.length){ toast('媒体库里没有视频/图片，先去媒体库上传'); return; }
-    const list=files.slice(0,200).map(f=>{ const p=(f.path||f.name||'').replace(/^\.?\//,'');
-      return '<label style="display:flex;gap:.5rem;align-items:center;padding:.35rem;font-size:12px">'+
-        '<input type="checkbox" value="'+esc(p)+'"><span>'+esc(p)+'</span></label>'; }).join('');
-    const box=$('dlg-b'); if(!box) return;
-    $('dlg-t').textContent='从媒体库选文件';
-    box.innerHTML='<div style="max-height:52vh;overflow:auto;border:1px solid var(--line);padding:.4rem;border-radius:6px">'+
-      list+'</div><p style="font-size:12px;color:var(--ink-3);margin:.5rem 0">视频文件会填进 src，图片可当 poster 封面</p>'+
-      '<div style="display:flex;gap:.6rem"><button class="btn btn-primary" id="vd-pok">加入清单</button>'+
-      '<button class="btn btn-ghost" id="vd-pcancel">取消</button></div>';
-    $('vd-pok').onclick=()=>{
-      const ck=[].slice.call(box.querySelectorAll('input[type=checkbox]:checked')).map(x=>x.value);
-      if(!ck.length){ toast('先勾选文件'); return; }
-      ck.forEach(p=>{
-        if(/\.(jpg|jpeg|png|webp|gif)\$/i.test(p)){ if(this.arr[0]) this.arr[0].poster=p; else this.arr.push(this.blank()); this.arr[0].poster=p; }
-        else this.arr.push(this._norm({title:p.split('/').pop(),src:p}));
-      });
-      this.close(); this.render();
-    };
-    const _pc=$('vd-pcancel'); if(_pc){ _pc.onmousedown=()=>this.close(); }
-  },
 
   diag(){
     const box=$('vd-list'); if(!box) return;
