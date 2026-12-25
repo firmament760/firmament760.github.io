@@ -2332,7 +2332,7 @@ const Video={
     const h=this._host();
     const mk=this._mk||document.getElementById('vd-m'), bx=this._bx||document.getElementById('vd-c');
     if(!mk||!bx){ if(window.toast) toast('弹窗容器创建失败，请 Ctrl+F5','err'); console.error('[Video] _open 容器缺失'); return null; }
-    bx.innerHTML=html; mk.classList.add('on'); mk.style.display='flex';
+    bx.innerHTML=html; mk.classList.add('on'); mk.style.setProperty('display','flex','important');
     /* 注意：不要 bx.innerHTML='' ，否则下次打开时 bx 内输入框引用全断 */
     this._close=()=>{ mk.classList.remove('on'); mk.onclick=null; document.onkeyup=null; this._close=null; };
     mk.onclick=ev=>{ if(ev.target===mk) this.close(); };
@@ -2378,7 +2378,7 @@ const Video={
   close(){
     /* 优先按 DOM 真实状态关，不依赖闭包变量，避免状态不同步 */
     const mm=this._mk||document.getElementById('vd-m');
-    if(mm){ mm.classList.remove('on'); mm.onclick=null; mm.style.display='none'; }
+    if(mm){ mm.classList.remove('on'); mm.onclick=null; mm.style.setProperty('display','none','important'); }
     document.onkeyup=null; this._close=null; this._cap=null;
     if(mm) return;
     /* 兼容旧路径 */
@@ -3338,63 +3338,6 @@ const Set={
    §16  命令面板（Ctrl+K）
    ============================================================= */
 
-/* ============================================================
-   ★ click 劫持自愈层（加在文件末尾）
-   现象：线上页面有内联 script 用 document.onclick=fn / document.body.onclick=fn
-        霸占全页点击（点击烟花特效、统计等），内部 preventDefault 后，
-        本页所有 click 委托都收不到事件 → 弹窗取消/添加、列表按钮全部点不动。
-        实测 pointerup 通道可绕过（上方 _open / _bindRows 已加）。
-   本层做三件事：① 清除霸道 onclick ② 3 秒守门员防被装回 ③ 暴露手动入口
-   ============================================================ */
-(function(){
-  if(window.__VDFIX) return;
-  window.__VDFIX=1;
-  function clearHijack(){
-    let n=0;
-    try{ if(document.onclick){ document.onclick=null; n++; } }catch(e){}
-    try{ if(document.body&&document.body.onclick){ document.body.onclick=null; n++; } }catch(e){}
-    return n;
-  }
-  clearHijack();
-  /* 守门员：劫持脚本若在本文件之后加载会装回来 → 3 秒内反复清 */
-  let g=0;
-  const tm=setInterval(function(){ if(clearHijack()){ g++; if(g>=8) clearInterval(tm); } },400);
-  setTimeout(function(){ clearInterval(tm); },3400);
-  /* 手动入口：万一某处仍点不动，控制台直接 VdAdd() / VdClose() */
-  window.VdClose=function(){
-    const m=document.getElementById('vd-m');
-    if(m){ m.classList.remove('on'); m.style.display=''; }
-    document.onkeyup=null;
-    if(window.Video){ Video._esc=null; Video._pkesc=null; }
-    return '已关闭';
-  };
-  window.VdAdd=function(){
-    const bx=document.getElementById('vd-c');
-    if(!bx) return '弹窗未打开';
-    const f=function(id){ const n=bx.querySelector('#'+id); return n?String(n.value||'').trim():''; };
-    const any=function(a){ for(let i=0;i<a.length;i++){ const v=f(a[i]); if(v) return v; } return ''; };
-    const o={title:any(['vd-f-t','f1']),src:any(['vd-f-s','f2']),iframe:any(['vd-f-if','f3']),
-             poster:any(['vd-f-p','f4']),duration:any(['vd-f-d','f5']),
-             site:any(['vd-f-c','vd-f-site','f6']),desc:any(['vd-f-ds','f7'])};
-    if(o.iframe) o.src='';
-    if(!o.title) return '标题为空，未添加';
-    if(!o.src&&!o.iframe) return '地址为空，未添加';
-    window.Video.arr=window.Video.arr||[];
-    const ei=(Video._editIdx>=0)?Video._editIdx:-1;
-    if(ei>=0&&ei<Video.arr.length){ Video.arr[ei]=o; Video._editIdx=-1; } else { Video.arr.unshift(o); }
-    window.VdClose();
-    try{ Video.render&&Video.render(); }catch(e){}
-    return '已添加: '+o.title;
-  };
-  /* Esc / Ctrl+Enter 兜底 */
-  document.addEventListener('keyup',function(e){
-    const m=document.getElementById('vd-m');
-    if(!m||!m.classList.contains('on')) return;
-    if(e.key==='Escape') window.VdClose();
-    else if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&!(e.target&&/TEXTAREA|SELECT/.test(e.target.tagName))) window.VdAdd();
-  },true);
-  console.log('%c[Video] 劫持自愈层已就绪（pointerup通道 + 手动入口 VdAdd/VdClose）','color:#3fb950;font-weight:bold');
-})();
 </script>
 </body>
 </html>
