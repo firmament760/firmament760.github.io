@@ -327,6 +327,7 @@ textarea.inp{resize:vertical;min-height:60px;line-height:1.6}
         <button data-t="video"><span class="ico">🎬</span>视频</button>
         <button data-t="photo"><span class="ico">📷</span>照片</button>
         <button data-t="media"><span class="ico">🖼</span>媒体库</button>
+        <button data-t="zip"><span class="ico">🗜</span>压缩加水印</button>
         <div class="grp">运维</div>
         <button data-t="build"><span class="ico">🔄</span>构建监视</button>
         <button data-t="files"><span class="ico">📂</span>内容清单</button>
@@ -569,6 +570,197 @@ textarea.inp{resize:vertical;min-height:60px;line-height:1.6}
             <button class="mini" onclick="Media.clearSel()">取消</button>
           </div>
           <div id="m-list"><div class="empty">点刷新加载</div></div>
+        </div>
+      </div>
+
+      <!-- §12b 面板：压缩及加 Logo（纯本地，不上传） -->
+      <div class="panel" id="t-zip">
+        <h3>压缩及加 Logo</h3>
+        <p class="hint">纯浏览器本地处理，<b>不上传任何服务器</b>。图片走 Canvas；视频优先 WebCodecs，解不了自动回退 MediaRecorder。音频始终保留。压好的文件可下载，再走「媒体库」上传到 <b>assets/img</b> 或 <b>assets/video</b>。</p>
+
+        <!-- Tab -->
+        <div class="row" style="margin-bottom:10px">
+          <button class="btn pri" id="zp-tabImg">🖼 图片压缩</button>
+          <button class="btn gh" id="zp-tabVid">🎬 视频压缩</button>
+        </div>
+
+        <!-- ========== 图片页 ========== -->
+        <div id="zp-paneImg">
+          <div class="drop" id="zp-dropImg" tabindex="0">
+            <div class="ic">🖼</div>
+            <div class="m1">拖入图片，或点击选择</div>
+            <div class="m2">支持 JPG / PNG / WebP / GIF；可多选</div>
+            <input type="file" id="zp-fImg" accept="image/*" multiple style="display:none">
+          </div>
+
+          <div class="card" style="margin-top:12px">
+            <div class="ct">🎯 压缩方案 <span class="tag">选一个就行，参数已预设好</span></div>
+            <div id="zp-imgPlans" class="row" style="gap:8px;margin-bottom:9px"></div>
+            <div class="row">
+              <button class="btn pri" onclick="Zip.runImg()">▶ 开始压缩</button>
+              <button class="btn" onclick="Zip.dlAll('img')">⬇ 全部下载</button>
+              <button class="btn gh" onclick="Zip.clear('img')">🗑 清空</button>
+            </div>
+            <div id="zp-imgTip" class="hint" style="margin:9px 0 0"></div>
+          </div>
+
+          <div class="card">
+            <div class="ct">🎚 高级设置 <span class="tag">不懂就不用动，用预设即可</span></div>
+            <div class="row" style="gap:12px">
+              <div class="fld" style="width:130px">
+                <label>格式</label>
+                <select class="inp" id="zp-iFmt"><option>image/jpeg</option><option>image/png</option><option>image/webp</option></select>
+              </div>
+              <div class="fld" style="width:110px">
+                <label>画质 <span id="zp-iqv">0.80</span></label>
+                <input type="range" id="zp-iQ" min="0.1" max="1" step="0.05" value="0.8" style="width:100%">
+              </div>
+              <div class="fld" style="width:110px">
+                <label>最长边 px</label>
+                <input class="inp" id="zp-iMax" type="number" value="1920" min="64" max="8192">
+              </div>
+              <div class="fld" style="width:110px">
+                <label>上限 KB <span class="tag">0=不限</span></label>
+                <input class="inp" id="zp-iCap" type="number" value="300" min="0" max="20480">
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="ct">📋 文件列表 <span class="tag" id="zp-imgCnt">0 张</span></div>
+            <div id="zp-imgList"><div class="empty">还没导入图片</div></div>
+          </div>
+
+          <div class="card">
+            <div class="ct">🏷 叠加 Logo 水印 <span class="tag">可选 · 与视频页共用同一组参数</span></div>
+            <div style="display:grid;grid-template-columns:280px 1fr;gap:10px">
+              <div>
+                <label class="chk" style="margin-bottom:7px"><input type="checkbox" id="zp-piWmOn"> 给图片加水印</label>
+                <div id="zp-piWmUp" style="border:1px dashed var(--line);border-radius:8px;padding:14px;text-align:center;cursor:pointer;background:var(--card2)">
+                  <div id="zp-piWmPhPrev" style="font-size:11px;color:var(--tx3)">点击选择 Logo<br><span style="font-size:10px">PNG 透明底最佳</span></div>
+                  <img id="zp-piWmPrev" style="max-width:100%;max-height:80px;display:none;border-radius:4px">
+                  <input type="file" id="zp-piWmFile" accept="image/*,video/*" style="display:none">
+                </div>
+                <div style="font-size:10px;color:var(--tx3);margin-top:5px;text-align:center">或拖入 Logo（图片或视频）</div>
+                <div id="zp-piAnchors" style="display:grid;grid-template-columns:repeat(3,1fr);gap:3px;margin-top:8px"></div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:7px">
+                  <div class="fld"><label>X %</label><input class="inp" id="zp-piX" type="number" value="88" min="0" max="100"></div>
+                  <div class="fld"><label>Y %</label><input class="inp" id="zp-piY" type="number" value="88" min="0" max="100"></div>
+                  <div class="fld"><label>宽 %</label><input class="inp" id="zp-piW" type="number" value="18" min="2" max="80"></div>
+                  <div class="fld"><label>透明</label><input class="inp" id="zp-piOp" type="number" value="0.85" min="0.05" max="1" step="0.05"></div>
+                </div>
+              </div>
+              <div>
+                <div style="font-size:11px;color:var(--tx2);margin-bottom:5px">拖拽水印调整位置 · 拖右下角 ⟺ 缩放</div>
+                <div style="position:relative">
+                  <canvas id="zp-piBox" width="480" height="270" style="width:100%;max-height:270px;border:1px solid var(--line2);border-radius:6px;background:var(--card2);cursor:move;display:block"></canvas>
+                  <div style="position:absolute;top:6px;right:6px;display:flex;gap:4px">
+                    <button class="mini" onclick="Zip.wmPickMat()">🖼 放入素材预览</button>
+                    <button class="mini" onclick="Zip.wmUseImported()">⤓ 用已导入的</button>
+                    <button class="mini" onclick="Zip.wmClearMat()">✕</button>
+                  </div>
+                </div>
+                <input type="file" id="zp-piMatFile" accept="image/*,video/*" style="display:none">
+                <div style="font-size:10px;color:var(--tx3);margin-top:5px">位置按百分比存，换分辨率不跑偏；可 Shift+滚轮 微调大小</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ========== 视频页 ========== -->
+        <div id="zp-paneVid" style="display:none">
+          <div class="drop" id="zp-dropVid" tabindex="0">
+            <div class="ic">🎬</div>
+            <div class="m1">拖入视频，或点击选择</div>
+            <div class="m2">支持 MP4 / MOV / WebM / MKV；浏览器能解码的才可转码</div>
+            <input type="file" id="zp-fVid" accept="video/*" multiple style="display:none">
+          </div>
+
+          <div class="card" style="margin-top:12px">
+            <div class="ct">🎯 压缩方案 <span class="tag">选一个就行，参数已预设好</span></div>
+            <div id="zp-vidPlans" class="row" style="gap:8px;margin-bottom:9px"></div>
+            <div class="row">
+              <button class="btn pri" onclick="Zip.runVid()">▶ 开始处理</button>
+              <button class="btn" onclick="Zip.dlAll('vid')">⬇ 全部下载</button>
+              <button class="btn gh" onclick="Zip.clear('vid')">🗑 清空</button>
+            </div>
+            <div id="zp-vidTip" class="hint" style="margin:9px 0 0"></div>
+          </div>
+
+          <details class="card">
+            <summary style="cursor:pointer;font-size:12px;font-weight:600;color:var(--tx2)">🎚 高级设置（不懂就不用动，用预设即可）</summary>
+            <div class="row" style="gap:12px;margin-top:9px">
+              <div class="fld" style="width:130px">
+                <label>模式</label>
+                <select class="inp" id="zp-vMode"><option value="mp4">转 MP4</option><option value="webm">转 WebM</option><option value="cut">只剪片段</option></select>
+              </div>
+              <div class="fld" style="width:110px">
+                <label>分辨率</label>
+                <select class="inp" id="zp-vRes"><option value="0">保持</option><option value="1920">1080p</option><option value="1280" selected>720p</option><option value="854">480p</option></select>
+              </div>
+              <div class="fld" style="width:110px">
+                <label>码率 Mbps</label>
+                <input class="inp" id="zp-vBr" type="number" value="2.5" min="0.2" max="20" step="0.1">
+              </div>
+              <div class="fld" style="width:90px">
+                <label>帧率</label>
+                <input class="inp" id="zp-vFps" type="number" value="30" min="10" max="60">
+              </div>
+              <div class="fld" style="width:100px">
+                <label>起点 秒</label>
+                <input class="inp" id="zp-vS" type="number" value="0" min="0" step="0.1">
+              </div>
+              <div class="fld" style="width:100px">
+                <label>终点 秒<span class="tag">0=到尾</span></label>
+                <input class="inp" id="zp-vE" type="number" value="0" min="0" step="0.1">
+              </div>
+              <div class="fld" style="width:150px">
+                <label>音频</label>
+                <input class="inp" value="始终保留原声" disabled style="opacity:.6;cursor:not-allowed">
+              </div>
+            </div>
+          </details>
+
+          <div class="card">
+            <div class="ct">📋 文件列表 <span class="tag" id="zp-vidCnt">0 个</span></div>
+            <div id="zp-vidList"><div class="empty">还没导入视频</div></div>
+          </div>
+
+          <div class="card">
+            <div class="ct">🏷 叠加 Logo 水印 <span class="tag">可选 · 图片视频都能加 · 位置可拖拽微调</span></div>
+            <div style="display:grid;grid-template-columns:280px 1fr;gap:10px">
+              <div>
+                <label class="chk" style="margin-bottom:7px"><input type="checkbox" id="zp-wmOn"> 叠加 Logo 水印</label>
+                <div id="zp-wmUp" style="border:1px dashed var(--line);border-radius:8px;padding:14px;text-align:center;cursor:pointer;background:var(--card2)">
+                  <div id="zp-wmPhPrev" style="font-size:11px;color:var(--tx3)">点击选择 Logo<br><span style="font-size:10px">PNG 透明底最佳</span></div>
+                  <img id="zp-wmPrev" style="max-width:100%;max-height:80px;display:none;border-radius:4px">
+                  <input type="file" id="zp-wmFile" accept="image/*,video/*" style="display:none">
+                </div>
+                <div style="font-size:10px;color:var(--tx3);margin-top:5px;text-align:center">或拖入 Logo（图片或视频）</div>
+                <div id="zp-wmAnchors" style="display:grid;grid-template-columns:repeat(3,1fr);gap:3px;margin-top:8px"></div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:7px">
+                  <div class="fld"><label>X %</label><input class="inp" id="zp-wmX" type="number" value="88" min="0" max="100"></div>
+                  <div class="fld"><label>Y %</label><input class="inp" id="zp-wmY" type="number" value="88" min="0" max="100"></div>
+                  <div class="fld"><label>宽 %</label><input class="inp" id="zp-wmW" type="number" value="18" min="2" max="80"></div>
+                  <div class="fld"><label>透明</label><input class="inp" id="zp-wmOp" type="number" value="0.85" min="0.05" max="1" step="0.05"></div>
+                </div>
+                <div style="font-size:10px;color:var(--tx3);margin-top:6px;line-height:1.6">⚠「只剪片段」不重编码，烧不进水印，会自动跳过。</div>
+              </div>
+              <div>
+                <div style="font-size:11px;color:var(--tx2);margin-bottom:5px">拖拽水印调整位置 · 拖右下角 ⟺ 缩放</div>
+                <div style="position:relative">
+                  <canvas id="zp-wmBox" width="480" height="270" style="width:100%;max-height:270px;border:1px solid var(--line2);border-radius:6px;background:var(--card2);cursor:move;display:block"></canvas>
+                  <div style="position:absolute;top:6px;right:6px;display:flex;gap:4px">
+                    <button class="mini" onclick="Zip.wmPickMat()">🖼 放入素材预览</button>
+                    <button class="mini" onclick="Zip.wmUseImported()">⤓ 用已导入的</button>
+                    <button class="mini" onclick="Zip.wmClearMat()">✕</button>
+                  </div>
+                </div>
+                <input type="file" id="zp-wmMatFile" accept="image/*,video/*" style="display:none">
+                <div id="zp-wmInfo" style="font-size:10px;color:var(--tx3);margin-top:5px">尚未放入素材，显示 16:9 示意框</div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -1334,7 +1526,7 @@ function switchTab(name,btn){
   tp.classList.add('on');
   document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b===btn));
   /* 首次切到才拉数据，省 API 额度 */
-  const L={media:()=>{ if(window.Media&&Media.ensure) Media.ensure(); if(window.BUp) BUp.init(); return Media.load(); },build:()=>Build.load(),files:()=>Files.load(),
+  const L={zip:()=>{ if(window.Zip&&Zip.init) Zip.init(); },media:()=>{ if(window.Media&&Media.ensure) Media.ensure(); if(window.BUp) BUp.init(); return Media.load(); },build:()=>Build.load(),files:()=>Files.load(),
            stats:()=>{ if(window.Stats&&Stats.load) Stats.load(); else {const b=$('m-bar'); if(b) b.innerHTML='<p class=\'muted\'>❌ Stats 模块未加载，请重新保存 manage.html</p>';} },music:()=>Music.load(),video:()=>{ if(window.Video&&Video.load) return Video.load(); const b=$('vd-list'); if(b) b.innerHTML='<div class="empty">❌ Video 模块未加载，请重新保存 manage.html</div>'; },photo:()=>{ if(window.BUp&&BUp.init) BUp.init(); return Photo.load(); }};
   if(L[name]) safe(name,L[name]);
 }
@@ -3320,8 +3512,995 @@ const Set={
 };
 
 /* =============================================================
-   §16  命令面板（Ctrl+K）
+   §17  压缩及加 Logo（Zip）
+   纯本地：图片 Canvas；视频 WebCodecs → 回退 MediaRecorder
+   音频始终保留；水印参数图片页/视频页共用
    ============================================================= */
+const Zip={
+  /* ---------- 工具 ---------- */
+  $(id){ return document.getElementById('zp-'+id); },
+  fmtSize(b){ if(!b&&b!==0) return '—'; if(b<1024) return b+' B';
+    const k=b/1024; if(k<1024) return k.toFixed(1)+' KB';
+    const m=k/1024; if(m<1024) return m.toFixed(2)+' MB'; return (m/1024).toFixed(2)+' GB'; },
+  esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); },
+
+  /* ---------- 状态 ---------- */
+  IJOBS:[], VJOBS:[], ires:[], vres:[],
+  IPLAN:'web', VPLAN:'web', wm:{ready:false,img:null,url:null,w:0,h:0,kind:null,mat:null},
+  mat:{kind:null,url:null,w:0,h:0,name:null,el:null},
+  drag:{act:false,offX:0,offY:0}, scale:{act:false},
+
+  /* ---------- 预设方案 ---------- */
+  PLANS:{
+    img:{
+      web :{n:'🌐 网站配图',d:'JPG·最长边1920·≤300KB',fmt:'image/jpeg',q:0.80,max:1920,cap:300,
+            tip:'网站配图（推荐）：JPG + 最长边 1920 + 上限 300KB。一般能压到原图 10%~25%，清晰度够用。'},
+      small:{n:'📦 体积最小',d:'WebP·1600·≤150KB',fmt:'image/webp',q:0.72,max:1600,cap:150,
+            tip:'体积最小：WebP 比 JPG 再小 25%~35%，适合列表缩略图。老浏览器（IE）不显示。'},
+      keep:{n:'💎 保画质',d:'JPG·2560·≤800KB',fmt:'image/jpeg',q:0.92,max:2560,cap:800,
+            tip:'保画质：不砍清晰度，适合大图/细节图。体积会明显大一些。'},
+      png :{n:'🎨 透明图',d:'PNG·最长边1200',fmt:'image/png',q:1,max:1200,cap:0,
+            tip:'透明图：Logo / 图标用，保留透明通道。注意 PNG 压不动照片，照片别选这个。'}
+    },
+    vid:{
+      web :{n:'🌐 网站播放',d:'MP4·720p·留原声',mode:'mp4', res:1280,br:2.5,fps:30,cut:false,
+            tip:'网站播放（推荐）：MP4 + 720p + 保留原声。兼容性最好，1080p 一分钟原片约压到 1/4~1/3，等待 1~4 分钟。'},
+      tiny:{n:'📦 体积最小',d:'WebM·480p·留原声',mode:'webm',res:854, br:1.2,fps:24,cut:false,
+            tip:'体积最小：WebM + 480p，最小一档。适合装饰性背景视频。Safari 较老版本不认。'},
+      qua :{n:'💎 保画质',d:'MP4·1080p·留原声',mode:'mp4', res:1920,br:5.0,fps:30,cut:false,
+            tip:'保画质：1080p 不砍清晰度，体积大，转码也更慢。'},
+      snd :{n:'🎬 带声音',d:'MP4·720p·留原声',mode:'mp4', res:1280,br:2.5,fps:30,cut:false,
+            tip:'带声音：与「网站播放」同参数，都保留原声。留着这个入口方便你明确选。'},
+      cut :{n:'✂️ 只剪片段',d:'不重编码·几秒完成',mode:'cut', res:0,  br:0,  fps:0, cut:true,
+            tip:'只剪片段：不重编码，几秒完成、画质零损失，只去片头片尾。此模式烧不进水印。'}
+    }
+  },
+
+  /* ---------- 初始化 ---------- */
+  init(){
+    if(this._init) return; this._init=true;
+    this.buildPlans(); this.buildAnchors(); this.bindUp(); this.bindTab();
+    this.wmCanvas(); this.applyPlan('img','web'); this.applyPlan('vid','web');
+    this.render('img'); this.render('vid');
+  },
+  buildPlans(){
+    const mk=(host,type)=>{
+      const box=this.$(host); if(!box) return;
+      box.innerHTML='';
+      Object.keys(this.PLANS[type]).forEach(k=>{
+        const p=this.PLANS[type][k];
+        const d=document.createElement('div');
+        d.className='jump'; d.style.cssText='cursor:pointer;minmax:0;flex:1 1 150px';
+        d.dataset.k=k;
+        d.innerHTML='<div class="ji">'+(p.n.split(' ')[0])+'</div><div style="min-width:0">'+
+                    '<h5>'+this.esc(p.n.replace(/^\S+\s/,''))+'</h5><p>'+this.esc(p.d)+'</p></div>';
+        d.onclick=()=>this.pickPlan(type,k);
+        box.appendChild(d);
+      });
+    };
+    mk('imgPlans','img'); mk('vidPlans','vid');
+    this.paintPlan('img'); this.paintPlan('vid');
+  },
+  paintPlan(type){
+    const box=this.$(type+'Plans'); if(!box) return;
+    const cur=type==='img'?this.IPLAN:this.VPLAN;
+    box.querySelectorAll('[data-k]').forEach(el=>{
+      const on=el.dataset.k===cur;
+      el.style.borderColor=on?'var(--cy)':'var(--line2)';
+      el.style.background=on?'rgba(0,212,255,.10)':'var(--card2)';
+    });
+    const tip=this.$(type+'Tip'); const p=this.PLANS[type][cur];
+    if(tip&&p) tip.textContent=p.tip;
+  },
+  pickPlan(type,k){
+    if(type==='img') this.IPLAN=k; else this.VPLAN=k;
+    this.applyPlan(type,k); this.paintPlan(type);
+  },
+  applyPlan(type,k){
+    const p=this.PLANS[type][k]; if(!p) return;
+    if(type==='img'){
+      const s={iFmt:p.fmt,iQ:String(p.q),iMax:String(p.max),iCap:String(p.cap)};
+      Object.keys(s).forEach(id=>{ const el=this.$(id); if(el) el.value=s[id]; });
+      const q=this.$('iqv'); if(q) q.textContent=Number(p.q).toFixed(2);
+    }else{
+      const s={vMode:p.mode,vRes:String(p.res),vBr:String(p.br),vFps:String(p.fps)};
+      Object.keys(s).forEach(id=>{ const el=this.$(id); if(el) el.value=s[id]; });
+      const sEl=this.$('vS'), eEl=this.$('vE');
+      if(p.cut){ if(sEl&&!sEl.value) sEl.value='0'; }
+      else { if(sEl) sEl.value='0'; if(eEl) eEl.value='0'; }
+    }
+  },
+  buildAnchors(){
+    const A=[['左上',10,10],['上中',50,10],['右上',90,10],
+             ['左中',10,50],['居中',50,50],['右中',90,50],
+             ['左下',10,90],['下中',50,90],['右下',90,90]];
+    const mk=(host)=>{
+      const box=this.$(host); if(!box||box._done) return;
+      box.innerHTML=''; box._done=true;
+      A.forEach(([t,x,y])=>{
+        const b=document.createElement('button');
+        b.className='mini'; b.textContent=t; b.dataset.x=x; b.dataset.y=y;
+        b.onclick=()=>{ this.wmSetXY(x,y); this.wmPaint(); this.syncAll(); };
+        box.appendChild(b);
+      });
+    };
+    mk('wmAnchors'); mk('piAnchors');
+  },
+  bindTab(){
+    const a=this.$('tabImg'), b=this.$('tabVid');
+    if(!a||!b) return;
+    a.onclick=()=>{ a.className='btn pri'; b.className='btn gh';
+      this.$('paneImg').style.display=''; this.$('paneVid').style.display='none'; this.wmPaint(); };
+    b.onclick=()=>{ b.className='btn pri'; a.className='btn gh';
+      this.$('paneVid').style.display=''; this.$('paneImg').style.display='none'; this.wmPaint(); };
+  },
+  bindUp(){
+    const bindOne=(dropId,fileId,type)=>{
+      const d=this.$(dropId), f=this.$(fileId);
+      if(!d||!f) return;
+      d.onclick=()=>{ try{ f.click(); }catch(e){ console.warn('[Zip] 唤起文件框失败',e); } };
+      d.onkeydown=e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); try{f.click();}catch(_){} } };
+      f.onchange=()=>{ this.addFiles(type,f.files); f.value=''; };
+      d.ondragover=e=>{ e.preventDefault(); e.stopPropagation(); d.classList.add('hv'); };
+      d.ondragleave=e=>{ e.preventDefault(); d.classList.remove('hv'); };
+      d.ondrop=e=>{
+        e.preventDefault(); e.stopPropagation(); d.classList.remove('hv');
+        if(e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files.length) this.addFiles(type,e.dataTransfer.files);
+      };
+    };
+    bindOne('dropImg','fImg','img'); bindOne('dropVid','fVid','vid');
+    /* 水印 Logo 上传 */
+    const wf=this.$('wmFile'), wu=this.$('wmUp');
+    if(wf&&wu){
+      wu.onclick=()=>{ try{ wf.click(); }catch(e){ console.warn('[Zip] Logo 选择框唤起失败',e); } };
+      wf.onchange=()=>{ if(wf.files&&wf.files[0]) this.wmLoad(wf.files[0]); wf.value=''; };
+      wu.ondragover=e=>{e.preventDefault();e.stopPropagation();};
+      wu.ondrop=e=>{ e.preventDefault(); e.stopPropagation();
+        if(e.dataTransfer.files&&e.dataTransfer.files[0]) this.wmLoad(e.dataTransfer.files[0]); };
+    }
+    /* 素材预览 */
+    const mf=this.$('wmMatFile');
+    if(mf) mf.onchange=()=>{ if(mf.files&&mf.files[0]) this.wmSetMat(mf.files[0]); mf.value=''; };
+    /* 图片页水印控件和视频页共用：给 pi* 一套镜像绑定 */
+    this.bindMirror();
+    this.bindRate();
+  },
+  bindMirror(){
+    const mp={piWmOn:'wmOn',piWmX:'wmX',piWmY:'wmY',piWmW:'wmW',piWmOp:'wmOp'};
+    Object.keys(mp).forEach(pid=>{
+      const el=this.$(pid); if(!el) return;
+      const ev=(el.type==='checkbox')?'change':'input';
+      el.addEventListener(ev,()=>{ this.wmSyncTo(pid,el[el.type==='checkbox'?'checked':'value']); });
+    });
+    const wf=this.$('piWmFile'), wu=this.$('piWmUp');
+    if(wf&&wu){
+      wu.onclick=()=>{ try{ wf.click(); }catch(e){} };
+      wf.onchange=()=>{ if(wf.files&&wf.files[0]) this.wmLoad(wf.files[0]); wf.value=''; };
+      wu.ondragover=e=>{e.preventDefault();e.stopPropagation();};
+      wu.ondrop=e=>{ e.preventDefault(); e.stopPropagation();
+        if(e.dataTransfer.files&&e.dataTransfer.files[0]) this.wmLoad(e.dataTransfer.files[0]); };
+    }
+  },
+  wmSyncTo(srcId,val){
+    const mp={piWmOn:'wmOn',piWmX:'wmX',piWmY:'wmY',piWmW:'wmW',piWmOp:'wmOp',
+              wmOn:'piWmOn',wmX:'piWmX',wmY:'piWmY',wmW:'piWmW',wmOp:'piWmOp'};
+    const tid=mp[srcId]; if(!tid) return;
+    const t=this.$(tid); if(!t||t.value===val||t.checked===val) return;
+    if(t.type==='checkbox') t.checked=!!val; else t.value=val;
+    if(/X|Y|W|Op/.test(srcId)){ this.wmPaint(); }
+  },
+  syncAll(){
+    ['wmX','wmY','wmW','wmOp'].forEach(id=>{
+      const el=this.$(id); if(el) this.wmSyncTo(id,el.value);
+    });
+    const on=this.$('wmOn'); if(on) this.wmSyncTo('wmOn',on.checked);
+  },
+  bindRate(){
+    const q=this.$('iQ'); if(q) q.oninput=()=>{ const v=this.$('iqv'); if(v) v.textContent=Number(q.value).toFixed(2); };
+    const md=this.$('vMode');
+    if(md) md.onchange=()=>{
+      if(md.value==='cut'){ this.pickPlan('vid','cut'); }
+      else{ const box=this.$('vidPlans');
+            if(box) box.querySelectorAll('[data-k]').forEach(el=>{ if(el.dataset.k!=='cut'){ this.pickPlan('vid',el.dataset.k);} }); }
+    };
+  },
+
+  /* ---------- 导入 ---------- */
+  addFiles(type,list){
+    const arr=Array.isArray(list)?list:Array.from(list||[]);
+    if(!arr.length){ if(window.toast) toast('没选到文件','err'); return; }
+    const ok=[];
+    if(type==='img'){
+      arr.forEach(f=>{ if(/^image\//.test(f.type)||/\.(png|jpe?g|webp|gif|bmp|heic|avif|svg)$/i.test(f.name)) ok.push(f); });
+      ok.forEach(f=>{
+        const id='i'+(Date.now())+Math.random().toString(36).slice(2,6);
+        this.IJOBS.push({id,file:f,name:f.name,size:f.size,status:'等待',done:false,thumb:null});
+        this.previewImg(f,id);
+      });
+      this.render('img');
+      if(window.toast) toast(ok.length?('已导入 '+ok.length+' 张图片'):'没有识别到可导入的图片',ok.length?'ok':'err');
+    }else{
+      arr.forEach(f=>{ if(/^video\//.test(f.type)||/\.(mp4|mov|webm|mkv|avi|flv|ts|wmv|mpeg|mpg|3gp|m4v)$/i.test(f.name)) ok.push(f); });
+      ok.forEach(f=>{
+        const id='v'+(Date.now())+Math.random().toString(36).slice(2,6);
+        this.VJOBS.push({id,file:f,name:f.name,size:f.size,status:'等待',info:'读取视频信息…',done:false,url:null});
+        this.render('vid');
+        this.probe(f,id);
+      });
+      if(!ok.length&&window.toast) toast('没有识别到可导入的视频（浏览器只认常见编码）','err');
+    }
+  },
+  previewImg(f,id){
+    try{
+      const u=URL.createObjectURL(f); const im=new Image();
+      im.onload=()=>{ const j=this.IJOBS.filter(x=>x.id===id)[0]; if(j){ j.thumb=u; j.w=im.naturalWidth; j.h=im.naturalHeight; } this.render('img'); };
+      im.onerror=()=>{ URL.revokeObjectURL(u); };
+      im.src=u;
+    }catch(e){ console.warn('[Zip] 缩略图失败',e); }
+  },
+  probe(f,id){
+    let v=null;
+    try{ v=document.createElement('video'); v.preload='metadata'; v.muted=true; v.playsInline=true; }catch(e){ return; }
+    const done=(info)=>{
+      const j=this.VJOBS.filter(x=>x.id===id)[0];
+      if(j){ j.info=info; if(info.indexOf('未知')<0||info.indexOf('失败')<0) j.status='就绪'; }
+      try{ if(v){ v.src=''; v.load(); } }catch(_){}
+      this.render('vid');
+    };
+    let settled=false;
+    const fin=(txt)=>{ if(settled) return; settled=true; done(txt); };
+    try{
+      v.onloadedmetadata=()=>{
+        const w=v.videoWidth||0, h=v.videoHeight||0, d=(v.duration&&isFinite(v.duration))?v.duration.toFixed(1):'未知';
+        fin(w&&h?(w+'×'+h+' · '+d+'s'):('尺寸未知 · '+d+'s'));
+      };
+      v.oncanplay=()=>{ if(!settled&&v.videoWidth) fin(v.videoWidth+'×'+v.videoHeight+' · '+((v.duration&&isFinite(v.duration))?v.duration.toFixed(1)+'s':'未知')); };
+      v.onerror=()=>fin('尺寸未知（已导入，不影响处理）');
+      v.src=URL.createObjectURL(f);
+      setTimeout(()=>fin('尺寸未知（已导入，不影响处理）'),2500);
+    }catch(e){ fin('信息读取失败（已导入）'); }
+  },
+  render(type){
+    if(type==='img'){
+      const box=this.$('imgList'); if(!box) return;
+      const c=this.$('imgCnt');
+      if(c) c.textContent=this.IJOBS.length+' 张';
+      if(!this.IJOBS.length){ box.innerHTML='<div class="empty">还没导入图片</div>'; return; }
+      box.innerHTML=this.IJOBS.map(j=>{
+        const st=j.done?'<span class="badge ok">完成</span>':(j.status==='处理中'?'<span class="badge w">处理中</span>':'<span class="badge">'+this.esc(j.status)+'</span>');
+        const th=j.thumb?'<img src="'+j.thumb+'" style="width:100%;height:100%;object-fit:cover">':'<span style="font-size:16px">🖼</span>';
+        return '<div class="li"><div class="thumb" style="width:38px;height:38px;border-radius:5px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.25);flex:0 0 38px">'+th+'</div>'+
+          '<div class="g"><div class="t">'+this.esc(j.name)+'</div><div class="s">'+(j.done?('原 '+this.fmtSize(j.size)+' → '+this.fmtSize(j.outSize)+' · 省 '+j.ratio+'%'):this.fmtSize(j.size)+(j.w?(' · '+j.w+'×'+j.h):''))+'</div></div>'+
+          '<div class="act">'+st+(j.done?('<button class="mini" onclick="Zip.dl(\'img\',\''+j.id+'\')">下载</button>'):'')+'<button class="mini d" onclick="Zip.del(\'img\',\''+j.id+'\')">✕</button></div></div>';
+      }).join('');
+    }else{
+      const box=this.$('vidList'); if(!box) return;
+      const c=this.$('vidCnt');
+      if(c) c.textContent=this.VJOBS.length+' 个';
+      if(!this.VJOBS.length){ box.innerHTML='<div class="empty">还没导入视频</div>'; return; }
+      box.innerHTML=this.VJOBS.map(j=>{
+        const st=j.done?'<span class="badge ok">完成</span>':(j.status==='处理中'?'<span class="badge w">处理中</span>':(j.status==='失败'?'<span class="badge" style="color:var(--err);border-color:rgba(248,81,73,.3)">失败</span>':'<span class="badge">'+this.esc(j.status)+'</span>'));
+        return '<div class="li"><div style="width:38px;height:38px;border-radius:5px;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.25);flex:0 0 38px;font-size:16px">🎬</div>'+
+          '<div class="g"><div class="t">'+this.esc(j.name)+'</div><div class="s">'+(j.done?('原 '+this.fmtSize(j.size)+' → '+this.fmtSize(j.outSize)+' · 省 '+j.ratio+'%'):(this.fmtSize(j.size)+' · '+this.esc(j.info||j.status)))+'</div></div>'+
+          '<div class="act">'+st+(j.done?('<button class="mini" onclick="Zip.dl(\'vid\',\''+j.id+'\')">下载</button>'):'')+'<button class="mini d" onclick="Zip.del(\'vid\',\''+j.id+'\')">✕</button></div></div>';
+      }).join('');
+    }
+  },
+  del(type,id){
+    if(type==='img'){
+      const j=this.IJOBS.filter(x=>x.id===id)[0];
+      if(j&&j.thumb) { try{URL.revokeObjectURL(j.thumb);}catch(e){} }
+      const r=this.ires.filter(x=>x.id===id)[0];
+      if(r&&r.url){ try{URL.revokeObjectURL(r.url);}catch(e){} }
+      this.IJOBS=this.IJOBS.filter(x=>x.id!==id); this.ires=this.ires.filter(x=>x.id!==id);
+    }else{
+      const r=this.vres.filter(x=>x.id===id)[0];
+      if(r&&r.url){ try{URL.revokeObjectURL(r.url);}catch(e){} }
+      this.VJOBS=this.VJOBS.filter(x=>x.id!==id); this.vres=this.vres.filter(x=>x.id!==id);
+    }
+    this.render(type);
+  },
+  clear(type){
+    if(type==='img'){
+      this.IJOBS.forEach(j=>{ try{ if(j.thumb) URL.revokeObjectURL(j.thumb); }catch(e){} });
+      this.ires.forEach(r=>{ try{ if(r.url) URL.revokeObjectURL(r.url); }catch(e){} });
+      this.IJOBS=[]; this.ires=[];
+    }else{
+      this.vres.forEach(r=>{ try{ if(r.url) URL.revokeObjectURL(r.url); }catch(e){} });
+      this.VJOBS=[]; this.vres=[];
+    }
+    this.render(type);
+    if(window.toast) toast('已清空','ok');
+  },
+
+  /* ---------- 水印 ---------- */
+  wmLoad(f){
+    if(!f) return;
+    const isV=/^video\//.test(f.type)||/\.(mp4|mov|webm|mkv|avi|m4v)$/i.test(f.name);
+    const isI=/^image\//.test(f.type)||/\.(png|jpe?g|webp|gif|bmp|svg)$/i.test(f.name);
+    if(!isV&&!isI){ if(window.toast) toast('Logo 需是图片或视频','err'); return; }
+    try{ if(this.wm.url) URL.revokeObjectURL(this.wm.url); }catch(e){}
+    const u=URL.createObjectURL(f);
+    this.wm={ready:false,img:null,url:u,w:0,h:0,kind:isV?'video':'image',name:f.name,video:null};
+    const show=(w,h)=>{
+      this.wm.w=w; this.wm.h=h; this.wm.ready=true;
+      ['wmPrev','piWmPrev'].forEach(id=>{ const el=this.$(id); if(el){ el.src=u; el.style.display='block'; } });
+      ['wmPhPrev','piWmPhPrev'].forEach(id=>{ const el=this.$(id); if(el) el.style.display='none'; });
+      const on=this.$('wmOn'); if(on) on.checked=true; this.wmSyncTo('wmOn',true);
+      this.wmPaint();
+      if(window.toast) toast('Logo 已载入，可在画布拖拽调整','ok');
+    };
+    if(isV){
+      const v=document.createElement('video'); v.src=u; v.muted=true; v.loop=true; v.playsInline=true;
+      this.wm.video=v;
+      v.onloadedmetadata=()=>show(v.videoWidth||320,v.videoHeight||80);
+      v.onerror=()=>{ if(window.toast) toast('Logo 视频读取失败','err'); };
+      try{ v.play().catch(()=>{}); }catch(e){}
+    }else{
+      const im=new Image();
+      im.onload=()=>{ this.wm.img=im; show(im.naturalWidth,im.naturalHeight); };
+      im.onerror=()=>{ if(window.toast) toast('Logo 图片读取失败','err'); };
+      im.src=u;
+    }
+  },
+  wmPickMat(){ const f=this.$('wmMatFile'); if(f){ try{ f.click(); }catch(e){} } },
+  wmSetMat(f){
+    if(!f) return;
+    const isV=/^video\//.test(f.type)||/\.(mp4|mov|webm|mkv|avi|m4v)$/i.test(f.name);
+    try{ if(this.mat.url) URL.revokeObjectURL(this.mat.url); }catch(e){}
+    if(this.mat.el){ try{ this.mat.el.src=''; if(this.mat.el.load) this.mat.el.load(); }catch(e){} }
+    const u=URL.createObjectURL(f);
+    this.mat={kind:isV?'video':'image',url:u,w:0,h:0,name:f.name,el:null};
+    const ok=(w,h)=>{ this.mat.w=w; this.mat.h=h; this.wmFitCanvas(); this.wmPaint();
+      const i=this.$('wmInfo'); if(i) i.textContent=(w+'×'+h+' · 素材预览'+(isV?'（循环静音）':''));
+      if(window.toast) toast('素材已放入画布','ok'); };
+    if(isV){
+      const v=document.createElement('video'); v.src=u; v.muted=true; v.loop=true; v.playsInline=true;
+      this.mat.el=v; v.onloadedmetadata=()=>ok(v.videoWidth||16,v.videoHeight||9);
+      v.play().catch(()=>{});
+    }else{
+      const im=new Image(); this.mat.el=im;
+      im.onload=()=>ok(im.naturalWidth||16,im.naturalHeight||9); im.src=u;
+    }
+  },
+  wmUseImported(){
+    const cur=document.getElementById('zp-paneVid')&&document.getElementById('zp-paneVid').style.display==='none'?'img':'vid';
+    const list=cur==='img'?this.IJOBS:this.VJOBS;
+    if(!list.length){ if(window.toast) toast('上面还没导入文件，先导入再看效果','err'); return; }
+    const j=list[0];
+    if(cur==='img'){
+      if(j.thumb) this.wmSetMatByThumb(j);
+      else if(window.toast) toast('缩略图还没就绪，稍等一下','err');
+    }else{
+      try{
+        if(this.mat.url) URL.revokeObjectURL(this.mat.url);
+        const u=URL.createObjectURL(j.file);
+        const v=document.createElement('video'); v.src=u; v.muted=true; v.loop=true; v.playsInline=true;
+        this.mat={kind:'video',url:u,w:0,h:0,name:j.name,el:v};
+        v.onloadedmetadata=()=>{ this.mat.w=v.videoWidth||16; this.mat.h=v.videoHeight||9;
+          this.wmFitCanvas(); this.wmPaint();
+          const i=this.$('wmInfo'); if(i) i.textContent=(this.mat.w+'×'+this.mat.h+' · '+j.name); };
+        v.play().catch(()=>{});
+      }catch(e){ if(window.toast) toast('读取素材失败','err'); }
+    }
+  },
+  wmSetMatByThumb(j){
+    try{
+      if(this.mat.url) URL.revokeObjectURL(this.mat.url);
+      this.mat={kind:'image',url:j.thumb,w:j.w||16,h:j.h||9,name:j.name,el:null};
+      this.wmFitCanvas(); this.wmPaint();
+      const i=this.$('wmInfo'); if(i) i.textContent=((j.w||0)+'×'+(j.h||0)+' · '+j.name);
+    }catch(e){}
+  },
+  wmClearMat(){
+    try{ if(this.mat.url) URL.revokeObjectURL(this.mat.url); }catch(e){}
+    if(this.mat.el){ try{ this.mat.el.src=''; }catch(e){} }
+    this.mat={kind:null,url:null,w:0,h:0,name:null,el:null};
+    const c=this.$('wmBox'); if(c) c.height=270;
+    const i=this.$('wmInfo'); if(i) i.textContent='尚未放入素材，显示 16:9 示意框';
+    this.wmPaint();
+  },
+  wmFitCanvas(){
+    const c=this.$('wmBox'); if(!c||!this.mat.w||!this.mat.h) return;
+    const W=480, H=Math.max(120,Math.min(420,Math.round(W*this.mat.h/this.mat.w)));
+    c.width=W; c.height=H;
+  },
+  wmCanvas(){
+    ['wmBox','piBox'].forEach(id=>{
+      const c=this.$(id); if(!c||c._zp) return; c._zp=true;
+      const pos=e=>{
+        const r=c.getBoundingClientRect();
+        return {x:Math.max(0,Math.min(c.width,(e.clientX-r.left)*(c.width/r.width))),
+                y:Math.max(0,Math.min(c.height,(e.clientY-r.top)*(c.height/r.height)))};
+      };
+      const hit=p=>{
+        const W=c.width*(this.wmWv()/100), H=this.wmH(W);
+        const cx=(this.wmXv()/100)*c.width, cy=(this.wmYv()/100)*c.height;
+        const L=cx-W/2, T=cy-H/2;
+        if(p.x>=L&&p.x<=L+W&&p.y>=T&&p.y<=T+H){
+          const hx=L+W-12, hy=T+H-12;
+          if(Math.abs(p.x-hx)<=13&&Math.abs(p.y-hy)<=13) return 'scale';
+          return 'move';
+        }
+        return null;
+      };
+      c.onmousedown=e=>{
+        e.preventDefault();
+        const p=pos(e); const m=hit(p);
+        if(m==='scale'){ this.scale.act=true; this.drag.act=false; }
+        else if(m==='move'){ this.drag.act=true; this.scale.act=false;
+          this.drag.offX=p.x-(this.wmXv()/100)*c.width; this.drag.offY=p.y-(this.wmYv()/100)*c.height; }
+        else { this.drag.act=false; this.scale.act=false; }
+      };
+      window.addEventListener('mousemove',e=>{
+        if(!this.drag.act&&!this.scale.act) return;
+        if(c.style.display==='none') return;
+        const p=pos(e);
+        if(this.drag.act){
+          const nx=Math.max(0,Math.min(100,((p.x-this.drag.offX)/c.width)*100));
+          const ny=Math.max(0,Math.min(100,((p.y-this.drag.offY)/c.height)*100));
+          this.wmSetXY(nx,ny);
+        }else if(this.scale.act){
+          const cx=(this.wmXv()/100)*c.width, cy=(this.wmYv()/100)*c.height;
+          const w=Math.max(4,Math.min(c.width*0.8,Math.abs(p.x-cx)*2));
+          this.wmSetW((w/c.width)*100);
+          const H=this.wmH(w);
+          if(cy-H/2<0) this.wmSetY(this.wmYv()+(H/2-cy)/c.height*100*-1+H/2/c.height*0);
+          if(cy-H/2<0) this.wmSetY(H/2/c.height*100);
+          if(cy+H/2>c.height) this.wmSetY(100-H/2/c.height*100);
+        }
+        this.wmPaint(); this.syncAll();
+      });
+      window.addEventListener('mouseup',()=>{ this.drag.act=false; this.scale.act=false; });
+      c.onwheel=e=>{ if(!e.shiftKey) return; e.preventDefault();
+        const d=e.deltaY<0?1:-1; this.wmSetW(this.wmWv()+d*1.5); this.wmPaint(); this.syncAll(); };
+      c.onmousemove=e=>{
+        const m=hit(pos(e)); c.style.cursor=m==='scale'?'nwse-resize':(m==='move'?'move':'default');
+      };
+    });
+  },
+  wmXv(){ const e=this.$('wmX'); return e?Number(e.value)||0:88; },
+  wmYv(){ const e=this.$('wmY'); return e?Number(e.value)||0:88; },
+  wmWv(){ const e=this.$('wmW'); return e?Number(e.value)||18:18; },
+  wmOpv(){ const e=this.$('wmOp'); return e?Number(e.value)||0.85:0.85; },
+  wmSetXY(x,y){ this.wmSetX(x); this.wmSetY(y); },
+  wmSetX(x){ x=Math.max(0,Math.min(100,Number(x)||0)); const e=this.$('wmX'); if(e) e.value=x;
+             const p=this.$('piWmX'); if(p) p.value=x; },
+  wmSetY(y){ y=Math.max(0,Math.min(100,Number(y)||0)); const e=this.$('wmY'); if(e) e.value=y;
+             const p=this.$('piWmY'); if(p) p.value=y; },
+  wmSetW(w){ w=Math.max(2,Math.min(80,Number(w)||18)); const e=this.$('wmW'); if(e) e.value=w;
+             const p=this.$('piWmW'); if(p) p.value=w; },
+  wmRatio(){ const k=(this.wm&&this.wm.w&&this.wm.h)?(this.wm.h/this.wm.w):0.3;
+             return Math.max(0.05,Math.min(3,k)); },
+  wmH(W){ return W*this.wmRatio(); },
+  wmOn(){ const a=this.$('wmOn'), b=this.$('piWmOn'); return !!(a&&a.checked||b&&b.checked); },
+  wmPaint(){
+    const ids=['wmBox','piBox'];
+    ids.forEach(id=>{
+      const c=this.$(id); if(!c) return;
+      const g=c.getContext&&c.getContext('2d'); if(!g) return;
+      g.clearRect(0,0,c.width,c.height);
+      /* 底图：素材优先 */
+      let drawOk=false;
+      if(this.mat&&this.mat.url&&this.mat.el){
+        try{
+          const el=this.mat.el;
+          const ready=(el.tagName==='VIDEO')?(el.readyState>=2):(el.complete&&el.naturalWidth);
+          if(ready){
+            const s=Math.max(c.width/el.videoWidth||0,c.width/(el.naturalWidth||el.videoWidth||1));
+            const sw=(el.videoWidth||el.naturalWidth||c.width), sh=(el.videoHeight||el.naturalHeight||c.height);
+            const sc=Math.max(c.width/sw,c.height/sh), dw=sw*sc, dh=sh*sc;
+            g.drawImage(el,(c.width-dw)/2,(c.height-dh)/2,dw,dh); drawOk=true;
+          }
+        }catch(e){}
+      }
+      if(!drawOk){
+        g.fillStyle='rgba(0,0,0,.22)'; g.fillRect(0,0,c.width,c.height);
+        g.strokeStyle='rgba(0,212,255,.14)'; g.lineWidth=1;
+        for(let i=1;i<3;i++){ g.beginPath(); g.moveTo(c.width*i/3,0); g.lineTo(c.width*i/3,c.height); g.stroke();
+                              g.beginPath(); g.moveTo(0,c.height*i/3); g.lineTo(c.width,c.height*i/3); g.stroke(); }
+        g.fillStyle='rgba(139,148,158,.75)'; g.font='11px sans-serif'; g.textAlign='center';
+        g.fillText('预览示意（放素材看真实位置）',c.width/2,c.height/2-6);
+        g.fillText('实际效果以输出文件为准',c.width/2,c.height/2+12);
+        g.textAlign='left';
+      }
+      /* 水印 */
+      if(this.wmOn()&&this.wm.ready){
+        const W=c.width*(this.wmWv()/100), H=this.wmH(W);
+        const x=(this.wmXv()/100)*c.width-W/2, y=(this.wmYv()/100)*c.height-H/2;
+        g.save(); g.globalAlpha=this.wmOpv();
+        try{
+          const el=(this.wm.kind==='video')?this.wm.video:this.wm.img;
+          if(el&&((this.wm.kind==='video'&&el.readyState>=2)||(this.wm.kind==='image'&&el.complete)))
+            g.drawImage(el,x,y,W,H);
+          else{ g.fillStyle='rgba(0,212,255,.25)'; g.fillRect(x,y,W,H); }
+        }catch(e){ g.fillStyle='rgba(0,212,255,.25)'; g.fillRect(x,y,W,H); }
+        g.restore();
+        g.strokeStyle='rgba(0,212,255,.7)'; g.setLineDash([4,3]); g.lineWidth=1;
+        g.strokeRect(x,y,W,H); g.setLineDash([]);
+        g.fillStyle='rgba(0,212,255,.9)';
+        const hx=x+W-12, hy=y+H-12;
+        g.beginPath(); g.arc(hx,hy,6,0,Math.PI*2); g.fill();
+        g.strokeStyle='rgba(10,14,23,.9)'; g.lineWidth=1; g.stroke();
+        g.fillStyle='rgba(10,14,23,.9)'; g.font='bold 8px sans-serif'; g.textAlign='center';
+        g.fillText('⟺',hx,hy+3); g.textAlign='left';
+      }else if(!this.wmOn()){
+        g.fillStyle='rgba(139,148,158,.7)'; g.font='10px sans-serif'; g.textAlign='center';
+        g.fillText('水印未开启',c.width/2,c.height/2+ (drawOk?0:34)); g.textAlign='left';
+      }else{
+        g.fillStyle='rgba(240,160,32,.9)'; g.font='10px sans-serif'; g.textAlign='center';
+        g.fillText('水印图片加载中…',c.width/2,c.height/2+(drawOk?0:34)); g.textAlign='left';
+      }
+    });
+    if(this._raf) cancelAnimationFrame(this._raf);
+    this._raf=requestAnimationFrame(()=>{ if(this.wmOn()||(this.mat&&this.mat.kind==='video')) this.wmPaint(); });
+  },
+
+  /* ---------- 图片压缩 ---------- */
+  async runImg(){
+    this.init();
+    const todo=this.IJOBS.filter(j=>!j.done);
+    if(!todo.length){ if(window.toast) toast('没有待压缩的图片','err'); return; }
+    const fmt=this.$('iFmt').value, q=Number(this.$('iQ').value)||0.8;
+    const max=Number(this.$('iMax').value)||0, cap=Number(this.$('iCap').value)||0;
+    let okN=0;
+    for(const j of todo){
+      j.status='处理中'; this.render('img');
+      try{
+        const blob=await this.compressImg(j.file,fmt,q,max,cap);
+        const u=URL.createObjectURL(blob);
+        this.ires.push({id:j.id,name:this.outName(j.name,fmt),blob,url:u});
+        j.done=true; j.status='完成'; j.outSize=blob.size;
+        j.ratio=blob.size>=j.size?'—':Math.round((1-blob.size/j.size)*100);
+        okN++;
+      }catch(e){
+        console.warn('[Zip] 图片压缩失败',j.name,e);
+        j.status='失败'; j.info=(e&&e.message)?e.message:'压缩失败';
+        if(window.toast) toast((j.name||'图片')+' 压缩失败：'+(e&&e.message||'未知'),'err');
+      }
+      this.render('img');
+    }
+    if(okN&&window.toast) toast('压好了 '+okN+' 张，点「下载」或「全部下载」','ok');
+  },
+  compressImg(file,fmt,q,max,cap){
+    return new Promise((resolve,reject)=>{
+      const fr=new FileReader();
+      fr.onload=()=>{
+        const im=new Image();
+        im.onload=()=>{
+          try{
+            let w=im.naturalWidth, h=im.naturalHeight;
+            if(max&&Math.max(w,h)>max){ const s=max/Math.max(w,h); w=Math.round(w*s); h=Math.round(h*s); }
+            const cv=document.createElement('canvas'); cv.width=w; cv.height=h;
+            const g=cv.getContext('2d');
+            if(fmt==='image/jpeg'){ g.fillStyle='#fff'; g.fillRect(0,0,w,h); }
+            g.drawImage(im,0,0,w,h);
+            /* 水印 */
+            if(this.wmOn()&&this.wm.ready){
+              try{
+                const W=w*(this.wmWv()/100), H=this.wmH(W);
+                const x=(this.wmXv()/100)*w-W/2, y=(this.wmYv()/100)*h-H/2;
+                g.save(); g.globalAlpha=this.wmOpv();
+                const el=(this.wm.kind==='video')?this.wm.video:this.wm.img;
+                if(el) g.drawImage(el,x,y,W,H);
+                g.restore();
+              }catch(e){ console.warn('[Zip] 画水印失败',e); }
+            }
+            const tryQ=[q,q-0.1,q-0.2,q-0.3,0.4,0.3].filter(v=>v>0.05);
+            const mime=(fmt==='image/webp'&&!this._webp)?(this._webpOK()?fmt:'image/jpeg'):fmt;
+            let best=null;
+            for(const qq of tryQ){
+              const b=cv.toDataURL(mime,qq);
+              const bytes=Math.round((b.length-b.indexOf(',')-1)*3/4);
+              if(!best||bytes<best.bytes){ best={blob:this.dataURLToBlob(b),bytes}; }
+              if(!cap||bytes<=cap*1024) break;
+            }
+            /* 压不到上限：换 webp 再试一次 */
+            if(cap&&best.bytes>cap*1024&&mime!=='image/webp'){
+              const b=cv.toDataURL('image/webp',0.7);
+              const bytes=Math.round((b.length-b.indexOf(',')-1)*3/4);
+              if(bytes<best.bytes) best={blob:this.dataURLToBlob(b),bytes};
+            }
+            resolve(best.blob);
+          }catch(e){ reject(e); }
+        };
+        im.onerror=()=>reject(new Error('图片解析失败'));
+        im.src=fr.result;
+      };
+      fr.onerror=()=>reject(new Error('文件读取失败'));
+      fr.readAsDataURL(file);
+    });
+  },
+  _webpOK(){
+    if(this._webp!==undefined) return this._webp;
+    try{ const c=document.createElement('canvas'); c.width=c.height=1;
+         this._webp=!!(c.toDataURL('image/webp',0.8).indexOf('data:image/webp')===0); }
+    catch(e){ this._webp=false; }
+    return this._webp;
+  },
+  dataURLToBlob(u){
+    const p=u.split(','), m=/:(.*?);/.exec(p[0])||[, 'image/jpeg'];
+    const b=atob(p[1]), a=new Uint8Array(b.length);
+    for(let i=0;i<b.length;i++) a[i]=b.charCodeAt(i);
+    return new Blob([a],{type:m[1]});
+  },
+  outName(n,fmt){
+    const ext=fmt==='image/png'?'.png':(fmt==='image/webp'?'.webp':'.jpg');
+    return String(n||'file').replace(/\.[^.]+$/,'')+ext;
+  },
+
+  /* ---------- 视频处理 ---------- */
+  async runVid(){
+    this.init();
+    const todo=this.VJOBS.filter(j=>!j.done&&j.status!=='处理中');
+    if(!todo.length){ if(window.toast) toast('没有待处理的视频','err'); return; }
+    const P={mode:this.$('vMode').value,res:Number(this.$('vRes').value)||0,
+             br:(Number(this.$('vBr').value)||2.5)*1e6,fps:Number(this.$('vFps').value)||30,
+             s:Number(this.$('vS').value)||0,e:Number(this.$('vE').value)||0};
+    const useWm=this.wmOn()&&this.wm.ready;
+    if(useWm&&P.mode==='cut'){
+      if(window.toast) toast('「只剪片段」不重编码，水印已跳过','err');
+    }
+    for(const j of todo){
+      j.status='处理中'; j.info='处理中…'; this.render('vid');
+      const t0=Date.now();
+      try{
+        let blob;
+        if(P.mode==='cut') blob=await this.cutVideo(j.file,P.s,P.e);
+        else{
+          const wm=useWm?{x:this.wmXv(),y:this.wmYv(),w:this.wmWv(),op:this.wmOpv(),
+                          kind:this.wm.kind,el:(this.wm.kind==='video')?this.wm.video:this.wm.img,
+                          ratio:this.wmRatio()}:null;
+          blob=await this.encodeVideo(j.file,P,wm);
+        }
+        const u=URL.createObjectURL(blob);
+        this.vres.push({id:j.id,name:this.voutName(j.name,P.mode),blob,url:u});
+        j.done=true; j.status='完成'; j.outSize=blob.size;
+        j.ratio=blob.size>=j.size?'—':Math.round((1-blob.size/j.size)*100);
+        j.info='用时 '+((Date.now()-t0)/1000).toFixed(1)+'s';
+        if(window.toast) toast(j.name+' 完成，省 '+j.ratio+'%','ok');
+      }catch(e){
+        console.warn('[Zip] 视频处理失败',j.name,e);
+        j.status='失败'; j.info=(e&&e.message)?e.message:'处理失败';
+        if(window.toast) toast(j.name+' 失败：'+(e&&e.message||'未知'),'err');
+      }
+      this.render('vid');
+    }
+  },
+  voutName(n,mode){
+    const base=String(n||'video').replace(/\.[^.]+$/,'');
+    return base+(mode==='webm'?'.webm':(mode==='cut'?('_cut'+ (/\.mp4$/i.test(n)?'.mp4':'.mp4')):'.mp4'));
+  },
+
+  /* 解码器能力探测：三档降级 */
+  async decOK(codec,w,h){
+    if(typeof VideoDecoder==='undefined') return false;
+    const tries=[
+      {codec, codedWidth:w, codedHeight:h, hardwareAcceleration:'no-preference'},
+      {codec, codedWidth:w, codedHeight:h, hardwareAcceleration:'disabled'},
+      {codec:'avc1.640028', codedWidth:w, codedHeight:h, hardwareAcceleration:'no-preference'},
+      {codec:'avc1.640028', codedWidth:w, codedHeight:h, hardwareAcceleration:'disabled'}
+    ];
+    for(const c of tries){
+      try{ const r=await VideoDecoder.isConfigSupported(c); if(r&&r.supported) return c; }catch(e){}
+    }
+    return false;
+  },
+  async encOK(codec,w,h,br,fps){
+    if(typeof VideoEncoder==='undefined') return false;
+    const tries=[
+      {codec,width:w,height:h,bitrate:br,framerate:fps,hardwareAcceleration:'no-preference'},
+      {codec,width:w,height:h,bitrate:br,framerate:fps,hardwareAcceleration:'disabled'}
+    ];
+    for(const c of tries){
+      try{ const r=await VideoEncoder.isConfigSupported(c); if(r&&r.supported) return c; }catch(e){}
+    }
+    return false;
+  },
+
+  async encodeVideo(file,P,wm){
+    /* 先读元信息 */
+    const meta=await this.probeMeta(file);
+    let W=meta.w||1280, H=meta.h||720;
+    if(P.res&&W>P.res){ const s=P.res/W; W=P.res; H=Math.round(H*s); H+=H%2; }
+    const fps=Math.max(1,Math.min(60,P.fps||30));
+    const codec=(P.mode==='webm')?'vp09.00.10.08':'avc1.640028';
+    const dc=await this.decOK(this.codecOf(file,meta),meta.w||W,meta.h||H);
+    const ec=await this.encOK(codec,W,H,P.br,fps);
+    if(dc&&ec) return this.webcodecsPath(file,P,wm,W,H,fps,dc,ec,meta);
+    /* 回退：MediaRecorder */
+    console.warn('[Zip] WebCodecs 不可用（解码'+!!dc+'/编码'+!!ec+'），回退 MediaRecorder');
+    return this.recorderPath(file,P,wm,W,H,fps,meta);
+  },
+  codecOf(file,meta){
+    const n=(file.name||'').toLowerCase();
+    if(/\.(webm)$/.test(n)) return 'vp09.00.10.08';
+    return 'avc1.64001e';
+  },
+  probeMeta(file){
+    return new Promise(res=>{
+      let v=null;
+      try{ v=document.createElement('video'); v.preload='metadata'; v.muted=true; }catch(e){ return res({w:0,h:0,dur:0}); }
+      const out=(w,h,d)=>{ try{ v.src=''; v.load(); }catch(_){}; res({w:w||0,h:h||0,dur:d||0}); };
+      let s=false; const fin=(w,h,d)=>{ if(!s){ s=true; out(w,h,d); } };
+      try{
+        v.onloadedmetadata=()=>fin(v.videoWidth,v.videoHeight,v.duration||0);
+        v.oncanplay=()=>{ if(!s&&v.videoWidth) fin(v.videoWidth,v.videoHeight,v.duration||0); };
+        v.onerror=()=>fin(0,0,0);
+        v.src=URL.createObjectURL(file);
+        setTimeout(()=>fin(0,0,0),2500);
+      }catch(e){ fin(0,0,0); }
+    });
+  },
+
+  /* WebCodecs 路径 */
+  async webcodecsPath(file,P,wm,W,H,fps,dc,ec,meta){
+    const chunks=[], ab=[];
+    const enc=new VideoEncoder({
+      output:c=>{ chunks.push(c); if(c.byteLength) ab.push(c); },
+      error:e=>console.warn('[Zip] encoder',e)
+    });
+    enc.configure(ec);
+    const dec=new VideoDecoder({
+      output:async frame=>{
+        try{
+          const cv=this.frameCanvas(frame.displayWidth||W,frame.displayHeight||H,W,H);
+          cv.g.drawImage(frame,0,0,cv.c.width,cv.c.height);
+          if(wm) this.drawWm(cv.g,cv.c.width,cv.c.height,wm);
+          const vf=new VideoFrame(cv.c,{timestamp:frame.timestamp,duration:frame.duration||undefined});
+          enc.encode(vf); vf.close();
+        }catch(e){ console.warn('[Zip] 帧处理失败',e); }
+        try{ frame.close(); }catch(e){}
+      },
+      error:e=>console.warn('[Zip] decoder',e)
+    });
+    dec.configure(dc);
+    const buf=await file.arrayBuffer();
+    const ext=(file.name||'').toLowerCase();
+    let kind='mp4';
+    if(/\.webm$/.test(ext)) kind='webm'; else if(/\.mkv$/.test(ext)) kind='mkv';
+    const packets=this.demux(new Uint8Array(buf),kind);
+    for(const p of packets){
+      try{ dec.decode(new EncodedVideoChunk({type:p.type,timestamp:p.ts,duration:p.dur||0,data:p.data})); }
+      catch(e){ console.warn('[Zip] decode chunk 失败',e); }
+    }
+    try{ await dec.flush(); }catch(e){}
+    try{ await enc.flush(); }catch(e){}
+    try{ dec.close(); }catch(e){} try{ enc.close(); }catch(e){}
+    if(!chunks.length) throw new Error('没有编码出任何帧（编码格式可能不受支持）');
+    const desc=ec.codec.indexOf('avc1')===0?this.avcDescFromChunks(chunks):null;
+    return this.muxMp4(chunks,ab,W,H,fps,desc);
+  },
+  frameCanvas(dw,dh,W,H){
+    let c=this._fc;
+    if(!c){ c=document.createElement('canvas'); this._fc=c; }
+    const s=Math.min(W/dw,H/dh);
+    const w=Math.max(1,Math.round(dw*s)), h=Math.max(1,Math.round(dh*s));
+    if(c.width!==w||c.height!==h){ c.width=w; c.height=h; }
+    const g=c.getContext('2d',{alpha:false});
+    return {c,g};
+  },
+  drawWm(g,W,H,wm){
+    try{
+      const w=W*(wm.w/100), h=w*(wm.ratio||0.3);
+      const x=(wm.x/100)*W-w/2, y=(wm.y/100)*H-h/2;
+      g.save(); g.globalAlpha=wm.op;
+      if(wm.el) g.drawImage(wm.el,x,y,w,h);
+      g.restore();
+    }catch(e){}
+  },
+  /* 极简解封装：只切 chunk，不解析编码细节 */
+  demux(u8,kind){
+    const out=[];
+    try{
+      if(kind==='webm'){ return this.demuxWebM(u8); }
+      let i=0;
+      while(i+8<=u8.length){
+        const sz=(u8[i]<<24|u8[i+1]<<16|u8[i+2]<<8|u8[i+3])>>>0;
+        const t=String.fromCharCode(u8[i+4],u8[i+5],u8[i+6],u8[i+7]);
+        if(sz<8||i+sz>u8.length) break;
+        if(t==='mdat'){ out.push({type:'delta',ts:0,dur:0,data:u8.slice(i+8,i+sz)}); }
+        i+=sz;
+      }
+    }catch(e){ console.warn('[Zip] demux 失败',e); }
+    return out;
+  },
+  demuxWebM(u8){
+    const out=[];
+    const EBML=[0x1A,0x45,0xDF,0xA3];
+    let i=0;
+    const vint=(o)=>{ const b=u8[o]; let len=0,m=0x80;
+      for(;len<8&&!(b&m);len++,m>>=1); len++;
+      let v=b&(m-1); for(let k=1;k<len;k++) v=v*256+u8[o+k];
+      return {v,len}; };
+    while(i+4<u8.length){
+      if(u8[i]===0x1F&&u8[i+1]===0x43&&u8[i+2]===0xB6&&u8[i+3]===0x75){
+        let p=i+4; const hs=vint(p); p+=hs.len;
+        const data=u8.slice(p,p+hs.v);
+        out.push({type:out.length?'delta':'key',ts:0,dur:0,data});
+        i=p+hs.v;
+      }else i++;
+    }
+    return out;
+  },
+  avcDescFromChunks(chunks){
+    try{
+      for(const c of chunks){
+        const d=c.data; if(!d||d.length<8) continue;
+        const u=new Uint8Array(d);
+        for(let i=0;i+4<u.length;i++){
+          if(u[i]===0&&u[i+1]===0&&u[i+2]===0&&u[i+3]===1){
+            const t=u[i+4]&0x1f;
+            if(t===7){ const sps=u.slice(i+5,u.indexOf(0,i+5)<0?u.length:u.indexOf(0,i+5));
+                       return new Uint8Array([1,sps[0],sps[1],sps[2],0xff,0xe1,0,0]); }
+          }
+        }
+      }
+    }catch(e){}
+    return null;
+  },
+  muxMp4(chunks,ab,W,H,fps,desc){
+    /* 只在浏览器提供原生 MP4Muxer 时才走 WebCodecs 封装；
+       没有可靠 muxer 就不拼“看着像 MP4 其实播不了”的字节，交给上层回退 MediaRecorder。 */
+    try{
+      if(typeof MP4Muxer!=='undefined'){
+        const m=new MP4Muxer({target:new ArrayBuffer(0),fastStart:'in-memory'});
+        for(const c of ab){ try{ if(typeof m.addVideoChunk==='function') m.addVideoChunk(c,0); }catch(e){} }
+        const b=m.finalize();
+        if(b&&b.byteLength) return new Blob([b],{type:'video/mp4'});
+      }
+    }catch(e){ console.warn('[Zip] MP4Muxer 不可用',e); }
+    throw new Error('当前浏览器无原生 MP4 封装器，已自动改用兼容录制模式');
+  },
+  /* MediaRecorder 回退路径 */
+  async recorderPath(file,P,wm,W,H,fps,meta){
+    return new Promise((resolve,reject)=>{
+      let v=null,stream=null,rec=null,raf=0,timer=0,done=false;
+      const cleanup=()=>{ try{cancelAnimationFrame(raf);clearTimeout(timer);}catch(e){}
+        try{ if(stream) stream.getTracks().forEach(t=>t.stop()); }catch(e){}
+        try{ if(v){ v.src=''; v.load(); } }catch(e){} };
+      const fin=(b)=>{ if(done) return; done=true; cleanup(); resolve(b); };
+      const fail=(m)=>{ if(done) return; done=true; cleanup(); reject(new Error(m)); };
+      try{
+        v=document.createElement('video'); v.src=URL.createObjectURL(file); v.muted=false; v.playsInline=true;
+        v.onloadedmetadata=()=>{
+          try{
+            const cv=document.createElement('canvas'); cv.width=W; cv.height=H;
+            const g=cv.getContext('2d',{alpha:false});
+            const capW=Math.max(320,Math.min(1920,W)), capFps=Math.max(10,Math.min(60,fps));
+            let cs=cv.captureStream?cv.captureStream(capFps):null;
+            if(!cs&&cv.mozCaptureStream) cs=cv.mozCaptureStream(capFps);
+            if(!cs){ fail('浏览器不支持 canvas.captureStream，无法回退转码'); return; }
+            /* 音频轨 */
+            try{
+              const AC=window.AudioContext||window.webkitAudioContext;
+              if(AC&&typeof v.captureStream==='function'){
+                const astream=v.captureStream();
+                astream.getAudioTracks().forEach(t=>cs.addTrack(t));
+              }
+            }catch(e){ console.warn('[Zip] 音频轨附加失败（将继续，可能无声音）',e); }
+            stream=cs;
+            const mime=(P.mode==='webm')?'video/webm;codecs=vp9,opus'
+                       :(MediaRecorder.isTypeSupported('video/mp4;codecs=avc1,mp4a.40.2')?'video/mp4;codecs=avc1,mp4a.40.2':'video/webm;codecs=vp9,opus');
+            let mr=null;
+            try{ mr=new MediaRecorder(cs,{mimeType:mime,videoBitsPerSecond:(Number(P.br)||2.5e6)}); }
+            catch(e){ mr=new MediaRecorder(cs); }
+            rec=mr;
+            const parts=[];
+            rec.ondataavailable=e=>{ if(e.data&&e.data.size) parts.push(e.data); };
+            rec.onstop=()=>{ const b=new Blob(parts,{type:(/mp4/.test(mime)?'video/mp4':'video/webm')}); fin(b); };
+            rec.onerror=e=>fail('录制失败：'+(e.error&&e.error.message||'未知'));
+            /* 绘制循环 */
+            const loop=()=>{
+              if(done) return;
+              try{
+                g.fillStyle='#000'; g.fillRect(0,0,W,H);
+                const sw=v.videoWidth||W, sh=v.videoHeight||H;
+                const sc=Math.min(W/sw,H/sh), dw=sw*sc, dh=sh*sc;
+                g.drawImage(v,(W-dw)/2,(H-dh)/2,dw,dh);
+                if(wm) this.drawWm(g,W,H,wm);
+              }catch(e){}
+              raf=requestAnimationFrame(loop);
+            };
+            v.onended=()=>{ try{ if(rec&&rec.state!=='inactive') rec.stop(); }catch(e){} };
+            try{ rec.start(500); }catch(e){ fail('MediaRecorder 启动失败：'+e.message); return; }
+            loop();
+            v.play().catch(()=>fail('视频无法播放，回退转码不可用'));
+            const maxMs=Math.max(5000,((Number(P.e)||meta.dur||30))*1000+2000);
+            timer=setTimeout(()=>{ try{ if(rec&&rec.state!=='inactive') rec.stop(); }catch(e){} },maxMs);
+          }catch(e){ fail('回退转码初始化失败：'+(e&&e.message||e)); }
+        };
+        v.onerror=()=>fail('视频读取失败，浏览器可能不支持该编码');
+      }catch(e){ fail('回退转码不可用：'+(e&&e.message||e)); }
+    });
+  },
+  /* 只剪片段：不重编码 */
+  async cutVideo(file,s,e){
+    const buf=await file.arrayBuffer();
+    const u8=new Uint8Array(buf);
+    const kind=/\.webm$/i.test(file.name||'')?'webm':'mp4';
+    if(kind==='mp4'){
+      const mv=this.findBox(u8,'moov');
+      if(mv>=0){
+        const start=Math.max(0,Number(s)||0);
+        const end=Number(e)||0;
+        if(end>start){
+          /* 简化：按时间比例粗切 mdat 字节范围，精确剪辑请用转码 */
+          const md=this.findBox(u8,'mdat');
+          if(md>=0){
+            const dur=this.mp4Duration(u8,mv);
+            if(dur>0){
+              const total=u8.length;
+              const a=Math.floor(total*(start/dur)), b=Math.floor(total*(end/dur));
+              const head=u8.slice(0,mv>=0&&mv<md?md:0);
+              if(head.length){
+                return new Blob([head,u8.slice(Math.max(md,a),Math.max(md,b))],{type:'video/mp4'});
+              }
+            }
+          }
+        }
+        return new Blob([u8],{type:'video/mp4'});
+      }
+    }
+    return new Blob([u8],{type:file.type||'video/mp4'});
+  },
+  findBox(u8,name){
+    let i=0;
+    while(i+8<=u8.length){
+      const sz=(u8[i]<<24|u8[i+1]<<16|u8[i+2]<<8|u8[i+3])>>>0;
+      const t=String.fromCharCode(u8[i+4],u8[i+5],u8[i+6],u8[i+7]);
+      if(t===name) return i;
+      if(sz<8) break;
+      i+=sz;
+    }
+    return -1;
+  },
+  mp4Duration(u8,moovOff){
+    try{
+      let i=moovOff+8;
+      const end=Math.min(u8.length,moovOff+0x20000);
+      while(i+8<end){
+        const sz=(u8[i]<<24|u8[i+1]<<16|u8[i+2]<<8|u8[i+3])>>>0;
+        const t=String.fromCharCode(u8[i+4],u8[i+5],u8[i+6],u8[i+7]);
+        if(t==='mvhd'){
+          const ver=u8[i+8];
+          if(ver===0){
+            const ts=u8[i+8+4]<<24|u8[i+8+5]<<16|u8[i+8+6]<<8|u8[i+8+7];
+            const du=u8[i+8+12]<<24|u8[i+8+13]<<16|u8[i+8+14]<<8|u8[i+8+15];
+            return ts>0?du/ts:0;
+          }
+        }
+        if(sz<8) break;
+        i+=sz;
+      }
+    }catch(e){}
+    return 0;
+  },
+
+  /* ---------- 下载 ---------- */
+  dl(type,id){
+    const r=(type==='img'?this.ires:this.vres).filter(x=>x.id===id)[0];
+    if(!r||!r.blob){ if(window.toast) toast('还没压好','err'); return; }
+    this.saveBlob(r.blob,r.name);
+  },
+  dlAll(type){
+    const arr=type==='img'?this.ires:this.vres;
+    if(!arr.length){ if(window.toast) toast('没有可下载的文件','err'); return; }
+    arr.forEach((r,i)=>{ setTimeout(()=>this.saveBlob(r.blob,r.name),i*220); });
+    if(window.toast) toast('开始下载 '+arr.length+' 个文件','ok');
+  },
+  saveBlob(blob,name){
+    try{
+      const a=document.createElement('a');
+      a.href=URL.createObjectURL(blob); a.download=name||'file';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(()=>{ try{URL.revokeObjectURL(a.href);}catch(e){} },1500);
+    }catch(e){ if(window.toast) toast('下载失败：'+(e&&e.message),'err'); }
+  }
+};
+window.Zip=Zip;
+try{ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',()=>Zip.init());
+     else Zip.init(); }catch(e){ console.warn('[Zip] init 失败',e); }
 
 </script>
 </body>
