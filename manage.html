@@ -167,6 +167,37 @@ textarea.inp{resize:vertical;min-height:60px;line-height:1.6}
 .li.on{background:rgba(0,212,255,.09);box-shadow:inset 2px 0 0 var(--cy)}
 .mlist{border:1px solid var(--line2);border-radius:6px;overflow:hidden}
 .mlist .pk,.mi .pk{display:flex;align-items:center;flex:0 0 auto;cursor:pointer;margin:0}
+/* ===== 照片管理：相册网格 + 详情抽屉 ===== */
+.ph-bar{display:flex;gap:8px;align-items:center;margin:8px 0}
+.ph-bar .inp{flex:1;min-width:120px}
+.ph-vw{display:flex;gap:4px;flex:0 0 auto}
+.ph-vw .btn.on{border-color:var(--cy);color:var(--cy)}
+.mgrid.ph-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:9px}
+.ph-card{position:relative;border:1px solid var(--line2);border-radius:7px;padding:6px;
+  background:rgba(0,0,0,.2);cursor:pointer;transition:border-color .15s,background .15s}
+.ph-card:hover{border-color:var(--cy);background:rgba(0,212,255,.06)}
+.ph-card.on{border-color:var(--cy);background:rgba(0,212,255,.1)}
+.ph-th{width:100%;aspect-ratio:1/1;border-radius:5px;overflow:hidden;margin-bottom:5px;
+  display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.3)}
+.ph-th img{width:100%;height:100%;object-fit:cover;display:block}
+.ph-th.no{background:rgba(0,0,0,.3)}
+.ph-th .fico,.phd-img .fico{font-size:11px;font-family:var(--mono);color:var(--tx3)}
+.ph-nm{font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:1px}
+.ph-sz{font-size:9px;color:var(--tx3);font-family:var(--mono);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ph-pk{position:absolute;top:11px;left:11px;z-index:2;background:rgba(0,0,0,.55);border-radius:3px;padding:1px}
+.ph-listview .li{cursor:pointer}
+#phDetail{display:none;margin-top:10px;border:1px solid var(--line2);border-radius:8px;
+  background:rgba(0,0,0,.28);overflow:hidden}
+#phDetail.on{display:block}
+.phd-hd{display:flex;align-items:center;gap:8px;padding:8px 10px;
+  border-bottom:1px solid var(--line2);background:rgba(0,212,255,.05)}
+.phd-hd b{font-size:12px}
+.phd-bd{padding:10px}
+.phd-img{width:100%;max-height:260px;border-radius:6px;overflow:hidden;margin-bottom:9px;
+  display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.3)}
+.phd-img img{max-width:100%;max-height:260px;object-fit:contain;display:block}
+.phd-img img.no{display:none}
 .mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(124px,1fr));gap:9px}
 .mi{position:relative;border:1px solid var(--line2);border-radius:7px;padding:6px;
   background:var(--card2);transition:.15s}
@@ -462,18 +493,71 @@ textarea.inp{resize:vertical;min-height:60px;line-height:1.6}
         <h3>照片管理</h3>
         <p class="hint">在线编辑 <b>photos.json</b>（相册页 gallery.html 的数据源）。图片文件请走「媒体库」上传到 <b>photos</b> 或 <b>assets/img</b>；这里只管图注与排序。支持从媒体库挑图、拖拽排序、批量粘贴。</p>
         <div class="card">
-          <div class="ct">📷 照片列表 <span class="tag" id="ph-cnt">0 张</span></div>
-          <div id="ph-list"><div class="empty">加载中…</div></div>
+          <div class="ct">📷 照片列表 <span class="tag" id="ph-cnt">0 张</span>
+            <span style="flex:1"></span>
+            <span class="tag">点卡片看详情</span>
+          </div>
+
+          <!-- 搜索 + 视图切换（原工具栏按钮全部保留在下方） -->
+          <div class="ph-bar">
+            <input class="inp" id="ph-q" placeholder="🔍 搜索路径 / 图注 / Alt…（Esc 清空）" autocomplete="off">
+            <div class="ph-vw">
+              <button class="btn gh on" id="vw-grid" title="相册网格" onclick="PG.setView('grid')">▦ 相册</button>
+              <button class="btn gh" id="vw-list" title="列表（旧版行内编辑）" onclick="PG.setView('list')">☰ 列表</button>
+            </div>
+          </div>
+
+          <div id="ph-grid"><div class="empty">加载中…</div></div>
+          <!-- 兼容：旧代码/其他模块若仍取 ph-list，指向同一容器 -->
+          <div id="ph-list" style="display:none"></div>
+
           <pre id="ph-diag" style="display:none;margin:8px 0;padding:10px;background:#0b1220;border:1px solid #1e3a5f;border-radius:6px;color:#7dd3fc;font:12px/1.6 Consolas,Menlo,monospace;white-space:pre-wrap;max-height:340px;overflow:auto"></pre>
-          <div class="row" style="margin-top:9px">
+
+          <!-- 原有工具栏：一个都没去掉 -->
+          <div class="row" style="margin-top:9px;flex-wrap:wrap;gap:6px">
             <button class="btn" onclick="Photo.add()">＋ 新增照片</button>
             <button class="btn" onclick="Photo.pick()" title="从媒体库已有的图片里挑">🖼 从媒体库选图</button>
             <button class="btn" onclick="Photo.bulk()" title="一次粘多行路径">📋 批量粘贴</button>
             <button class="btn" onclick="Photo.up(Photo._i)" title="上移选中项">↑ 上移</button>
             <button class="btn" onclick="Photo.dn(Photo._i)" title="下移选中项">↓ 下移</button>
-            <button class="btn pri" onclick="Photo.save()">💾 保存清单</button>
+            <button class="btn pri" id="ph-save" onclick="Photo.save()">💾 保存清单</button>
             <button class="btn gh" onclick="Photo.load()">↺ 重新拉取</button>
             <button class="btn gh" onclick="Photo.diag()">🔍 诊断</button>
+            <span style="flex:1"></span>
+            <button class="btn gh" onclick="PG.delSel()" title="删除已勾选的照片">🗑 删除勾选(<span id="ph-seln">0</span>)</button>
+          </div>
+        </div>
+
+        <!-- 照片详情抽屉：路径 / 图注 / Alt + 上移下移删除 -->
+        <div id="phDetail">
+          <div class="phd-hd">
+            <b>照片详情</b>
+            <span class="tag" id="pd-idx">—</span>
+            <span style="flex:1"></span>
+            <button class="btn gh" title="上一张" onclick="PG.nav(-1)" id="pd-prev">↑ 上一张</button>
+            <button class="btn gh" title="下一张" onclick="PG.nav(1)" id="pd-next">↓ 下一张</button>
+            <button class="btn gh" onclick="PG.close()" title="关闭">✕</button>
+          </div>
+          <div class="phd-bd">
+            <div class="phd-img" id="pd-img"><span class="fico">无图</span></div>
+            <div class="fld"><label>图片路径（相对站点根目录）</label>
+              <div style="display:flex;gap:6px">
+                <input class="inp" id="pd-s" placeholder="photos/2025-冬.jpg" style="flex:1">
+                <button class="btn gh" onclick="PG.copyPath()" title="复制路径">⧉</button>
+              </div>
+            </div>
+            <div class="fld"><label>图注（显示在照片下方）</label>
+              <input class="inp" id="pd-c" placeholder="踩上去会响"></div>
+            <div class="fld"><label>Alt（无障碍 / SEO，留空则用图注）</label>
+              <input class="inp" id="pd-a" placeholder="秋天的落叶"></div>
+            <input type="hidden" id="pd-i" value="-1">
+            <p class="hint">改完点「保存修改」；离开这张也会自动套用。图片文件请先走「媒体库」上传到 <b>photos</b> 或 <b>assets/img</b>。</p>
+            <div class="row" style="gap:6px;flex-wrap:wrap">
+              <button class="btn pri" onclick="PG.apply()">💾 保存修改</button>
+              <button class="btn" onclick="PG.up()">↑ 上移</button>
+              <button class="btn" onclick="PG.dn()">↓ 下移</button>
+              <button class="btn gh" onclick="PG.del()" style="color:var(--warn)">✕ 删除本张</button>
+            </div>
           </div>
         </div>
       </div>
@@ -1947,6 +2031,7 @@ const Photo={
   else b.innerHTML=this.arr.map((p,i)=>this.row(p,i)).join('');
   const c=$('ph-cnt')||$('photosCount'); if(c) c.textContent=this.arr.length+' 张';
   this.bindOps&&this.bindOps(b);
+  try{ if(window.PG) PG.render(); }catch(e){ console.warn('[Photo] PG.render',e); }
  },
 
   edit(i){
@@ -2093,6 +2178,13 @@ const Photo={
     $('mask').classList.add('on');
   },
 
+  _map:null,
+  map(){
+    if(this._map) return this._map;
+    const m={};
+    try{ (this.all||[]).forEach(f=>{ if(f&&f.path) m[f.path]=f; }); }catch(e){}
+    this._map=m; return m;
+  },
   diag(){
     const box=$('ph-diag');
     if(!box) return;
@@ -2149,7 +2241,8 @@ const Photo={
   touch(){ this.dirty=true; this.render(); },
   badge(){
     const b=$('ph-cnt');
-    if(b) b.textContent=(this.arr||[]).length+' 张'+(this.dirty?' · 未保存':'');
+    if(b) b.textContent=((this.q&&window.PG)?(PG.filtered().length+' / '):'')+(this.arr||[]).length+' 张'+(this.dirty?' · 未保存':'');
+    try{ const n=$('ph-seln'); if(n&&window.PG) n.textContent=PG.selArr().length; }catch(e){}
     const s=$('ph-save');
     if(s) s.style.opacity=this.dirty?'1':'.6';
   },
@@ -2170,6 +2263,199 @@ const Photo={
 };   /* ← Photo 对象收口 */
 
 window.Photo=Photo;
+
+/* ===== 相册网格视图（PG） ===== */
+/* ===== 照片管理：相册网格视图 + 详情抽屉 + 搜索（追加在 Photo 对象外） ===== */
+/* ===== 照片管理：相册网格视图 + 详情抽屉 + 搜索（追加在 Photo 对象外） ===== */
+/* ===== 照片管理：相册网格视图 + 详情抽屉 + 搜索（追加在 Photo 对象外） ===== */
+/* ===== 照片管理：相册网格视图 + 详情抽屉 + 搜索（追加在 Photo 对象外） ===== */
+const PG={
+  KEY:'admin_photos_view',
+  view:'grid', q:'', sel:new Set(),
+  init(){
+    try{
+      const s=JSON.parse(localStorage.getItem(this.KEY)||'{}');
+      if(s.view==='grid'||s.view==='list') this.view=s.view;
+    }catch(e){}
+    this.bindBar();
+  },
+  save(){ try{ localStorage.setItem(this.KEY,JSON.stringify({view:this.view})); }catch(e){} },
+  setView(v){ this.view=(v==='list'?'list':'grid'); this.save(); this.render(); },
+  setQ(v){ this.q=String(v||'').trim(); this.render(); },
+  clearQ(){ const i=$('ph-q'); if(i) i.value=''; this.q=''; this.render(); },
+  bindBar(){
+    const q=$('ph-q');
+    if(q&&!q._bd){
+      q._bd=1;
+      let t=null;
+      q.addEventListener('input',()=>{ clearTimeout(t); t=setTimeout(()=>PG.setQ(q.value),180); });
+      q.addEventListener('keydown',(e)=>{ if(e.key==='Escape') PG.clearQ(); });
+    }
+  },
+  /* 缩略图 URL：优先媒体库同名文件的 CDN 地址，否则原路径 */
+  url(src){
+    const s=String(src||'').trim();
+    if(!s) return '';
+    try{
+      if(window.Media&&Media.cdn){
+        const nm=s.split('/').pop()||'';
+        if(window.Media._map&&window.Media._map[s]&&window.Media._map[s].path) return Media.cdn(Media._map[s].path);
+        if(Media.files&&Media.files.length){
+          const hit=Media.files.filter(f=>f&&(f.path===s||f.name===nm))[0];
+          if(hit) return Media.cdn(hit.path);
+        }
+      }
+    }catch(e){}
+    return /^https?:\/\//i.test(s)?s:s;
+  },
+  match(p,q){
+    if(!q) return true;
+    const t=(String(p.src||'')+' '+String(p.cap||'')+' '+String(p.alt||'')).toLowerCase();
+    return q.toLowerCase().split(/\s+/).filter(Boolean).every(k=>t.indexOf(k)>=0);
+  },
+  idxOf(p){ return (Photo.arr||[]).indexOf(p); },
+  filtered(){
+    const a=Photo.arr||[];
+    if(!this.q) return a.map((p,i)=>({p,i}));
+    const out=[];
+    a.forEach((p,i)=>{ if(this.match(p,this.q)) out.push({p,i}); });
+    return out;
+  },
+  render(){
+    const b=$('ph-grid'); if(!b) return;
+    this.bindBar();
+    const rows=this.filtered(), total=(Photo.arr||[]).length;
+    const cnt=$('ph-cnt');
+    if(cnt) cnt.textContent = this.q ? (rows.length+' / '+total+' 张') : (total+' 张');
+    if(!total){
+      b.innerHTML='<div class="empty">还没有照片，点「＋ 新增照片」或「🖼 从媒体库选图」</div>';
+      return;
+    }
+    if(!rows.length){
+      b.innerHTML='<div class="empty">没有匹配「'+esc(this.q)+'」的照片<br><button class="btn gh" style="margin-top:8px" onclick="PG.clearQ()">清除搜索</button></div>';
+      return;
+    }
+    if(this.view==='list'){ b.className='ph-listview'; b.innerHTML=rows.map(r=>this.row(r.p,r.i)).join(''); }
+    else{
+      b.className='mgrid ph-grid';
+      b.innerHTML=rows.map(r=>this.card(r.p,r.i)).join('');
+    }
+  },
+  card(p,i){
+    const u=this.url(p.src);
+    const nm=(p.src||'').split('/').pop()||'（未填路径）';
+    const cap=String(p.cap||'').trim();
+    return '<div class="ph-card'+(this.sel.has(i)?' on':'')+'" data-i="'+i+'" onclick="PG.open('+i+')">'+
+      (u?'<div class="ph-th"><img src="'+esc(u)+'" alt="" loading="lazy" onerror="this.parentNode.classList.add(\'no\')"></div>'
+        :'<div class="ph-th no"><span class="fico">暂无图</span></div>')+
+      '<div class="ph-nm" title="'+esc(p.src||'')+'">'+esc(cap||nm)+'</div>'+
+      (cap?'<div class="ph-sz">'+esc(nm)+'</div>':'<div class="ph-sz">&nbsp;</div>')+
+      '<label class="ph-pk" onclick="event.stopPropagation()"><input type="checkbox" '+(this.sel.has(i)?'checked':'')+
+        ' onchange="PG.pick('+i+',this.checked)"></label>'+
+      '</div>';
+  },
+  /* 列表视图沿用原行结构，保证「上移/下移/删除」按钮位置与旧版一致 */
+  row(p,i){
+    return '<div class="li" style="cursor:pointer" onclick="Photo._i='+i+';PG.open('+i+')">'+
+      '<span class="badge num">'+(i+1)+'</span>'+
+      '<div class="g">'+
+        '<div style="font-size:12px;color:var(--mut)">路径</div>'+
+        '<input class="inp" data-i="'+i+'" data-k="src" value="'+esc(p.src)+'" placeholder="photos/xxx.jpg" style="width:100%">'+
+        '<div style="font-size:12px;color:var(--mut);margin-top:6px">图注</div>'+
+        '<input class="inp" data-i="'+i+'" data-k="cap" value="'+esc(p.cap)+'" placeholder="踩上去会响" style="width:100%">'+
+        '<div style="font-size:12px;color:var(--mut);margin-top:6px">Alt</div>'+
+        '<input class="inp" data-i="'+i+'" data-k="alt" value="'+esc(p.alt)+'" placeholder="秋天的落叶" style="width:100%">'+
+      '</div>'+
+      '<div class="row" style="gap:4px">'+
+        '<button class="btn gh" title="上移" onclick="Photo.up('+i+')">↑</button>'+
+        '<button class="btn gh" title="下移" onclick="Photo.dn('+i+')">↓</button>'+
+        '<button class="btn gh" title="删除" onclick="Photo.del('+i+')">✕</button>'+
+      '</div>'+
+    '</div>';
+  },
+  syncSel(){
+    const n=this.sel.size, el=$('ph-seln');
+    if(el){ el.textContent=n?'已选 '+n+' 张':''; el.style.display=n?'':'none'; }
+    const b=$('ph-del'); if(b) b.style.display=n?'':'none';
+  },
+  pick(i,on){ if(on) this.sel.add(i); else this.sel.delete(i); this.render(); this.syncSel(); },
+  selArr(){ return Array.from(this.sel).sort((a,b)=>a-b); },
+  clearSel(){ this.sel.clear(); this.render(); },
+  async delSel(){
+    const ix=this.selArr();
+    if(!ix.length){ toast('还没勾选照片','warn'); return; }
+    const nm=ix.length+' 张照片';
+    confirmDo('删除已勾选的 '+nm+'？（只删清单记录，不删图片文件）',()=>{
+      ix.slice().reverse().forEach(k=>Photo.arr.splice(k,1));
+      this.sel.clear();
+      if(Photo._i>=Photo.arr.length) Photo._i=-1;
+      Photo.render(); Photo.touch();
+      toast('已删除 '+ix.length+' 张，记得点「💾 保存清单」','ok');
+    });
+  },
+  /* ---- 详情抽屉：路径/图注/Alt + 上移下移删除 都在这里 ---- */
+  open(i){
+    const a=Photo.arr||[];
+    if(!(i>=0&&i<a.length)){ toast('这张照片已不在清单里','warn'); this.close(); Photo.render(); return; }
+    const p=a[i];
+    $('pd-idx').textContent='第 '+(i+1)+' / '+a.length+' 张';
+    $('pd-img').innerHTML = p.src
+      ? '<img src="'+esc(this.url(p.src))+'" alt="" onerror="this.classList.add(\'no\')">'
+      : '<span class="fico">无图</span>';
+    $('pd-s').value=p.src||'';
+    $('pd-c').value=p.cap||'';
+    $('pd-a').value=p.alt||'';
+    $('pd-i').value=i;
+    $('pd-prev').disabled=(i<=0);
+    $('pd-next').disabled=(i>=a.length-1);
+    $('phDetail').classList.add('on');
+    $('phDetail').setAttribute('data-i',i);
+  },
+  close(){ const d=$('phDetail'); if(d) d.classList.remove('on'); },
+  apply(){
+    const i=Number($('pd-i').value);
+    const a=Photo.arr||[];
+    if(!(i>=0&&i<a.length)){ this.close(); return; }
+    const sv=($('pd-s').value||'').trim();
+    if(!sv){ toast('图片路径不能为空','warn'); return; }
+    a[i]={src:sv.replace(/^\.?\//,''), cap:($('pd-c').value||'').trim(), alt:($('pd-a').value||'').trim()};
+    Photo.touch(); Photo.render();
+    toast('已修改，记得点「💾 保存清单」','ok');
+  },
+  nav(d){
+    const i=Number(($('pd-i').value||'-1'));
+    const t=i+d;
+    if(t<0||t>=(Photo.arr||[]).length) return;
+    this.applySilent();
+    this.open(t);
+  },
+  applySilent(){
+    const i=Number($('pd-i').value);
+    const a=Photo.arr||[];
+    if(!(i>=0&&i<a.length)) return;
+    a[i]={src:($('pd-s').value||'').trim().replace(/^\.?\//,''),
+          cap:($('pd-c').value||'').trim(), alt:($('pd-a').value||'').trim()};
+    Photo.touch(); Photo.render();
+  },
+  up(){ const i=Number($('pd-i').value); Photo.up(i); if(i>0) this.open(i-1); },
+  dn(){ const i=Number($('pd-i').value); const L=(Photo.arr||[]).length; Photo.dn(i); if(i<L-1) this.open(i+1); },
+  del(){ const i=Number($('pd-i').value); Photo.del(i); },
+  copyPath(){
+    const v=($('pd-s').value||'').trim();
+    if(!v) return;
+    try{ navigator.clipboard.writeText(v); toast('路径已复制','ok'); }
+    catch(e){ toast('复制失败，请手动选中','warn'); }
+  }
+};
+window.PG=PG;
+try{ PG.init(); }catch(e){ console.warn('[PG] init',e); }
+
+try{ PG.init(); }catch(e){ console.warn('[PG] init',e); }
+
+try{ PG.init(); }catch(e){ console.warn('[PG] init',e); }
+
+try{ PG.init(); }catch(e){ console.warn('[PG] init',e); }
+
 
 /* =============================================================
    §11d  面板：视频（videos.json）  —— 与 Photo/Music 同套路
