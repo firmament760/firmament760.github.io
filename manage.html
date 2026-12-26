@@ -3649,18 +3649,28 @@ const Zip={
       };
     };
     bindOne('dropImg','fImg','img'); bindOne('dropVid','fVid','vid');
-    /* 水印 Logo 上传 */
-    const wf=this.$('wmFile'), wu=this.$('wmUp');
-    if(wf&&wu){
-      wu.onclick=()=>{ try{ wf.click(); }catch(e){ console.warn('[Zip] Logo 选择框唤起失败',e); } };
-      wf.onchange=()=>{ if(wf.files&&wf.files[0]) this.wmLoad(wf.files[0]); wf.value=''; };
-      wu.ondragover=e=>{e.preventDefault();e.stopPropagation();};
-      wu.ondrop=e=>{ e.preventDefault(); e.stopPropagation();
-        if(e.dataTransfer.files&&e.dataTransfer.files[0]) this.wmLoad(e.dataTransfer.files[0]); };
-    }
+    /* 水印 Logo 上传（两个面板同一套逻辑） */
+    this.bindLogo('wmFile','wmUp');
     /* 素材预览 */
-    const mf=this.$('wmMatFile');
-    if(mf) mf.onchange=()=>{ if(mf.files&&mf.files[0]) this.wmSetMat(mf.files[0]); mf.value=''; };
+    ['wmMatFile','piMatFile'].forEach(mid=>{
+      const mf=this.$(mid);
+      if(mf) mf.onchange=()=>{ if(mf.files&&mf.files[0]) this.wmSetMat(mf.files[0]); mf.value=''; };
+    });
+    /* 画布：拖文件进去当素材底图（图片→底图+入列，视频→底图） */
+    ['wmBox','piBox'].forEach(cid=>{
+      const c=this.$(cid); if(!c||c._zd) return; c._zd=true;
+      c.ondragover=e=>{ e.preventDefault(); e.stopPropagation(); };
+      c.ondrop=e=>{
+        e.preventDefault(); e.stopPropagation();
+        const fs=e.dataTransfer&&e.dataTransfer.files; if(!fs||!fs.length) return;
+        const f=fs[0];
+        if(/^image\//.test(f.type)||/\.(png|jpe?g|webp|gif|bmp|heic|avif|svg)$/i.test(f.name)){
+          this.wmSetMat(f); this.addFiles('img',[f]);
+        }else if(/^video\//.test(f.type)||/\.(mp4|mov|webm|mkv|avi|flv|ts|wmv|mpeg|mpg|3gp|m4v)$/i.test(f.name)){
+          this.wmSetMat(f);
+        }else if(window.toast){ toast('这个格式既不是图片也不是视频','err'); }
+      };
+    });
     /* 图片页水印控件和视频页共用：给 pi* 一套镜像绑定 */
     this.bindMirror();
     this.bindRate();
@@ -3672,14 +3682,21 @@ const Zip={
       const ev=(el.type==='checkbox')?'change':'input';
       el.addEventListener(ev,()=>{ this.wmSyncTo(pid,el[el.type==='checkbox'?'checked':'value']); });
     });
-    const wf=this.$('piWmFile'), wu=this.$('piWmUp');
-    if(wf&&wu){
-      wu.onclick=()=>{ try{ wf.click(); }catch(e){} };
-      wf.onchange=()=>{ if(wf.files&&wf.files[0]) this.wmLoad(wf.files[0]); wf.value=''; };
-      wu.ondragover=e=>{e.preventDefault();e.stopPropagation();};
-      wu.ondrop=e=>{ e.preventDefault(); e.stopPropagation();
-        if(e.dataTransfer.files&&e.dataTransfer.files[0]) this.wmLoad(e.dataTransfer.files[0]); };
-    }
+    this.bindLogo('piWmFile','piWmUp');
+  },
+  /* Logo 上传区绑定：点击 / 回车 / 空格 / 拖拽，两个面板共用 */
+  bindLogo(fileId,upId){
+    const f=this.$(fileId), u=this.$(upId);
+    if(!f||!u||f._zp) return; f._zp=true;
+    u.onclick=()=>{ try{ f.click(); }catch(e){ console.warn('[Zip] Logo 选择框唤起失败',e); } };
+    u.onkeydown=e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); try{ f.click(); }catch(_){} } };
+    f.onchange=()=>{ if(f.files&&f.files[0]) this.wmLoad(f.files[0]); f.value=''; };
+    u.ondragover=e=>{ e.preventDefault(); e.stopPropagation(); u.classList.add('hv'); };
+    u.ondragleave=e=>{ e.preventDefault(); u.classList.remove('hv'); };
+    u.ondrop=e=>{
+      e.preventDefault(); e.stopPropagation(); u.classList.remove('hv');
+      if(e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0]) this.wmLoad(e.dataTransfer.files[0]);
+    };
   },
   wmSyncTo(srcId,val){
     const mp={piWmOn:'wmOn',piWmX:'wmX',piWmY:'wmY',piWmW:'wmW',piWmOp:'wmOp',
@@ -3714,7 +3731,7 @@ const Zip={
       arr.forEach(f=>{ if(/^image\//.test(f.type)||/\.(png|jpe?g|webp|gif|bmp|heic|avif|svg)$/i.test(f.name)) ok.push(f); });
       ok.forEach(f=>{
         const id='i'+(Date.now())+Math.random().toString(36).slice(2,6);
-        this.IJOBS.push({id,file:f,name:f.name,size:f.size,status:'等待',done:false,thumb:null});
+        this.IJOBS.push({id,file:f,name:f.name,size:f.size,status:'等待',done:false,thumb:null,w:0,h:0});
         this.previewImg(f,id);
       });
       this.render('img');
@@ -3864,13 +3881,29 @@ const Zip={
     }
   },
   wmUseImported(){
-    const cur=document.getElementById('zp-paneVid')&&document.getElementById('zp-paneVid').style.display==='none'?'img':'vid';
+    // 以“当前可见的水印画布”判断图片页/视频页，不能靠 pane 的 display（两页结构不同会误判）
+    const box=(this._wmBox&&this._wmBox.offsetParent!==null)?this._wmBox:null;
+    const cur=box&&box.id==='zp-piBox'?'img':'vid';
+    this._wmBox=box||document.getElementById('zp-wmBox');
     const list=cur==='img'?this.IJOBS:this.VJOBS;
-    if(!list.length){ if(window.toast) toast('上面还没导入文件，先导入再看效果','err'); return; }
+    if(!list.length){ if(window.toast) toast(cur==='img'?'图片列表还是空的，先在上面导入图片':'上面还没导入文件，先导入再看效果','err'); return; }
     const j=list[0];
     if(cur==='img'){
-      if(j.thumb) this.wmSetMatByThumb(j);
-      else if(window.toast) toast('缩略图还没就绪，稍等一下','err');
+      // 不依赖缩略图是否就绪，直接用原文件读真实尺寸
+      try{
+        if(this.mat.url) URL.revokeObjectURL(this.mat.url);
+        const u=URL.createObjectURL(j.file);
+        const im=new Image();
+        this.mat={kind:'image',url:u,w:j.w||0,h:j.h||0,name:j.name,el:null};
+        im.onload=()=>{ if(this.mat.url!==u){URL.revokeObjectURL(u);return;}
+          this.mat.w=im.naturalWidth||16; this.mat.h=im.naturalHeight||9; j.w=this.mat.w; j.h=this.mat.h;
+          this.wmFitCanvas(); this.wmPaint();
+          const i=this.$('wmInfo'); if(i) i.textContent=(this.mat.w+'×'+this.mat.h+' · '+j.name);
+          if(window.toast) toast('已放入素材：'+j.name,'ok'); };
+        im.onerror=()=>{ if(window.toast) toast('这张图读不出来，换个文件试试','err'); };
+        im.src=u;
+        this.wmFitCanvas(); this.wmPaint();
+      }catch(e){ if(window.toast) toast('读取素材失败','err'); }
     }else{
       try{
         if(this.mat.url) URL.revokeObjectURL(this.mat.url);
@@ -3896,14 +3929,16 @@ const Zip={
     try{ if(this.mat.url) URL.revokeObjectURL(this.mat.url); }catch(e){}
     if(this.mat.el){ try{ this.mat.el.src=''; }catch(e){} }
     this.mat={kind:null,url:null,w:0,h:0,name:null,el:null};
-    const c=this.$('wmBox'); if(c) c.height=270;
+    ['wmBox','piBox'].forEach(id=>{ const c=this.$(id); if(c&&this._cH) c.height=this._cH(id); });
     const i=this.$('wmInfo'); if(i) i.textContent='尚未放入素材，显示 16:9 示意框';
     this.wmPaint();
   },
+  _cH(id){ return Math.max(120,Math.min(420,Math.round(480*((this.mat.w&&this.mat.h)?(this.mat.h/this.mat.w):(9/16))))); },
   wmFitCanvas(){
-    const c=this.$('wmBox'); if(!c||!this.mat.w||!this.mat.h) return;
-    const W=480, H=Math.max(120,Math.min(420,Math.round(W*this.mat.h/this.mat.w)));
-    c.width=W; c.height=H;
+    ['wmBox','piBox'].forEach(id=>{
+      const c=this.$(id); if(!c||!this.mat.w||!this.mat.h) return;
+      c.width=480; c.height=this._cH(id);
+    });
   },
   wmCanvas(){
     ['wmBox','piBox'].forEach(id=>{
