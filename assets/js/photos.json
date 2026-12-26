@@ -4,6 +4,11 @@
       "src": "assets/img/p1011790.JPG",
       "cap": "广州塔",
       "alt": "夏天的景致"
+    },
+    {
+      "src": "assets/img/dsc03409-opq5343815153.jpg",
+      "cap": "校友返校活动",
+      "alt": "校友返校活动背景墙"
     }
   ],
   "_comment": "相册图片清单。把图片放进 assets/img/，在这里登记即可，顺序即展示顺序。"
