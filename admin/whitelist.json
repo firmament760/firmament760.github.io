@@ -4,29 +4,17 @@
       "user": "mnjs121701",
       "keyHash": "892e7043b7efe39d99bfc3765edbdd29d57a6ad8b3dfaed3b21637c4ad2385",
       "tokenHash": "96c34049dc245683c13c67cbc3b6339a2671b192a8a7ee5f949dcfb4f5513e7b",
-      "note": "主账号（tokenHash 留空=允许任意有效 token；填了就锁死那一把）",
+      "note": "主账号",
       "disabled": false,
       "perm": "owner"
     },
     {
       "user": "111",
-      "keyHash": "ceb46eb2499f2ad7a68d80f839db19ecb41b9f9dcf22d268e5c3be777a786ba7",
-      "tokenHash": "5b4746ba6135a9c6ba0ee3c56a2c438596a4aa608f4625cf03dc0ecaf6562fa1",
-      "note": "test99",
+      "keyHash": "78fc05d1e854f102d597856e1f9eb10fc6c2da298f3d27c9087f21905488ca93",
+      "tokenHash": "这里填新token的SHA-256",
+      "note": "测试号",
       "disabled": false,
-      "perm": [
-        "announce",
-        "files",
-        "zip"
-      ]
-    },
-    {
-      "user": "Yuyu",
-      "keyHash": "f59d8f4738cef0e1bbaf04f805f0d60d860124b11accfee179f8667787833abe",
-      "tokenHash": "5b4746ba6135a9c6ba0ee3c56a2c438596a4aa608f4625cf03dc0ecaf6562fa1",
-      "note": "渝渝账号（授权）",
-      "disabled": true,
-      "perm": "owner"
+      "perm": ["announce", "files", "zip"]
     }
   ],
   "allow": []
