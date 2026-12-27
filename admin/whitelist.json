@@ -19,7 +19,7 @@
       "keyHash": "f59d8f4738cef0e1bbaf04f805f0d60d860124b11accfee179f8667787833abe",
       "tokenHash": "5b4746ba6135a9c6ba0ee3c56a2c438596a4aa608f4625cf03dc0ecaf6562fa1",
       "note": "渝渝账号（授权）",
-      "disabled": false
+      "disabled": true
     }
   ],
   "allow": []
