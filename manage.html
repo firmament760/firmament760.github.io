@@ -60,6 +60,10 @@ input,textarea,button,select{font-family:inherit;font-size:inherit;color:inherit
   border:1px solid var(--line2);border-radius:6px;transition:border-color .2s}
 .login-box input:focus{border-color:var(--cy)}
 .perm-grid{display:flex;flex-direction:column;gap:6px}.perm-list{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;padding:6px 0 0 18px}.perm-list .chk{font-size:12px}.perm-d{opacity:.5;font-size:10px;margin-left:4px}.perm-o{font-weight:600}
+.perm-list.perm-off{opacity:.4;pointer-events:none;filter:grayscale(.6)}
+.perm-list.perm-on{opacity:1;pointer-events:auto;filter:none}
+.perm-o.on{outline:2px solid var(--pri,#3b82f6);outline-offset:2px;border-radius:4px;background:rgba(59,130,246,.12);font-weight:700}
+.perm-o svg,.perm-o input{margin:0}
 .login-box button{width:100%;padding:9px;background:linear-gradient(135deg,rgba(0,212,255,.16),rgba(0,212,255,.06));
   border:1px solid var(--cy);border-radius:6px;color:var(--cy);font-weight:600;cursor:pointer;transition:.2s}
 .login-box button:hover{background:rgba(0,212,255,.22)}
@@ -1265,13 +1269,23 @@ function permCheckboxes(sel){
   let h='<div class="perm-grid">';
   h+='<label class="chk perm-o"><input type="radio" name="w-perm-type" value="owner"'+(ownerOn?' checked':'')+'> 👑 超级管理员（全部权限，和你一样）</label>';
   h+='<label class="chk perm-o"><input type="radio" name="w-perm-type" value="custom"'+(ownerOn?'':' checked')+'> 🎚 自定义（只勾下面这些）</label>';
-  h+='<div class="perm-list" '+(ownerOn?'style="opacity:.4;pointer-events:none"':'')+'>';
+  h+='<div class="perm-list '+(ownerOn?'perm-off':'perm-on')+'"'+(ownerOn?' aria-disabled="true"':'')+'>';
   for(const k in PERMS){
     const on = ownerOn ? false : sel.indexOf(k)>=0;
     h+='<label class="chk"><input type="checkbox" name="w-perm" value="'+k+'"'+(on?' checked':'')+'> '+PERMS[k].ico+' '+PERMS[k].name+'<span class="perm-d">'+esc(PERMS[k].desc)+'</span></label>';
   }
   h+='</div></div>';
   return h;
+}
+/* 权限区锁定切换：只用 class，不写内联 style（避免被 applyPermUI 清掉） */
+function setPermLock(locked){
+  const l=document.querySelector('.perm-list');
+  if(l){ l.classList.toggle('perm-off',!!locked); l.classList.toggle('perm-on',!locked);
+         if(locked) l.setAttribute('aria-disabled','true'); else l.removeAttribute('aria-disabled');
+         l.querySelectorAll('input[name="w-perm"]').forEach(i=>{i.disabled=!!locked; if(locked)i.checked=false;}); }
+  document.querySelectorAll('input[name="w-perm-type"]').forEach(r=>{
+    const lab=r.closest('.chk'); if(lab) lab.classList.toggle('on',r.checked&&!r.disabled); });
+  return locked;
 }
 function readPermForm(){
   const t=document.querySelector('input[name="w-perm-type"]:checked');
@@ -3523,14 +3537,18 @@ const WL={
   },
   reset(){ this.editing=null;
     ['w-user','w-key','w-tk','w-note'].forEach(id=>{ const e=$(id); if(e) e.value=''; });
-    const pb=$('w-perm-box'); if(pb) pb.innerHTML=permCheckboxes('owner');
+    const pb=$('w-perm-box'); if(pb){ pb.innerHTML=permCheckboxes('owner');
+      pb.querySelectorAll('input[name="w-perm-type"]').forEach(r=>r.addEventListener('change',()=>setPermLock(r.value==='owner')));
+      setPermLock(false); }
     $('w-dis').checked=false; },
   edit(u){
     const wl=normalizeWL(WLC||{}); const r=(wl.users||[]).find(x=>x.user===u); if(!r) return;
     this.editing=u;
     $('w-user').value=r.user; $('w-key').value=''; $('w-tk').value=r.tokenHash||'';
     $('w-note').value=r.note||''; $('w-dis').checked=!!r.disabled;
-    const pb=$('w-perm-box'); if(pb) pb.innerHTML=permCheckboxes(r.perm);
+    const pb=$('w-perm-box'); if(pb){ pb.innerHTML=permCheckboxes(r.perm);
+      pb.querySelectorAll('input[name="w-perm-type"]').forEach(r=>r.addEventListener('change',()=>setPermLock(r.value==='owner')));
+      setPermLock(!Array.isArray(r.perm)&&r.perm!=='custom'&&(r.perm==='owner'||r.perm===null)); }
     toast('编辑「'+esc(u)+'」：私钥留空表示不修改','ok');
   },
   gen(){
