@@ -191,6 +191,22 @@ textarea.inp{resize:vertical;min-height:60px;line-height:1.6}
 .drop{border:1px dashed var(--line);border-radius:var(--r);padding:18px;text-align:center;
   cursor:pointer;transition:.2s;background:var(--card2)}
 .drop:hover,.drop.hv{border-color:var(--cy);background:rgba(0,212,255,.06)}
+/* 环境自检条 */
+.env{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;line-height:1.5;
+  padding:8px 10px;border-radius:8px;margin-bottom:10px;border:1px solid var(--line);
+  background:rgba(255,255,255,.03);color:var(--tx2)}
+.env .eIc{flex:0 0 auto;font-size:14px}
+.env .eTx{flex:1 1 auto;min-width:0}
+.env .eD{flex:0 0 auto;padding:2px 8px;font-size:11px;cursor:pointer;
+  border:1px solid var(--line);background:transparent;border-radius:6px;color:var(--tx2)}
+.env .eD:hover{border-color:var(--cy);color:var(--cy)}
+.env .eDt{flex:1 0 100%;margin:4px 0 0;padding:8px;max-height:180px;overflow:auto;
+  font:11px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;
+  background:rgba(0,0,0,.28);border-radius:6px;color:var(--tx2)}
+.env.ok{border-color:rgba(46,204,113,.4);background:rgba(46,204,113,.08);color:#7ee2a8}
+.env.warn{border-color:rgba(255,193,7,.4);background:rgba(255,193,7,.08);color:#ffd54f}
+.env.bad{border-color:rgba(231,76,60,.45);background:rgba(231,76,60,.09);color:#ff9d92}
+.env.bad .eD,.env.warn .eD{color:inherit;border-color:currentColor;opacity:.8}
 .drop .ic{font-size:22px;margin-bottom:5px;opacity:.7}
 .drop .m1{font-size:12px;margin-bottom:2px}
 .drop .m2{font-size:10px;color:var(--tx3);font-family:var(--mono)}
@@ -669,6 +685,7 @@ textarea.inp{resize:vertical;min-height:60px;line-height:1.6}
 
         <!-- ========== 视频页 ========== -->
         <div id="zp-paneVid" style="display:none">
+          <div id="zp-envBox" class="env">🔍 正在检测本机压缩能力…</div>
           <div class="drop" id="zp-dropVid" tabindex="0">
             <div class="ic">🎬</div>
             <div class="m1">拖入视频，或点击选择</div>
@@ -3562,6 +3579,7 @@ const Zip={
     this.buildPlans(); this.buildAnchors(); this.bindUp(); this.bindTab();
     this.wmCanvas(); this.applyPlan('img','web'); this.applyPlan('vid','web');
     this.render('img'); this.render('vid');
+    try{ this.envCheck(); }catch(e){ console.warn('[Zip] 环境自检跳过',e); }
   },
   buildPlans(){
     const mk=(host,type)=>{
@@ -3632,8 +3650,94 @@ const Zip={
     a.onclick=()=>{ a.className='btn pri'; b.className='btn gh';
       this.$('paneImg').style.display=''; this.$('paneVid').style.display='none'; this.wmPaint(); };
     b.onclick=()=>{ b.className='btn pri'; a.className='btn gh';
-      this.$('paneVid').style.display=''; this.$('paneImg').style.display='none'; this.wmPaint(); };
+      this.$('paneVid').style.display=''; this.$('paneImg').style.display='none'; this.wmPaint();
+      this.envCheck(); };
   },
+
+  /* ===== 环境自检：判断本机浏览器能否跑视频压缩 =====
+     视频压缩走 canvas.captureStream + MediaRecorder，二者都依赖浏览器/系统编码器。
+     不支持时必须提前说清，而不是压半天才报错。 */
+  envProbe(){
+    const r={canvas:false,ctx:false,captureStream:false,mediaRecorder:false,
+             mp4:false,webm:false,mp4Audio:false,mime:null,ios:false,safari:false,ua:''};
+    try{
+      r.ua=navigator.userAgent||'';
+      r.ios=/iPad|iPhone|iPod/i.test(r.ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+      r.safari=/^((?!chrome|android|crios|fxios).)*safari/i.test(r.ua);
+      const cv=document.createElement('canvas');
+      cv.width=64; cv.height=64; r.canvas=!!cv.getContext;
+      const cx=cv.getContext&&(cv.getContext('2d')||cv.getContext('webgl'));
+      r.ctx=!!cx;
+      r.captureStream=!!(r.canvas&&cv.captureStream);
+      r.mediaRecorder=typeof MediaRecorder!=='undefined';
+      if(r.mediaRecorder){
+        const T=(t)=>{ try{ return MediaRecorder.isTypeSupported(t); }catch(e){ return false; } };
+        r.mp4    =T('video/mp4;codecs=avc1.640028');
+        r.mp4Audio=T('video/mp4;codecs=avc1.640028,mp4a.40.2');
+        r.webm   =T('video/webm;codecs=vp9')||T('video/webm;codecs=vp8');
+        if(r.mp4Audio)      r.mime='video/mp4;codecs=avc1.640028,mp4a.40.2';
+        else if(r.mp4)      r.mime='video/mp4;codecs=avc1.640028';
+        else if(T('video/webm;codecs=vp9,opus')) r.mime='video/webm;codecs=vp9,opus';
+        else if(T('video/webm;codecs=vp8,opus')) r.mime='video/webm;codecs=vp8,opus';
+        else if(r.webm)     r.mime='video/webm';
+      }
+    }catch(e){ console.warn('[Zip] 环境自检异常',e); }
+    /* ok=可压；warn=能跑但有坑；block=不可用 */
+    if(!r.captureStream||!r.mediaRecorder)      r.level='block';
+    else if(r.ios)                              r.level='block';
+    else if(!r.mime)                            r.level='block';
+    else if(r.safari||(!r.mp4&&r.webm))         r.level='warn';
+    else                                        r.level='ok';
+    /* 诊断信息：区分「UA像Safari」与「真没有编码器」，便于现场排查 */
+    r.why = r.level==='block'
+      ? (!r.captureStream ? 'no-captureStream'
+        : !r.mediaRecorder ? 'no-MediaRecorder'
+        : r.ios ? 'ios' : 'no-mime')
+      : (r.level==='warn' ? (r.safari&&!r.mp4 ? 'safari-no-mp4' : 'webm-only') : 'ok');
+    return r;
+  },
+
+  envNote(ev){
+    if(ev.level==='ok') return '';
+    if(ev.level==='block'){
+      if(ev.ios)   return 'iOS / iPadOS 不支持 canvas 录制，无法压缩视频。请换 Windows / Mac 上的 Chrome 或 Edge。';
+      if(!ev.captureStream) return '当前浏览器不支持 canvas.captureStream，无法压缩视频。请改用 Chrome 或 Edge。';
+      if(!ev.mediaRecorder) return '当前浏览器没有 MediaRecorder，无法压缩视频。请改用 Chrome 或 Edge。';
+      return '当前浏览器找不到可用的视频编码器（MP4 / WebM 都不支持），无法压缩视频。常见于部分 Linux 与隐私模式，请改用 Chrome 或 Edge。';
+    }
+    if(ev.safari&&!ev.mp4) return 'Safari 只能录出 WebM（或部分版本仅 CMAF 片段），生成的文件可能播放器打不开。建议改用 Chrome 或 Edge。';
+    return '本机录不出 MP4，将输出 WebM 格式；若要 MP4 请改用 Chrome 或 Edge。';
+  },
+
+  envCheck(){
+    const ev=this.envProbe(); this._env=ev;
+    const box=this.$('envBox'); if(!box) return ev;
+    const note=this.envNote(ev);
+    const cls=ev.level==='ok' ? 'ok' : (ev.level==='warn' ? 'warn' : 'bad');
+    const ico=ev.level==='ok' ? '✅' : (ev.level==='warn' ? '⚠️' : '⛔');
+    const txt=ev.level==='ok'
+      ? `本机可压缩视频 · 输出 ${ev.mime.replace('video/','')}`
+      : note;
+    box.className='env '+cls;
+    box.innerHTML=`<span class="eIc">${ico}</span><span class="eTx">${txt}</span>`
+      +`<button class="eD" type="button" title="查看检测细节">详情</button>`
+      +`<pre class="eDt" style="display:none">${[
+        'captureStream : '+ev.captureStream,
+        'MediaRecorder : '+ev.mediaRecorder,
+        'MP4 (H.264)   : '+ev.mp4,
+        'MP4+AAC      : '+ev.mp4Audio,
+        'WebM (VP8/9) : '+ev.webm,
+        '选用 MIME    : '+(ev.mime||'（无）'),
+        '判定         : '+ev.level+' ('+ev.why+')',
+        'Safari       : '+ev.safari,
+        'iOS          : '+ev.ios,
+        'UA           : '+ev.ua.slice(0,120)
+      ].join('\\n')}</pre>`;
+    const d=box.querySelector('.eD'), p=box.querySelector('.eDt');
+    if(d&&p) d.onclick=()=>{ const hid=p.style.display==='none'; p.style.display=hid?'block':'none'; d.textContent=hid?'收起':'详情'; };
+    return ev;
+  },
+
   bindUp(){
     const bindOne=(dropId,fileId,type)=>{
       const d=this.$(dropId), f=this.$(fileId);
@@ -4167,6 +4271,11 @@ const Zip={
   /* ---------- 视频处理 ---------- */
   async runVid(){
     this.init();
+    const ev=this.envCheck();
+    if(ev.level==='block'){
+      if(window.toast) toast(this.envNote(ev),'err');
+      return;
+    }
     const todo=this.VJOBS.filter(j=>!j.done&&j.status!=='处理中');
     if(!todo.length){ if(window.toast) toast('没有待处理的视频','err'); return; }
     const P={mode:this.$('vMode').value,res:Number(this.$('vRes').value)||0,
