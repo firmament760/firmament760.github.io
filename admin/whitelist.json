@@ -2,8 +2,8 @@
   "users": [
     {
       "user": "mnjs121701",
-      "keyHash": "90deb0870f6d5ea19d07200df91a958c04b101e14d32ed6e333cbc373efa5428",
-      "tokenHash": "5b4746ba6135a9c6ba0ee3c56a2c438596a4aa608f4625cf03dc0ecaf6562fa1",
+      "keyHash": "892e7043b7efe39d99bfc3765edbdd29d57a6ad8b3dfaed3b21637c4ad2385",
+      "tokenHash": "96c34049dc245683c13c67cbc3b6339a2671b192a8a7ee5f949dcfb4f5513e7b",
       "note": "主账号（tokenHash 留空=允许任意有效 token；填了就锁死那一把）",
       "disabled": false,
       "perm": "owner"
