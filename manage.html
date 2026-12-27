@@ -1042,7 +1042,7 @@ const rawPath = p => encPath(p);
    ============================================================= */
 const SALT='|tq-admin-key';
 const WL_CACHE='tq_wl_cache'; /* 白名单缓存：断网/限流时兜底，避免把自己锁外面 */
-let TK='', ME=null, WLC=null, SU=null, WL_NOTE='', WL_SRC='ok';
+let TK='', ME=null, WHO=null, WLC=null, SU=null, WL_NOTE='', WL_SRC='ok';
 const BOOT_USERS=(C.bootUsers||[]).map(u=>({user:String(u.user||'').trim(),keyHash:String(u.keyHash||'').trim(),note:String(u.note||'')})).filter(u=>u.user&&u.keyHash);
 
 async function sha256(str){
@@ -1165,6 +1165,18 @@ async function wlVerify(user,key,token){
   }
   if(rec.keyHash!==kh){ await audit(false,u,'私钥不对'); return {ok:false,reason:'私钥不对'}; }
   if(rec.tokenHash && rec.tokenHash!==th){ await audit(false,u,'token指纹不符'); return {ok:false,reason:'这把 Token 不在该账号的授权范围内'}; }
+  /* ★ token 归属校验：防止「A 的私钥 + B 的 token」混用导致身份变成 token 主人 */
+  try{
+    const _me=await API.me();
+    if(_me && _me.login && _me.login!==u){
+      await audit(false,u,'token 归属不符：token 属于 '+_me.login);
+      return {ok:false,reason:'这把 Token 属于 GitHub 账号 @'+_me.login+'，与填写的用户名「'+esc(u)+'」不一致。<br><span style="opacity:.7">请改用本人自己的 Token（在白名单里把你的 Token 指纹填进这一条）</span>'};
+    }
+    if(!rec.tokenHash && normPerm(rec.perm)==='owner'){
+      await audit(false,u,'超管账号未绑定 Token 指纹');
+      return {ok:false,reason:'超管账号「'+esc(u)+'」必须绑定 Token 指纹，不允许留空放行。<br><span style="opacity:.7">请在「白名单」里给这条记录设置 Token 指纹</span>'};
+    }
+  }catch(e){ await audit(false,u,'token 归属校验失败'); return {ok:false,reason:'Token 校验失败：'+esc(e.message||e.status||e)}; }
   if(rec.device && rec.device!==await devCode()){ await audit(false,u,'设备码不符'); return {ok:false,reason:'这台电脑不在该账号的授权设备内'}; }
   if(rec.exp && String(rec.exp) < new Date().toISOString().slice(0,10)){ await audit(false,u,'已过期'+rec.exp); return {ok:false,reason:'该账号已于 '+rec.exp+' 过期'}; }
   await audit(true,u,'三重认证通过');
@@ -1233,7 +1245,7 @@ function normPerm(p){
 function myPerm(){
   if(typeof WLC==='undefined'||!WLC) return 'owner';
   if(SU) return 'owner';                         /* 应急后门 = 全权 */
-  const u=(WLC.users||[]).find(x=>x.user===ME && !x.disabled);
+  const u=(WLC.users||[]).find(x=>x.user===(WHO||ME) && !x.disabled);
   return u ? normPerm(u.perm) : 'owner';
 }
 function can(key){
@@ -1465,6 +1477,10 @@ async function doLogin(){
     let me;
     try{ me=await API.me(); }
     catch(e){ TK=''; setErr('Token 无效：'+esc(e.message||e.status)); return; }
+    /* ★ 身份以「白名单用户名」为准，不再用 token 主人覆盖。
+         否则别人拿你的 token 登录会直接变成你的超管号。
+         ME 只用于 API 调用（token 主人），显示/权限走 WHO。 */
+    WHO=v.who||u;
     ME=me.login;
     /* ③ 白名单里的 allow（GitHub 账号级二次限制，留空=不限制） */
     const wl=await wlLoad();
@@ -1477,7 +1493,7 @@ async function doLogin(){
     /* ④ 记住本机 */
     if($('l-remember') && $('l-remember').checked) sessSave({u:u,k:k,t:t});
     else sessClear();
-    await enterAdmin(me.login);
+    await enterAdmin(me.login, WHO);
   }catch(e){
     console.error('[doLogin]',e);
     setErr('登录异常：'+esc(e.message||e.name||String(e)));
@@ -1485,15 +1501,20 @@ async function doLogin(){
   finally{ BTN.disabled=false; BTN.innerHTML='登 录'; }
 }
 /* 进入后台（登录与"记住本机"恢复共用） */
-async function enterAdmin(loginName){
+async function enterAdmin(loginName, whoName){
   $('login-screen').classList.remove('on');
   $('admin-screen').classList.add('on');
-  $('p-user').textContent='@'+(loginName||ME||'')+(isOwner()?' 👑':' · '+(( (typeof myPerm()==='string')?'自定义':myPerm().map(k=>PERMS[k].name).join('/'))||'无权限'));
+  /* 显示身份优先用白名单用户名(WHO)，并标出 token 实际归属，避免「用别人 token 却以为是自己」 */
+  if(whoName) WHO=whoName;
+  const _who=WHO||loginName||ME||'';
+  const _tkOwner=ME||'';
+  $('p-user').textContent='@'+_who+(isOwner()?' 👑':' · '+(( (typeof myPerm()==='string')?'自定义':myPerm().map(k=>PERMS[k].name).join('/'))||'无权限'))
+    +(_tkOwner && _tkOwner!==_who ? '（token:'+_tkOwner+'）':'');
   try{ applyPermUI(); }catch(e){ console.warn('applyPermUI',e); }
   try{ await boot(); }
   catch(e){ console.error('boot 失败',e); toast('启动部分面板失败：'+(e.message||e),'err'); }
 }
-function doLogout(){ TK=''; ME=null; SU=null; sessClear();
+function doLogout(){ TK=''; ME=null; WHO=null; SU=null; sessClear();
   $('admin-screen').classList.remove('on');
   $('login-screen').classList.add('on');
   $('l-token').value=''; $('l-key').value='';
@@ -1529,9 +1550,11 @@ async function init(){
     const v=await wlVerify(s.u,s.k,s.t);
     if(!v.ok) throw new Error(v.reason||'白名单校验未通过');
     const me=await API.me(); ME=me.login;
+    /* ★ 会话恢复同样以白名单用户名为身份（wlVerify 已校验 token 归属） */
+    WHO=v.who||s.u;
     const wl=await wlLoad();
     if((wl.allow||[]).length && !wl.allow.includes(ME)) throw new Error('账号 '+ME+' 不在 allow 名单');
-    await enterAdmin(me.login);
+    await enterAdmin(me.login, WHO);
   }catch(e){
     TK=''; ME=null; sessClear();
     $('login-screen').classList.add('on');
