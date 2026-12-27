@@ -59,6 +59,7 @@ input,textarea,button,select{font-family:inherit;font-size:inherit;color:inherit
 .login-box input{width:100%;padding:9px 11px;margin-bottom:10px;background:rgba(0,0,0,.3);
   border:1px solid var(--line2);border-radius:6px;transition:border-color .2s}
 .login-box input:focus{border-color:var(--cy)}
+.perm-grid{display:flex;flex-direction:column;gap:6px}.perm-list{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;padding:6px 0 0 18px}.perm-list .chk{font-size:12px}.perm-d{opacity:.5;font-size:10px;margin-left:4px}.perm-o{font-weight:600}
 .login-box button{width:100%;padding:9px;background:linear-gradient(135deg,rgba(0,212,255,.16),rgba(0,212,255,.06));
   border:1px solid var(--cy);border-radius:6px;color:var(--cy);font-weight:600;cursor:pointer;transition:.2s}
 .login-box button:hover{background:rgba(0,212,255,.22)}
@@ -327,8 +328,8 @@ textarea.inp{resize:vertical;min-height:60px;line-height:1.6}
     <span class="pill" id="p-time">—</span>
     <span class="pill" id="p-branch">main</span>
     <span class="sp"></span>
-    <button class="btn-x" onclick="Build.trigger()">▶ 构建</button>
-    <button class="btn-x" onclick="toast('命令面板已并入各面板快捷按钮','ok')">⌘K</button>
+    <button class="btn-x" data-perm="build" onclick="Build.trigger()">▶ 构建</button>
+    <button class="btn-x" data-perm="build" onclick="toast('命令面板已并入各面板快捷按钮','ok')">⌘K</button>
     <span class="pill" id="p-user">—</span>
     <button class="btn-x g" onclick="doLogout()">退出</button>
   </div>
@@ -367,8 +368,8 @@ textarea.inp{resize:vertical;min-height:60px;line-height:1.6}
           <div class="fld"><textarea class="inp" id="a-c" rows="5" placeholder="公告内容（支持换行）"></textarea></div>
           <div class="row">
             <label class="chk"><input type="checkbox" id="a-p"> 📌 置顶</label>
-            <button class="btn pri" id="a-save" onclick="Ann.save()">发布公告</button>
-            <button class="btn dan" onclick="Ann.clear()">清除公告</button>
+            <button data-perm="announce" class="btn pri" id="a-save" onclick="Ann.save()">发布公告</button>
+            <button data-perm="announce" class="btn dan" onclick="Ann.clear()">清除公告</button>
             <button class="btn gh" onclick="Ann.load()">↺ 重新拉取</button>
           </div>
         </div>
@@ -466,7 +467,7 @@ textarea.inp{resize:vertical;min-height:60px;line-height:1.6}
             <button class="btn" onclick="Video.add()">＋ 新增视频</button>
             <button class="btn" onclick="Video.addExt()" title="不存视频文件，点封面加载平台播放器">🔗 加外链视频</button>
             <button class="btn" onclick="Video.dn(Video._i)" title="下移选中项">↓ 下移</button>
-            <button class="btn pri" onclick="Video.save()">💾 保存清单</button>
+            <button data-perm="video" class="btn pri" onclick="Video.save()">💾 保存清单</button>
             <button class="btn gh" onclick="Video.load()">↺ 重新拉取</button>
             <button class="btn gh" onclick="Video.diag()">🔍 诊断</button>
           </div>
@@ -487,7 +488,7 @@ textarea.inp{resize:vertical;min-height:60px;line-height:1.6}
             <button class="btn" onclick="Photo.bulk()" title="一次粘多行路径">📋 批量粘贴</button>
             <button class="btn" onclick="Photo.up(Photo._i)" title="上移选中项">↑ 上移</button>
             <button class="btn" onclick="Photo.dn(Photo._i)" title="下移选中项">↓ 下移</button>
-            <button class="btn pri" onclick="Photo.save()">💾 保存清单</button>
+            <button data-perm="photo" class="btn pri" onclick="Photo.save()">💾 保存清单</button>
             <button class="btn gh" onclick="Photo.load()">↺ 重新拉取</button>
             <button class="btn gh" onclick="Photo.diag()">🔍 诊断</button>
           </div>
@@ -582,7 +583,7 @@ textarea.inp{resize:vertical;min-height:60px;line-height:1.6}
             <span id="m-selcnt">0</span> 项已选
             <button class="mini" onclick="Media.copySel()">复制MD</button>
             <button class="mini" onclick="Media.moveSel()">移动到…</button>
-            <button class="mini d" onclick="Media.delSel()">批量删除</button>
+            <button data-perm="media" class="mini d" onclick="Media.delSel()">批量删除</button>
             <button class="mini" onclick="Media.clearSel()">取消</button>
           </div>
           <div id="m-list"><div class="empty">点刷新加载</div></div>
@@ -788,7 +789,7 @@ textarea.inp{resize:vertical;min-height:60px;line-height:1.6}
         <div class="card">
           <div class="ct">🔄 最近构建 <span class="tag" id="b-cnt"></span></div>
           <div class="row" style="margin-bottom:9px">
-            <button class="btn pri" onclick="Build.trigger()">▶ 手动触发构建</button>
+            <button data-perm="build" class="btn pri" onclick="Build.trigger()">▶ 手动触发构建</button>
             <button class="btn gh" onclick="Build.load()">↺ 刷新</button>
             <label class="chk"><input type="checkbox" id="b-auto" checked> 自动刷新</label>
           </div>
@@ -830,10 +831,10 @@ textarea.inp{resize:vertical;min-height:60px;line-height:1.6}
             <p class="hint">建议 16 位以上随机串。保存后只留 SHA-256 哈希，原文无法反查。</p></div>
           <div class="fld"><label>Token 指纹（可选）</label><input class="inp" id="w-tk" placeholder="留空＝该用户任意有效 Token 均可；填了则锁定到这把 Token">
             <p class="hint">这里填的是 Token 原文，保存时自动转成哈希；也可在控制台跑 <span class="mono">hashTok('token')</span> 后把哈希粘进来（64位十六进制会原样识别）。</p></div>
-          <div class="fld"><label>备注</label><input class="inp" id="w-note" placeholder="如：本人主力电脑 / 临时授权"></div>
+          <div class="fld"><label>权限</label><div id="w-perm-box"></div><p class="hint">👑 超级管理员＝和你完全一样（能删人、改权限、删仓库文件）。自定义则只勾允许的功能；不勾任何功能＝只能登录、什么都干不了。</p></div><div class="fld"><label>备注</label><input class="inp" id="w-note" placeholder="如：本人主力电脑 / 临时授权"></div>
           <label class="chk" style="margin-bottom:9px"><input type="checkbox" id="w-dis"> 禁用此账号（保留记录但不允许登录）</label>
           <div class="row">
-            <button class="btn pri" onclick="WL.save()">💾 保存用户</button>
+            <button data-perm="wl" class="btn pri" onclick="WL.save()">💾 保存用户</button>
             <button class="btn gh" onclick="WL.reset()">清空表单</button>
             <button class="btn gh" onclick="WL.gen()">🎲 随机生成私钥</button>
           </div>
@@ -1111,7 +1112,8 @@ function normalizeWL(o){
                              keyHash:String(u.keyHash||'').trim(),
                              tokenHash:String(u.tokenHash||'').trim(),
                              note:String(u.note||'').trim(),
-                             disabled:!!u.disabled}))
+                             disabled:!!u.disabled,
+                             perm:(u.perm===undefined||u.perm===null||u.perm==='')?'owner':u.perm}))
                  .filter(u=>u.user&&u.keyHash),
            allow:Array.isArray(o.allow)?o.allow.map(String):[] };
 }
@@ -1145,12 +1147,12 @@ async function wlVerify(user,key,token){
   if(C.strict){
     const broken=(WL_SRC==='err') || !(wl.users||[]).length;
     if(broken){
-      if(await emerHit(u,k)){ await audit(true,'emer','应急后门(白名单不可用)'); return {ok:true,who:'emergency',emer:true}; }
+      if(await emerHit(u,k)){ SU=true; await audit(true,'emer','应急后门(白名单不可用)'); return {ok:true,who:'emergency',emer:true}; }
       await audit(false,u,'白名单不可用/为空：'+(WL_NOTE||WL_SRC));
       return {ok:false, reason:'白名单不可用，已拒绝登录。（'+(WL_NOTE||'列表为空')+'）请在 GitHub 网页修好 admin/whitelist.json，或用应急后门进入后到「白名单」板块修复。'};
     }
   }
-  if(await emerHit(u,k)){ await audit(true,'emer','应急后门登录'); return {ok:true,who:'emergency',emer:true}; }
+  if(await emerHit(u,k)){ SU=true; await audit(true,'emer','应急后门登录'); return {ok:true,who:'emergency',emer:true}; }
   const kh=await sha256(k+SALT), th=await hashTok(t);
   const rec=(wl.users||[]).find(x=>x.user===u && !x.disabled);
   if(!rec){
@@ -1174,6 +1176,112 @@ async function wlSave(wl){
   try{ localStorage.setItem(WL_CACHE,JSON.stringify(WLC)); }catch(e){}
   return WLC;
 }
+
+/* =============================================================
+   §03c  权限系统（角色 + 细粒度权限）
+   -------------------------------------------------------------
+   白名单每条新增 perm 字段：
+     perm:"owner"             → 超级管理员（等同本人，什么都能干）
+     perm:["posts","media"]   → 自定义：只勾选的权限
+     不填                     → 旧条目默认 owner（保证升级后不被锁门外）
+   权限判定只拦“写操作”；读操作登录即可。
+   ★ 前端隐藏按钮只是体验；真正拦截在 API.put / API.del 里（底层闸门）。
+   ============================================================= */
+const PERMS={
+  announce:{name:'公告',   ico:'📢', desc:'发布/清除公告'},
+  posts   :{name:'文章',   ico:'📝', desc:'新建/编辑/删除文章'},
+  music   :{name:'音乐',   ico:'🎵', desc:'编辑播放列表'},
+  video   :{name:'视频',   ico:'🎬', desc:'编辑视频清单'},
+  photo   :{name:'照片',   ico:'📷', desc:'编辑相册图注与排序'},
+  media   :{name:'媒体库', ico:'🖼', desc:'上传/重命名/移动/删除文件'},
+  build   :{name:'构建',   ico:'🔄', desc:'手动触发构建'},
+  files   :{name:'内容清单',ico:'📂', desc:'编辑 front matter'},
+  zip     :{name:'压缩加水印',ico:'🗜',desc:'本地压缩工具（不写仓库）'},
+  stats   :{name:'统计',   ico:'📊', desc:'查看仓库统计（只读）'},
+  wl      :{name:'白名单', ico:'🛡', desc:'管理用户与权限（可提权/删人）'},
+  set     :{name:'设置',   ico:'⚙️', desc:'站点设置'}
+};
+/* 导航 → 所需权限（无权限则导航不显示） */
+const NAV_PERM={announce:'announce',posts:'posts',music:'music',video:'video',photo:'photo',
+  media:'media',zip:'zip',build:'build',files:'files',stats:'stats',wl:'wl',set:'set'};
+/* 写操作分类：API.put/del 根据路径推断所需权限 */
+function permOfPath(p){
+  p=String(p||'');
+  if(p==='admin/whitelist.json') return 'wl';
+  if(p==='announce.json') return 'announce';
+  if(p==='assets/js/playlist.json') return 'music';
+  if(p==='assets/js/videos.json') return 'video';
+  if(p==='assets/js/photos.json') return 'photo';
+  if(p==='site.config.js') return 'set';
+  if(p==='admin/audit.jsonl') return null;      /* 审计日志内部写 */
+  if(/^posts\//.test(p)) return 'posts';
+  if(/^assets\/(img|music|video|video-thumbs)\//.test(p)||/^(photos|assets\/img)\//.test(p)) return 'media';
+  return null;
+}
+function normPerm(p){
+  if(!p) return 'owner';
+  if(p==='owner'||p==='admin') return 'owner';
+  if(Array.isArray(p)){ const a=p.map(String).filter(k=>PERMS[k]); return a.length?a:['__none__']; }
+  if(typeof p==='string'){ const a=p.split(/[,，\s]+/).filter(k=>PERMS[k]); return a.length?a:['__none__']; }
+  return 'owner';
+}
+/* 当前用户权限：返回 'owner' 或 权限数组 */
+function myPerm(){
+  if(typeof WLC==='undefined'||!WLC) return 'owner';
+  if(SU) return 'owner';                         /* 应急后门 = 全权 */
+  const u=(WLC.users||[]).find(x=>x.user===ME && !x.disabled);
+  return u ? normPerm(u.perm) : 'owner';
+}
+function can(key){
+  const p=myPerm();
+  if(p==='owner') return true;
+  if(key==='owner') return false;
+  return p.indexOf(key)>=0;
+}
+function isOwner(){ const p=myPerm(); return p==='owner'; }
+function permDenied(key){
+  const n=PERMS[key]?PERMS[key].name:(key||'该操作');
+  return '没有「'+n+'」权限，需要管理员在「白名单」里给你勾上';
+}
+/* 按钮级：无权限的按钮自动隐藏 / 禁用（data-perm="xxx"） */
+function applyPermUI(){
+  document.querySelectorAll('#nav button[data-t]').forEach(b=>{
+    const need=NAV_PERM[b.dataset.t];
+    if(need && !can(need)) b.style.display='none'; else b.style.display='';
+  });
+  document.querySelectorAll('[data-perm]').forEach(el=>{
+    const need=el.getAttribute('data-perm');
+    const mode=el.getAttribute('data-perm-mode')||'hide';
+    if(!can(need)){
+      if(mode==='disable'){ el.disabled=true; el.style.opacity='.45'; el.style.pointerEvents='none'; el.title=permDenied(need); }
+      else el.style.display='none';
+    }else{ if(mode==='disable'){ el.disabled=false; el.style.opacity=''; el.style.pointerEvents=''; el.title=''; } el.style.display=''; }
+  });
+}
+/* 权限勾选框 HTML（白名单面板用） */
+function permCheckboxes(sel){
+  sel = (sel==='owner'||sel==null) ? null : (Array.isArray(sel)?sel:[]);
+  const ownerOn = (sel===null);
+  let h='<div class="perm-grid">';
+  h+='<label class="chk perm-o"><input type="radio" name="w-perm-type" value="owner"'+(ownerOn?' checked':'')+'> 👑 超级管理员（全部权限，和你一样）</label>';
+  h+='<label class="chk perm-o"><input type="radio" name="w-perm-type" value="custom"'+(ownerOn?'':' checked')+'> 🎚 自定义（只勾下面这些）</label>';
+  h+='<div class="perm-list" '+(ownerOn?'style="opacity:.4;pointer-events:none"':'')+'>';
+  for(const k in PERMS){
+    const on = ownerOn ? false : sel.indexOf(k)>=0;
+    h+='<label class="chk"><input type="checkbox" name="w-perm" value="'+k+'"'+(on?' checked':'')+'> '+PERMS[k].ico+' '+PERMS[k].name+'<span class="perm-d">'+esc(PERMS[k].desc)+'</span></label>';
+  }
+  h+='</div></div>';
+  return h;
+}
+function readPermForm(){
+  const t=document.querySelector('input[name="w-perm-type"]:checked');
+  if(!t || t.value==='owner') return 'owner';
+  const a=[]; document.querySelectorAll('input[name="w-perm"]:checked').forEach(c=>a.push(c.value));
+  return a.length?a:'__none__';
+}
+/* 危险操作二次确认：非 owner 改自己的权限/删 owner 都在 WL.save 里拦 */
+window.__permReady=true;
+
 /* 记住本机：存的是凭据本身（勾选"记住本机"才有） */
 function sessSave(o){ try{ localStorage.setItem(TK_LS,JSON.stringify(o)); }catch(e){} }
 function sessLoad(){ try{ const v=JSON.parse(localStorage.getItem(TK_LS)||'null');
@@ -1235,6 +1343,7 @@ const API={
   /* 写文件：sha 参数保留兼容，但内部一律以「刚读到的线上值」为准。
      ★ 3 次退避重试，专治 GitHub blob sha 在 PUT 后不立刻同步。 */
   async put(p,content,msg,sha){
+    const __np=permOfPath(p); if(__np && !can(__np)) { const e=new Error(permDenied(__np)); e.permDenied=true; throw e; }
     const url='/repos/'+C.owner+'/'+C.repo+'/contents/'+rawPath(p);
     let cur=null;
     try{ cur = await API.shaRefresh(p); }
@@ -1297,6 +1406,7 @@ const API={
     return {local,online,head};
   },
   async del(p,msg,sha){
+    const __np=permOfPath(p); if(__np && !can(__np)) { const e=new Error(permDenied(__np)); e.permDenied=true; throw e; }
     /* ★★ 修复 URI malformed：
        旧写法先 encPath(p) 再交给 gh()→fetch，fetch 会把 %XX 里的 % 再编码成 %25，
        变成双重编码；含中文的文件名就会抛 URIError: URI malformed。
@@ -1364,11 +1474,12 @@ async function doLogin(){
 async function enterAdmin(loginName){
   $('login-screen').classList.remove('on');
   $('admin-screen').classList.add('on');
-  $('p-user').textContent='@'+(loginName||ME||'');
+  $('p-user').textContent='@'+(loginName||ME||'')+(isOwner()?' 👑':' · '+(( (typeof myPerm()==='string')?'自定义':myPerm().map(k=>PERMS[k].name).join('/'))||'无权限'));
+  try{ applyPermUI(); }catch(e){ console.warn('applyPermUI',e); }
   try{ await boot(); }
   catch(e){ console.error('boot 失败',e); toast('启动部分面板失败：'+(e.message||e),'err'); }
 }
-function doLogout(){ TK=''; ME=null; sessClear();
+function doLogout(){ TK=''; ME=null; SU=null; sessClear();
   $('admin-screen').classList.remove('on');
   $('login-screen').classList.add('on');
   $('l-token').value=''; $('l-key').value='';
@@ -1545,7 +1656,9 @@ function switchTab(name,btn){
   /* 首次切到才拉数据，省 API 额度 */
   const L={zip:()=>{ if(window.Zip&&Zip.init) Zip.init(); },media:()=>{ if(window.Media&&Media.ensure) Media.ensure(); if(window.BUp) BUp.init(); return Media.load(); },build:()=>Build.load(),files:()=>Files.load(),
            stats:()=>{ if(window.Stats&&Stats.load) Stats.load(); else {const b=$('m-bar'); if(b) b.innerHTML='<p class=\'muted\'>❌ Stats 模块未加载，请重新保存 manage.html</p>';} },music:()=>Music.load(),video:()=>{ if(window.Video&&Video.load) return Video.load(); const b=$('vd-list'); if(b) b.innerHTML='<div class="empty">❌ Video 模块未加载，请重新保存 manage.html</div>'; },photo:()=>{ if(window.BUp&&BUp.init) BUp.init(); return Photo.load(); }};
+  try{ applyPermUI(); }catch(e){}
   if(L[name]) safe(name,L[name]);
+  try{ applyPermUI(); }catch(e){}
 }
 
 
@@ -3401,7 +3514,7 @@ const WL={
     $('wl-list').innerHTML='<div class="mlist">'+us.map(u=>
       '<div class="li"><div class="g">'+
         '<div class="t">'+esc(u.user)+(u.disabled?' <span class="badge w">已禁用</span>':'')+'</div>'+
-        '<div class="s">key:'+esc((u.keyHash||'').slice(0,12))+'…'+(u.tokenHash?' · token:已锁定':' · token:不限')+(u.note?' · '+esc(u.note):'')+'</div>'+
+        '<div class="s">key:'+esc((u.keyHash||'').slice(0,12))+'…'+(u.tokenHash?' · token:已锁定':' · token:不限')+(u.note?' · '+esc(u.note):'')+' <span class="badge '+(normPerm(u.perm)==='owner'?'w':'')+'">'+(normPerm(u.perm)==='owner'?'👑超管':(Array.isArray(u.perm)?u.perm.map(k=>PERMS[k]?PERMS[k].name:k).join('、'):'无权限'))+'</span></div>'+
       '</div><div class="act">'+
         '<button class="mini" onclick="WL.edit(\''+esc(u.user)+'\')">改</button>'+
         '<button class="mini" onclick="WL.toggle(\''+esc(u.user)+'\')">'+(u.disabled?'启用':'禁用')+'</button>'+
@@ -3410,12 +3523,14 @@ const WL={
   },
   reset(){ this.editing=null;
     ['w-user','w-key','w-tk','w-note'].forEach(id=>{ const e=$(id); if(e) e.value=''; });
+    const pb=$('w-perm-box'); if(pb) pb.innerHTML=permCheckboxes('owner');
     $('w-dis').checked=false; },
   edit(u){
     const wl=normalizeWL(WLC||{}); const r=(wl.users||[]).find(x=>x.user===u); if(!r) return;
     this.editing=u;
     $('w-user').value=r.user; $('w-key').value=''; $('w-tk').value=r.tokenHash||'';
     $('w-note').value=r.note||''; $('w-dis').checked=!!r.disabled;
+    const pb=$('w-perm-box'); if(pb) pb.innerHTML=permCheckboxes(r.perm);
     toast('编辑「'+esc(u)+'」：私钥留空表示不修改','ok');
   },
   gen(){
@@ -3437,7 +3552,13 @@ const WL={
     /* tokenHash：64位十六进制原样当作哈希；否则当作 token 原文算哈希 */
     let tokenHash='';
     if(tkRaw){ tokenHash = /^[a-f0-9]{64}$/i.test(tkRaw) ? tkRaw.toLowerCase() : await hashTok(tkRaw); }
-    const rec={user:u,keyHash:keyHash,tokenHash:tokenHash,note:note,disabled:dis};
+    const perm=readPermForm();
+    /* 保护：不能把自己（非 owner 操作者）降级；不能改 owner 用户的权限，除非自己是 owner */
+    let finalPerm=perm;
+    if(i>=0 && !isOwner()){ finalPerm=wl.users[i].perm; }
+    if(i>=0 && normPerm(wl.users[i].perm)==='owner' && perm!=='owner' && !isOwner()){ toast('只有超级管理员能取消别人的超级管理员','err'); return; }
+    if(u===ME && perm!=='owner' && isOwner() && (wl.users||[]).filter(x=>normPerm(x.perm)==='owner'&&!x.disabled&&x.user!==u).length===0){ toast('至少要保留一个超级管理员，不能取消自己的','err'); return; }
+    const rec={user:u,keyHash:keyHash,tokenHash:tokenHash,note:note,disabled:dis,perm:finalPerm};
     if(i>=0) wl.users[i]=rec; else wl.users.push(rec);
     try{ await wlSave(wl); }
     catch(e){ toast('保存失败：'+esc(e.message||e)+'<br>没写进去，本地白名单没动','err'); return; }
@@ -3446,11 +3567,18 @@ const WL={
   },
   async toggle(u){
     const wl=normalizeWL(await wlLoad(true)); const r=(wl.users||[]).find(x=>x.user===u); if(!r) return;
+    if(u===ME){ toast('不能禁用自己','err'); return; }
+    if(normPerm(r.perm)==='owner' && !isOwner()){ toast('只有超级管理员能禁用超级管理员','err'); return; }
+    if(normPerm(r.perm)==='owner' && (wl.users||[]).filter(x=>normPerm(x.perm)==='owner'&&!x.disabled).length<=1){ toast('至少要保留一个启用的超级管理员','err'); return; }
     r.disabled=!r.disabled;
     try{ await wlSave(wl); this.render(WLC); toast(r.disabled?'已禁用':'已启用','ok'); }
     catch(e){ toast('操作失败：'+esc(e.message||e),'err'); }
   },
   async del(u){
+    if(u===ME){ toast('不能删除自己','err'); return; }
+    const _t=(WLC.users||[]).find(x=>x.user===u);
+    if(_t && normPerm(_t.perm)==='owner' && !isOwner()){ toast('只有超级管理员能删除超级管理员','err'); return; }
+    if(_t && normPerm(_t.perm)==='owner' && (WLC.users||[]).filter(x=>normPerm(x.perm)==='owner'&&!x.disabled).length<=1){ toast('至少要保留一个超级管理员，不能删','err'); return; }
     if(!confirm('确定从白名单删除「'+u+'」？\n删了这人立刻登不进来。')) return;
     const wl=normalizeWL(await wlLoad(true));
     wl.users=(wl.users||[]).filter(x=>x.user!==u);
