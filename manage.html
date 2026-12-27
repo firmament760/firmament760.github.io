@@ -4242,7 +4242,10 @@ const Zip={
     const codec=(P.mode==='webm')?'vp09.00.10.08':'avc1.640028';
     const dc=await this.decOK(this.codecOf(file,meta),meta.w||W,meta.h||H);
     const ec=await this.encOK(codec,W,H,P.br,fps);
-    if(dc&&ec) return this.webcodecsPath(file,P,wm,W,H,fps,dc,ec,meta);
+    /* WebCodecs 路径已停用：本文件的 demux() 未按 sample table 还原帧，
+       整块 mdat 会被当成一帧且 type 写死 delta，解码器必然报
+       “A key frame is required”。直接走 MediaRecorder（播放+录制）。 */
+    void dc; void ec;
     /* 回退：MediaRecorder */
     console.warn('[Zip] WebCodecs 不可用（解码'+!!dc+'/编码'+!!ec+'），回退 MediaRecorder');
     return this.recorderPath(file,P,wm,W,H,fps,meta);
