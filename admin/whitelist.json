@@ -5,21 +5,28 @@
       "keyHash": "90deb0870f6d5ea19d07200df91a958c04b101e14d32ed6e333cbc373efa5428",
       "tokenHash": "5b4746ba6135a9c6ba0ee3c56a2c438596a4aa608f4625cf03dc0ecaf6562fa1",
       "note": "主账号（tokenHash 留空=允许任意有效 token；填了就锁死那一把）",
-      "disabled": false
+      "disabled": false,
+      "perm": "owner"
     },
     {
       "user": "111",
       "keyHash": "ceb46eb2499f2ad7a68d80f839db19ecb41b9f9dcf22d268e5c3be777a786ba7",
       "tokenHash": "5b4746ba6135a9c6ba0ee3c56a2c438596a4aa608f4625cf03dc0ecaf6562fa1",
       "note": "test99",
-      "disabled": true
+      "disabled": true,
+      "perm": [
+        "announce",
+        "files",
+        "zip"
+      ]
     },
     {
       "user": "Yuyu",
       "keyHash": "f59d8f4738cef0e1bbaf04f805f0d60d860124b11accfee179f8667787833abe",
       "tokenHash": "5b4746ba6135a9c6ba0ee3c56a2c438596a4aa608f4625cf03dc0ecaf6562fa1",
       "note": "渝渝账号（授权）",
-      "disabled": true
+      "disabled": true,
+      "perm": "owner"
     }
   ],
   "allow": []
