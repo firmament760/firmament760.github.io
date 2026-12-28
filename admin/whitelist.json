@@ -3,7 +3,7 @@
     {
       "user": "mnjs121701",
       "keyHash": "892e7043b7efe39d99bfc3765edbdd29d57a6ad8b3dfaed3b21637c4ad2385",
-      "tokenHash": "96c34049dc245683c13c67cbc3b6339a2671b192a8a7ee5f949dcfb4f5513e7b",
+      "tokenHash": "",
       "note": "主账号",
       "disabled": false,
       "perm": "owner"
@@ -11,7 +11,7 @@
     {
       "user": "111",
       "keyHash": "78fc05d1e854f102d597856e1f9eb10fc6c2da298f3d27c9087f21905488ca93",
-      "tokenHash": "96c34049dc245683c13c67cbc3b6339a2671b192a8a7ee5f949dcfb4f5513e7b",
+      "tokenHash": "",
       "note": "测试号",
       "disabled": false,
       "perm": ["announce", "files", "zip"]
