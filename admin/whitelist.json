@@ -14,7 +14,11 @@
       "tokenHash": "",
       "note": "测试号",
       "disabled": false,
-      "perm": ["announce", "files", "zip"]
+      "perm": [
+        "announce",
+        "files",
+        "zip"
+      ]
     }
   ],
   "allow": []
