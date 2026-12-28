@@ -1,0 +1,1335 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>itc 广播控制平台 · 天穹控制台</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --blue:#1a6fd4; --blue-d:#12569f; --blue-l:#e8f2fd;
+  --org:#f0862a; --red:#d9403f; --grn:#3a9d4f;
+  --bg:#f0f2f5; --panel:#fff; --side:#f5f7fa;
+  --line:#d8dde4; --line2:#e9edf2;
+  --tx:#1c2128; --tx2:#5b6673; --tx3:#8d99a6;
+  --sel:#cfe4fb;
+}
+html,body{height:100%}
+body{font:13px/1.5 "Microsoft YaHei","Segoe UI",sans-serif;color:var(--tx);background:var(--bg);overflow:hidden}
+.mono{font-family:Consolas,"Courier New",monospace}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+input,select{font:inherit;color:inherit;outline:0}
+::-webkit-scrollbar{width:14px;height:14px}
+::-webkit-scrollbar-thumb{background:#c4cbd4;border:3px solid #fff;border-radius:7px}
+::-webkit-scrollbar-track{background:#fff}
+
+/* ===== 顶部两条工具栏（仿 itc） ===== */
+#bar1{height:34px;background:linear-gradient(#fff,#f2f5f9);border-bottom:1px solid var(--line);
+  display:flex;align-items:center;padding:0 8px;gap:6px}
+.logo{font-weight:700;font-size:16px;color:var(--org);letter-spacing:1px;font-style:italic;padding:0 8px 0 4px}
+.logo small{font-size:10px;color:var(--tx3);font-style:normal;font-weight:400;margin-left:4px}
+.men{display:flex;gap:1px;margin-left:6px}
+.men a{padding:4px 10px;font-size:12px;color:var(--tx2);border-radius:2px}
+.men a:hover{background:var(--blue-l);color:var(--blue)}
+.sp{flex:1}
+.tbtn{width:26px;height:24px;border:1px solid transparent;border-radius:2px;display:grid;place-items:center;font-size:13px;color:var(--tx2)}
+.tbtn:hover{border-color:var(--line);background:#fff}
+.clock{font:12px Consolas,monospace;color:var(--tx2);padding:0 6px}
+.clock b{color:var(--blue)}
+
+#bar2{height:32px;background:#fafbfd;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 8px;gap:4px}
+.btn{height:23px;padding:0 10px;border:1px solid var(--line);background:linear-gradient(#fff,#f4f6f9);
+  border-radius:2px;font-size:12px;display:inline-flex;align-items:center;gap:4px}
+.btn:hover{border-color:var(--blue);color:var(--blue)}
+.btn:active{background:#e6eef8}
+.btn.p{background:linear-gradient(#2b86e0,#1a6fd4);border-color:#155fa8;color:#fff}
+.btn.p:hover{background:linear-gradient(#3d92e6,#1f78e0);color:#fff}
+.sep{width:1px;height:18px;background:var(--line);margin:0 5px}
+.st{font-size:12px;color:var(--tx2);display:flex;align-items:center;gap:5px}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--tx3)}
+.dot.on{background:var(--grn);box-shadow:0 0 0 2px rgba(58,157,79,.18)}
+.dot.warn{background:var(--org)}
+
+/* ===== 标签条 ===== */
+#tabs{height:27px;background:#eaeef3;border-bottom:1px solid var(--line);display:flex;align-items:flex-end;padding:0 8px;gap:2px}
+.tab{padding:5px 14px;font-size:12px;background:#dfe4ea;border:1px solid var(--line);border-bottom:0;
+  border-radius:3px 3px 0 0;color:var(--tx2)}
+.tab.on{background:#fff;color:var(--blue);font-weight:600;height:23px}
+
+/* ===== 主体 ===== */
+#main{height:calc(100% - 93px);display:flex}
+#side{width:190px;background:var(--side);border-right:1px solid var(--line);overflow:auto;flex-shrink:0}
+#list{width:390px;background:#fff;border-right:1px solid var(--line);display:flex;flex-direction:column;flex-shrink:0}
+#prop{flex:1;background:#fff;overflow:auto;min-width:260px}
+.pane{display:none;height:100%}
+.pane.on{display:block}
+.pane.flex.on{display:flex}
+
+.tt{height:26px;background:linear-gradient(#f7f9fc,#eef2f7);border-bottom:1px solid var(--line);
+  display:flex;align-items:center;padding:0 8px;font-size:12px;color:var(--tx2);font-weight:600}
+.tt .sp{flex:1}
+.tree{padding:4px 0}
+.nd{padding:3px 8px 3px 16px;font-size:12px;display:flex;align-items:center;gap:5px;cursor:pointer;white-space:nowrap}
+.nd:hover{background:#eaf2fc}
+.nd.on{background:var(--sel)}
+.nd .ar{width:9px;font-size:9px;color:var(--tx3);transition:transform .12s;display:inline-block}
+.nd.op .ar{transform:rotate(90deg)}
+.nd.leaf{padding-left:28px}
+.nd .ic{font-size:12px}
+.nd .cnt{margin-left:auto;font-size:10px;color:var(--tx3);background:#e9edf2;padding:0 4px;border-radius:2px}
+.grp{font-size:11px;color:var(--tx3);padding:8px 8px 3px;font-weight:600}
+
+.lbar{height:30px;border-bottom:1px solid var(--line2);display:flex;align-items:center;padding:0 6px;gap:4px}
+.lbar input{flex:1;height:21px;border:1px solid var(--line);padding:0 6px;font-size:12px;border-radius:2px}
+.lbar input:focus{border-color:var(--blue)}
+#tracks{flex:1;overflow:auto}
+.tr{padding:5px 8px;border-bottom:1px solid #f2f4f7;cursor:pointer;display:flex;gap:6px;align-items:flex-start}
+.tr:hover{background:#f4f9ff}
+.tr.on{background:#e4f0fd;border-left:2px solid var(--blue);padding-left:6px}
+.tr .nm{font-size:12px;word-break:break-all;line-height:1.35}
+.tr .mt{font-size:10px;color:var(--tx3);margin-top:2px;display:flex;gap:5px;flex-wrap:wrap;align-items:center}
+.tag{font-size:9px;padding:0 3px;border:1px solid var(--line);border-radius:2px;color:var(--tx3);background:#fafbfd}
+.tag.l{color:#12703a;border-color:#a9d8b7;background:#eefaf1}
+.tag.b{color:#12569f;border-color:#a9c8ee;background:#eef5fd}
+.tag.n{color:#a8690c;border-color:#eedca9;background:#fdf8ec}
+
+/* 属性面板 */
+#prop .hd{height:28px;background:linear-gradient(#f7f9fc,#eef2f7);border-bottom:1px solid var(--line);
+  display:flex;align-items:center;padding:0 10px;font-size:12px;font-weight:600;color:var(--tx2)}
+#prop .bd{padding:10px 12px}
+.fld{margin-bottom:9px}
+.fld label{display:block;font-size:11px;color:var(--tx3);margin-bottom:3px}
+.fld input,.fld select{width:100%;height:24px;border:1px solid var(--line);padding:0 6px;font-size:12px;border-radius:2px;background:#fff}
+.fld input:focus,.fld select:focus{border-color:var(--blue)}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.box{border:1px solid var(--line);border-radius:2px;margin-bottom:10px}
+.box>.h{height:24px;background:#f5f7fa;border-bottom:1px solid var(--line2);display:flex;align-items:center;
+  padding:0 8px;font-size:11px;font-weight:600;color:var(--tx2)}
+.box>.c{padding:8px}
+.hint{font-size:11px;color:var(--tx3);line-height:1.6}
+.days{display:flex;gap:2px}
+.days span{width:21px;height:21px;border:1px solid var(--line);border-radius:2px;display:grid;place-items:center;
+  font-size:10px;color:var(--tx3);cursor:pointer;background:#fff}
+.days span.on{background:var(--blue);color:#fff;border-color:var(--blue-d)}
+.empty{padding:40px 12px;text-align:center;color:var(--tx3);font-size:12px;line-height:1.8}
+
+/* 任务表格 */
+#tlist{flex:1;overflow:auto}
+.tk{border-bottom:1px solid var(--line2)}
+.tkh{height:28px;display:flex;align-items:center;padding:0 6px;gap:5px;cursor:pointer;font-size:12px}
+.tkh:hover{background:#f4f9ff}
+.tkh.on{background:#e4f0fd}
+.tkh.dis .tnm{color:var(--tx3);text-decoration:line-through}
+.tkh .ar{width:9px;font-size:9px;color:var(--tx3);transition:transform .12s;display:inline-block}
+.tkh.op .ar{transform:rotate(90deg)}
+.tnm{font-weight:600}
+.mini{height:19px;padding:0 5px;border:1px solid var(--line);background:#fff;border-radius:2px;font-size:10px;line-height:1}
+.mini:hover{border-color:var(--blue);color:var(--blue)}
+.mini.ok{background:var(--grn);border-color:#2f7d41;color:#fff}
+.mini.no{background:#eef1f5;color:#7a8592}
+table.pg{width:100%;border-collapse:collapse;font-size:11px}
+table.pg th{background:#f5f7fa;border-top:1px solid var(--line2);border-bottom:1px solid var(--line2);
+  padding:3px 5px;text-align:left;font-weight:600;color:var(--tx2);white-space:nowrap}
+table.pg td{padding:3px 5px;border-bottom:1px solid #f4f6f9;white-space:nowrap}
+table.pg tr:hover td{background:#f8fbff}
+table.pg td.act{color:var(--blue)}
+table.pg td.act.r{color:var(--red)}
+.lnk{color:var(--blue);cursor:pointer;font-size:10px}
+.lnk.r{color:var(--red)}
+.addp{padding:4px 6px;font-size:11px;color:var(--blue);cursor:pointer;border-top:1px dashed var(--line2)}
+.addp:hover{background:#f4f9ff}
+.tlwrap{padding:8px;border-top:1px solid var(--line);background:#fafbfd}
+.tlwrap .h{font-size:11px;color:var(--tx2);font-weight:600;margin-bottom:5px}
+.tl{height:22px;background:#eef1f5;border:1px solid var(--line);border-radius:2px;position:relative;cursor:pointer;overflow:hidden}
+.tlm{position:absolute;top:0;bottom:0;width:2px;background:var(--red);z-index:3}
+.tlm::after{content:'';position:absolute;top:-2px;left:-2px;width:6px;height:6px;background:var(--red);border-radius:50%}
+.tlb{position:absolute;top:3px;bottom:3px;width:5px;background:var(--blue);border-radius:1px;z-index:2}
+.tlb.stop{background:var(--red)}.tlb.vol{background:#e0a020}.tlb.pz{background:#999}
+.tlax{display:flex;justify-content:space-between;font-size:9px;color:var(--tx3);margin-top:2px;font-family:Consolas,monospace}
+
+/* 分区 */
+.pz{padding:6px 8px;border-bottom:1px solid #f2f4f7;display:flex;align-items:center;gap:7px}
+.pz .nm{width:54px;font-size:12px}
+.sw{width:30px;height:15px;background:#c8cfd8;border-radius:8px;position:relative;cursor:pointer;transition:background .15s;flex-shrink:0}
+.sw i{position:absolute;top:1.5px;left:1.5px;width:12px;height:12px;background:#fff;border-radius:50%;transition:left .15s;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.sw.on{background:var(--blue)}
+.sw.on i{left:16.5px}
+.pz input[type=range]{flex:1;height:3px;-webkit-appearance:none;background:#dde3ea;border-radius:2px}
+.pz input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:11px;height:11px;background:var(--blue);border-radius:50%;cursor:pointer}
+.pz .vv{font:10px Consolas,monospace;color:var(--tx2);width:26px;text-align:right}
+
+/* 播放条 */
+#pb{height:46px;background:linear-gradient(#fbfcfe,#eef2f7);border-top:1px solid var(--line);
+  display:flex;align-items:center;padding:0 10px;gap:8px;flex-shrink:0}
+audio{display:none}
+.pbtn{width:26px;height:24px;border:1px solid var(--line);background:#fff;border-radius:2px;display:grid;place-items:center;font-size:11px}
+.pbtn:hover{border-color:var(--blue);color:var(--blue)}
+.pbtn.pl{width:62px;background:linear-gradient(#2b86e0,#1a6fd4);color:#fff;border-color:#155fa8;font-size:12px}
+.pbtn.pl:hover{color:#fff}
+.pbtn.act{background:var(--blue-l);border-color:var(--blue);color:var(--blue)}
+#seek{flex:1;height:4px;-webkit-appearance:none;background:#dde3ea;border-radius:2px;min-width:80px}
+#seek::-webkit-slider-thumb{-webkit-appearance:none;width:11px;height:11px;background:var(--blue);border-radius:50%;cursor:pointer}
+.tm{font:10px Consolas,monospace;color:var(--tx2);width:38px;text-align:center}
+#volw{width:78px;height:3px;-webkit-appearance:none;background:#dde3ea;border-radius:2px}
+#volw::-webkit-slider-thumb{-webkit-appearance:none;width:11px;height:11px;background:var(--blue);border-radius:50%;cursor:pointer}
+.np{font-size:11px;color:var(--tx2);max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.np b{color:var(--tx)}
+.badge{font-size:9px;padding:1px 4px;border-radius:2px;background:var(--blue-l);color:var(--blue);border:1px solid #a9c8ee}
+
+/* 弹窗 */
+.mask{position:fixed;inset:0;background:rgba(20,26,34,.42);display:none;place-items:center;z-index:90}
+.mask.on{display:grid}
+.dlg{background:#fff;border:1px solid #b9c1cb;border-radius:3px;min-width:400px;max-width:560px;
+  box-shadow:0 10px 34px rgba(0,0,0,.24)}
+.dlg .h{height:28px;background:linear-gradient(#f7f9fc,#e9eef4);border-bottom:1px solid var(--line);
+  display:flex;align-items:center;padding:0 10px;font-size:12px;font-weight:600}
+.dlg .h x{margin-left:auto;cursor:pointer;color:var(--tx3);font-size:14px}
+.dlg .b{padding:12px}
+.dlg .f{height:38px;border-top:1px solid var(--line2);display:flex;align-items:center;justify-content:flex-end;padding:0 10px;gap:6px}
+#logs{font:11px Consolas,monospace;padding:8px 10px;white-space:pre-wrap;color:var(--tx2);line-height:1.7}
+.cfg{font-size:11px;color:var(--tx3);line-height:1.7;padding:8px 10px}
+#toast{position:fixed;left:50%;top:74px;transform:translateX(-50%);background:rgba(28,33,40,.92);color:#fff;
+  padding:6px 14px;border-radius:3px;font-size:12px;z-index:120;display:none}
+
+/* 顶栏菜单 */
+.men a.on{background:#e3ecf7;color:#1a6fd4;}
+.mwrap{position:fixed;left:0;top:0;}
+.mwrap .menu{background:#fff;border:1px solid #c8d2dd;box-shadow:2px 3px 8px rgba(0,0,0,.14);
+  min-width:170px;padding:3px;font-size:12px;}
+.mwrap .mi{padding:6px 12px;color:#2b3640;cursor:default;white-space:nowrap;border-radius:2px;}
+.mwrap .mi:hover{background:#e8f1fb;color:#1a6fd4;}
+.mwrap .sep{height:1px;background:#e3e8ee;margin:3px 6px;}
+#pb{height:52px!important}
+#bPlay{background:#1a6fd4!important;color:#fff!important;font-weight:700!important;
+  padding:0 18px!important;font-size:13px!important;border-radius:3px!important}
+#bPlay:hover{background:#1559ad!important}
+#bStop{padding:0 12px!important}
+body.dbg *,body.dbg *:after{outline:1px solid rgba(255,0,0,.35)}
+
+/* ===== 嵌入模式（后台 iframe 内）：吃掉外层多余控件，高度自撑 ===== */
+body.embed{overflow:hidden;background:#fff}
+body.embed #bar1,
+body.embed #tabs .tab[data-p="mon"],
+body.embed #tabs .tab[data-p="log"]{display:none!important}
+body.embed #tabs .tab[data-p="pgm2"]{margin-left:auto}
+body.embed #main{height:calc(100% - 66px)}
+#tkbar{display:none;height:26px;background:#eef4fb;border-bottom:1px solid var(--line);
+  align-items:center;padding:0 10px;gap:8px;font-size:11px;color:var(--tx2)}
+body.embed #tkbar{display:flex}
+#tkbar b{color:var(--blue)}
+#tkbar .lk{color:var(--blue);cursor:pointer}
+#tkbar .lk:hover{text-decoration:underline}
+/* Token 状态灯 */
+.tkst{display:inline-flex;align-items:center;gap:4px;font-size:11px;padding:1px 7px;
+  border:1px solid var(--line);border-radius:2px;background:#fafbfd}
+.tkst.y{color:#12703a;border-color:#a9d8b7;background:#eefaf1}
+.tkst.n{color:#a8690c;border-color:#eedca9;background:#fdf8ec}
+
+</style>
+</head>
+<body>
+
+<!-- 第一条：菜单条 -->
+<div id="bar1">
+  <div class="logo">ita<small>PA Cast Control</small></div>
+  <div class="men" id="menubar"><a data-m="文件">文件</a><a data-m="编辑">编辑</a><a data-m="视图">视图</a><a data-m="设备">设备</a><a data-m="任务">任务</a><a data-m="工具">工具</a><a data-m="帮助">帮助</a></div>
+  <div class="sp"></div>
+  <span class="tkst n" id="tkSt" title="GitHub Token 状态">🔑 Token 未载入</span>
+  <button class="tbtn" title="刷新" onclick="location.reload()">⟳</button>
+  <button class="tbtn" title="帮助">?</button>
+  <div class="clock"><b id="ck">00:00:00</b> <span id="cd"></span></div>
+</div>
+
+<!-- 第二条：工具栏 -->
+<div id="bar2">
+  <button class="btn p" onclick="Plan.newTask()">＋ 新建任务</button>
+  <button class="btn" onclick="Plan.tpl()">▤ 作息模板</button>
+  <button class="btn" onclick="Plan.exp()">↓ 导出</button>
+  <button class="btn" onclick="Plan.imp()">↑ 导入</button>
+  <div class="sep"></div>
+  <button class="btn" onclick="Play.allOn()">全区开</button>
+  <button class="btn" onclick="Play.allOff()">全区关</button>
+  <div class="sep"></div>
+  <div class="st"><i class="dot" id="dSrc"></i><span id="tSrc">未接音源</span></div>
+  <div class="sp"></div>
+  <div class="st"><i class="dot on" id="dOut"></i><span id="tOut">全区输出已接通</span></div>
+</div>
+
+<!-- 标签条 -->
+<div id="tabs">
+  <div class="tab on" data-p="pgm">播放控制</div>
+  <div class="tab" data-p="pgm2">定时编程</div>
+  <div class="tab" data-p="mon">分区监听</div>
+  <div class="tab" data-p="log">日志</div>
+</div>
+
+<div id="tkbar">
+  <span>🛡 已由后台带入 Token，音乐目录按你的权限读取</span>
+  <b id="tkWho"></b>
+  <span class="sp" style="flex:1"></span>
+  <span class="lk" onclick="TK.show()">查看状态</span>
+</div>
+
+<div id="main">
+  <!-- ========== 播放控制 ========== -->
+  <div class="pane flex on" id="p-pgm" style="width:100%">
+    <div id="side">
+      <div class="grp">音 源</div>
+      <div class="nd on" data-k="local" onclick="Src.pick('local',this)"><i class="ar">▶</i><span class="ic">📁</span>本地目录<span class="cnt" id="cLocal">0</span></div>
+      <div class="nd" data-k="blog" onclick="Src.pick('blog',this)"><i class="ar">▶</i><span class="ic">☁</span>博客目录<span class="cnt" id="cBlog">0</span></div>
+      <div class="nd" data-k="mic" id="ndMic" onclick="Src.pick('mic',this)"><i class="ar">▶</i><span class="ic">🎤</span>麦克风<span class="cnt" id="cMic">未接</span></div>
+      <div class="nd" data-k="net" onclick="Src.pick('net',this)"><i class="ar">▶</i><span class="ic">🌐</span>网络流</div>
+      <div id="srcBox" style="padding:6px 8px">
+        <div id="localBox">
+          <button class="btn" style="width:100%;justify-content:center;margin-bottom:4px" onclick="Src.dir()">📂 选择文件夹</button>
+          <button class="btn" style="width:100%;justify-content:center" onclick="Src.dirFallback()">降级选择</button>
+          <div class="hint" style="margin-top:5px">零上传，仅内存中</div>
+        </div>
+        <div id="blogBox" style="display:none">
+          <div class="fld"><label>仓库</label><input id="bRepo" value="firmament760/firmament760.github.io"></div>
+          <div class="row">
+            <div class="fld"><label>分支</label><input id="bBranch" value="main"></div>
+            <div class="fld"><label>目录</label><input id="bDir" value="assets/music" placeholder="留空=探测"></div>
+          </div>
+          <button class="btn" style="width:100%;justify-content:center" onclick="Src.blog()">☁ 读取博客目录</button>
+        </div>
+        <div id="netBox" style="display:none">
+          <div class="fld"><label>流地址 / m3u</label><input id="nUrl" placeholder="https://..."></div>
+          <button class="btn" style="width:100%;justify-content:center" onclick="Src.net()">＋ 加入列表</button>
+        </div>
+        <div id="micBox" style="display:none">
+          <div class="fld"><label>设备</label><select id="micDev"><option value="">默认设备</option></select></div>
+          <div class="row">
+            <div class="fld"><label>增益 %</label><input id="micGain" type="number" value="100" min="0" max="200" oninput="Mic.setGain(this.value)"></div>
+            <div class="fld"><label>回声消除</label>
+              <select id="micAec"><option value="1">开</option><option value="0">关</option></select></div>
+          </div>
+          <button class="btn p" style="width:100%;justify-content:center;margin-bottom:4px" id="micBtn" onclick="Mic.toggle()">🎤 开启麦克风</button>
+          <button class="btn" style="width:100%;justify-content:center" onclick="Mic.refresh()">⟳ 刷新设备</button>
+          <div class="hint" style="margin-top:5px">直接调用本机麦克风，不上传。<br>开麦后可像曲目一样被编程控制。<br>file:// 下需改用 localhost 或 Edge。</div>
+        </div>
+      </div>
+      <div class="grp">分 区 矩 阵</div>
+      <div id="zones"></div>
+      <div style="padding:6px 8px;display:flex;gap:4px">
+        <button class="btn" style="flex:1;justify-content:center" onclick="Play.allOn()">全区开</button>
+        <button class="btn" style="flex:1;justify-content:center" onclick="Play.allOff()">全区关</button>
+      </div>
+      <div class="grp">系 统</div>
+      <div class="nd leaf" onclick="Toast('使用说明：左侧选音源→中间点曲目→底部播放。定时编程在第二个标签。')">📖 使用说明</div>
+      <div class="nd leaf" onclick="Plan.exp()">↓ 导出配置</div>
+      <div class="nd leaf" onclick="Plan.imp()">↑ 导入配置</div>
+      <div class="nd leaf" style="color:#c0392b" onclick="if(confirm('清空本地配置？')){localStorage.clear();location.reload()}">✕ 清空数据</div>
+    </div>
+
+    <div id="list">
+      <div class="lbar">
+        <input id="q" placeholder="搜索曲目 / 路径…" oninput="Trk.render()">
+        <button class="tbtn" onclick="Trk.reload()">⟳</button>
+      </div>
+      <div class="lbar">
+        <select id="fType" onchange="Trk.render()" style="flex:1;height:21px;border:1px solid #d8dde4;font-size:11px">
+          <option value="">全部类型</option>
+        </select>
+        <select id="fSort" onchange="Trk.render()" style="width:74px;height:21px;border:1px solid #d8dde4;font-size:11px">
+          <option value="name">按名称</option><option value="mtime">按时间</option><option value="size">按大小</option>
+        </select>
+      </div>
+      <div id="tracks"></div>
+    </div>
+
+    <div id="prop">
+      <div class="hd">播放控制 · 播放器</div>
+      <div class="bd">
+        <div class="box">
+          <div class="h">当前曲目</div>
+          <div class="c">
+            <div id="npTitle" style="font-size:13px;font-weight:600;margin-bottom:4px">— 未选择 —</div>
+            <div id="npPath" class="hint" style="word-break:break-all">从中间列表点选曲目</div>
+            <div style="margin-top:7px;display:flex;gap:4px">
+              <span class="badge" id="npSrc">—</span><span class="badge" id="npZone">全区</span>
+              <span class="badge" id="npMode">列表循环</span>
+            </div>
+          </div>
+        </div>
+        <div class="box">
+          <div class="h">分区输出（逻辑分区）</div>
+          <div class="c hint">分区开关只控制该路是否出声，<b>不影响播放</b>。浏览器无法驱动真实定压喇叭，需后端/声卡扩展。</div>
+        </div>
+        <div class="box">
+          <div class="h">音源配置</div>
+          <div class="c cfg" id="cfgBox">尚未接入音源</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== 定时编程（itc：左树 + 中表 + 右属性） ========== -->
+  <div class="pane flex" id="p-pgm2" style="width:100%">
+    <div id="side">
+      <div class="tt">任务库<div class="sp"></div><span style="font-weight:400;color:#8d99a6" id="tkStat">0</span></div>
+      <div style="padding:5px;border-bottom:1px solid #d8dde4;display:flex;gap:3px">
+        <button class="btn" style="flex:1;justify-content:center;font-size:11px" onclick="Plan.newTask()">＋ 任务</button>
+        <button class="btn" style="flex:1;justify-content:center;font-size:11px" onclick="Plan.tpl()">模板</button>
+      </div>
+      <div style="flex:1;overflow:auto">
+        <div class="tree" id="taskTree"></div>
+      </div>
+    </div>
+
+    <div id="list">
+      <div class="tt">编程列表<div class="sp"></div><span style="font-weight:400;color:#8d99a6" id="pgStat"></span></div>
+      <div id="tlist">
+        <div class="empty" style="padding-top:60px">◲ 选择左侧任务<br><span style="font-size:11px">展开后查看该任务下的编程项</span></div>
+      </div>
+      <div class="tlwrap" id="tlWrap" style="display:none">
+        <div class="h">今日时间轴（<span id="tlN">0</span> 项）</div>
+        <div class="tl" id="tl" onclick="Plan.tlJump(event)"></div>
+        <div class="tlax"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>23:59</span></div>
+        <div class="hint" style="margin-top:4px">蓝=播放 红=停止 黄=音量/分区</div>
+      </div>
+    </div>
+
+    <div id="prop">
+      <div class="hd">任务属性 / 编程属性</div>
+      <div class="bd" id="propBody">
+        <div class="empty">◲ 选中任务 → 编辑属性<br>选中编程项 → 编辑该条编程<br><span style="font-size:11px">允许/禁止 控制任务是否生效</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 分区监听 -->
+  <div class="pane" id="p-mon" style="width:100%;padding:14px">
+    <div class="box"><div class="h">分区状态</div><div class="c">
+      <table class="pg" style="font-size:12px"><tr><th>分区</th><th>开关</th><th>音量</th><th>状态</th></tr><tbody id="monTb"></tbody></table>
+    </div></div>
+    <div class="box"><div class="h">说明</div><div class="c hint">
+      分区为逻辑分区，用于编排与状态显示。真实多路监听需硬件矩阵 + 后端推流支持，纯前端页面无法实现。
+    </div></div>
+  </div>
+
+  <!-- 日志 -->
+  <div class="pane" id="p-log" style="width:100%;display:flex;flex-direction:column">
+    <div class="lbar">
+      <button class="btn" onclick="Logs.render()">⟳ 刷新</button>
+      <button class="btn" onclick="Logs.clear()">✕ 清空</button>
+      <div class="sp"></div><span class="hint" id="logN"></span>
+    </div>
+    <div id="logs" style="flex:1;overflow:auto"></div>
+  </div>
+</div>
+
+<!-- 播放条 -->
+<div id="pb">
+  <button class="pbtn" id="bPrev" title="上一曲" onclick="Play.prev()">⏮</button>
+  <button class="pbtn pl" id="bPlay" title="播放 / 暂停（空格）" onclick="Play.toggle()">▶ 播放</button>
+  <button class="pbtn" id="bStop" title="停止（S）" onclick="Play.stop()">⏹ 停止</button>
+  <button class="pbtn" id="bNext" title="下一曲" onclick="Play.next()">⏭</button>
+  <div class="sep"></div>
+  <span class="tm" id="tCur">00:00</span>
+  <input id="seek" type="range" min="0" max="100" value="0" oninput="Play.seek(this.value)">
+  <span class="tm" id="tDur">00:00</span>
+  <div class="sep"></div>
+  <span style="font-size:11px;color:#5b6673">音量</span>
+  <input id="volw" type="range" min="0" max="100" value="80" oninput="Play.vol(this.value)">
+  <span class="tm" id="tVol">80</span>
+  <button class="pbtn" id="bMode" onclick="Play.mode()" title="播放模式">🔁</button>
+  <div class="sep"></div>
+  <div class="np" id="npBar">未选择曲目</div>
+</div>
+
+<audio id="au"></audio>
+<div id="toast"></div>
+
+<!-- 任务弹窗 -->
+<div class="mask" id="mTask">
+  <div class="dlg" style="min-width:430px">
+    <div class="h"><span id="mTaskT">新建任务</span><x onclick="UI.close('mTask')">✕</x></div>
+    <div class="b">
+      <div class="fld"><label>任务名称</label><input id="tName" placeholder="如：作息铃声 / 中考静音"></div>
+      <div class="fld"><label>重复（日 一 … 六）</label><div class="days" id="tDays"></div></div>
+      <div class="row">
+        <div class="fld"><label>分区</label><select id="tZone"><option value="">全区</option></select></div>
+        <div class="fld"><label>模式</label><select id="tMode">
+          <option value="single">单曲播放</option><option value="loop">循环</option><option value="stop">单曲停止</option>
+        </select></div>
+      </div>
+      <div class="fld"><label>音量</label><input id="tVol2" type="number" min="0" max="100" value="80"></div>
+    </div>
+    <div class="f"><button class="btn" onclick="UI.close('mTask')">取消</button><button class="btn p" onclick="Plan.saveTask()">确定</button></div>
+  </div>
+</div>
+
+<!-- 编程弹窗 -->
+<div class="mask" id="mProg">
+  <div class="dlg">
+    <div class="h"><span id="mProgT">添加编程</span><x onclick="UI.close('mProg')">✕</x></div>
+    <div class="b">
+      <div class="row">
+        <div class="fld"><label>时间</label><input id="pTime" type="time" step="1" value="08:00:00"></div>
+        <div class="fld"><label>动作</label><select id="pAct" onchange="Plan.actChange()">
+          <option>播放</option><option>停止</option><option>音量</option><option>分区</option><option>文字消息</option>
+        </select></div>
+      </div>
+      <div class="fld"><label>目标（曲目 / 分区 / 消息）</label>
+        <input id="pTgt" list="tgtList" placeholder="点右侧▾从曲库选，或直接输入" oninput="Plan.tgtHint()" style="flex:1"><button class="btn" style="padding:3px 8px" onclick="Plan.pickTgt()" title="从当前曲库选择">▾</button></div><div id="tgtHint" style="font-size:11px;color:#8d99a6;padding:2px 0 0"></div><div class="fld" style="display:none">
+        <datalist id="tgtList"></datalist>
+      </div>
+      <div class="row">
+        <div class="fld"><label>时长（秒，0=不限）</label><input id="pDur" type="number" min="0" value="0"></div>
+        <div class="fld"><label>&nbsp;</label><button class="btn" style="width:100%;justify-content:center" onclick="Plan.pickTrack()">▾ 从曲库选</button></div>
+      </div>
+      <div class="hint">提示：时长到点自动停止该曲。分区动作目标填分区名（操场/教学楼…）。</div>
+    </div>
+    <div class="f"><button class="btn" onclick="UI.close('mProg')">取消</button><button class="btn p" onclick="Plan.saveProg()">确定</button></div>
+  </div>
+</div>
+
+<script>
+/* ================= 基础 ================= */
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function Toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',2200);}
+const UI={
+  tab(e,p){document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',e===x));
+    document.querySelectorAll('.pane').forEach(x=>x.classList.toggle('on',x.id==='p-'+p));},
+  open(id){$(id).classList.add('on');},close(id){$(id).classList.remove('on');}
+};
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>UI.tab(t,t.dataset.p));
+setInterval(()=>{const d=new Date();$('ck').textContent=d.toLocaleTimeString('zh-CN',{hour12:false});
+  $('cd').textContent=(d.getMonth()+1)+'/'+d.getDate()+' 周'+'日一二三四五六'[d.getDay()];},1000);
+
+const Logs={
+  get(){try{return JSON.parse(localStorage.getItem('pa_log')||'[]')}catch(e){return[]}},
+  add(m){const a=this.get();a.unshift(new Date().toLocaleTimeString('zh-CN',{hour12:false})+'  '+m);
+    localStorage.setItem('pa_log',JSON.stringify(a.slice(0,300)));this.render();},
+  render(){const a=this.get();$('logs').textContent=a.join('\n')||'（暂无日志）';$('logN').textContent=a.length+' 条';},
+  clear(){localStorage.removeItem('pa_log');this.render();}
+};
+
+/* ================= 音源 & 曲目 ================= */
+const AEX=['mp3','wav','m4a','ogg','aac','flac','opus'];
+/* =============================================================
+   TK · Token 桥（后台 → 广播系统）
+   -------------------------------------------------------------
+   三种取法，按序回退：
+     ① postMessage {type:'tq-auth',token,user}   ← 后台 iframe 推送
+     ② URL 参数  ?tqtk=xxx （仅 sessionStorage，不留 localStorage）
+     ③ 同源自读 localStorage tq_tk / tq_tk_s      ← 同域部署兜底
+   ★ Token 只存内存 + sessionStorage，不写 localStorage
+   ============================================================== */
+const TK={
+  v:'', user:'', from:'',
+  LS:'tq_tk_cast',
+  get(){ return this.v || this._s() || ''; },
+  _s(){ try{ return sessionStorage.getItem(this.LS)||''; }catch(e){ return ''; } },
+  put(t,u,f){
+    t=String(t||'').trim();
+    this.v=t; this.user=u||''; this.from=f||'';
+    try{ t ? sessionStorage.setItem(this.LS,t) : sessionStorage.removeItem(this.LS); }catch(e){}
+    this.paint();
+    if(t && window.Src && Src.mode==='blog' && Src.scanBlog) { try{ Src.scanBlog(); }catch(e){} }
+    return true;
+  },
+  paint(){
+    const e=document.getElementById('tkSt'); if(!e) return;
+    const has=!!this.get();
+    e.className='tkst '+(has?'y':'n');
+    e.textContent = has ? ('🔑 Token 已载入'+(this.from?'（'+this.from+'）':'')) : '🔑 Token 未载入';
+    e.title = has ? ('来源：'+(this.from||'未知')+(this.user?'\n用户：'+this.user:'')+'\n用于读取音乐目录（含私有仓库/提配额）')
+                  : '未拿到 Token，音乐目录只能按匿名公开访问（私有仓库会被拒绝）';
+    const w=document.getElementById('tkWho');
+    if(w) w.textContent = this.user ? ('· '+this.user) : '';
+  },
+  show(){
+    var has=!!this.get();
+    var msg='Token 状态：'+(has?'已载入':'未载入')
+      +'\n来源：'+(this.from||'—')
+      +'\n用户：'+(this.user||'—')
+      +'\n\n';
+    msg += has ? '音乐目录请求会带 Authorization 头。'
+                : '未载入时只能匿名读公开仓库，私有仓库或超配额会被拒绝。\n建议从后台「广播系统」入口进入。';
+    alert(msg);
+  },
+  init(){
+    /* ② URL 参数 */
+    try{
+      const q=new URLSearchParams(location.search);
+      const t=q.get('tqtk');
+      if(t){ this.put(t, q.get('tqui')||'', 'URL参数');
+             try{ q.delete('tqtk'); q.delete('tqui');
+                  const u=location.pathname+'?'+q.toString().replace(/\?$/,'');
+                  history.replaceState(null,'',u); }catch(e){}
+             return; }
+    }catch(e){}
+    /* ③ 同源自读 */
+    try{
+      const raw=localStorage.getItem('tq_tk')||localStorage.getItem('tq_tk_s')||'';
+      if(raw){ let o=null; try{ o=JSON.parse(raw); }catch(_){}
+               if(o&&(o.token||o.tk)) this.put(o.token||o.tk, o.user||o.who||'', '同源会话');
+               else if(/^[A-Za-z0-9_.-]{20,}$/.test(raw)) this.put(raw,'','同源会话'); }
+    }catch(e){}
+    this.paint();
+  }
+};
+/* ① 父窗口推送 */
+window.addEventListener('message',function(ev){
+  const d=ev.data||{};
+  if(d.type==='tq-auth'){ TK.put(d.token,d.user,'后台推送'); }
+});
+try{ if(window.parent && window.parent!==window) window.parent.postMessage({type:'tq-cast-ready'},'*'); }catch(e){}
+
+const Src={
+  mode:'local', dirH:null, list:[],
+  pick(m,el){
+    this.mode=m;
+    // 高亮 + 箭头：全部复位，只给当前项展开
+    document.querySelectorAll('#side .nd').forEach(function(x){
+      x.classList.remove('on');
+      var a=x.querySelector('.ar'); if(a) a.textContent='▶';
+    });
+    if(el){ el.classList.add('on'); var ar=el.querySelector('.ar'); if(ar) ar.textContent='▼'; }
+    // 面板：先全关，再开当前的（四个音源同一套逻辑）
+    var boxes={local:'localBox',blog:'blogBox',mic:'micBox',net:'netBox'};
+    Object.keys(boxes).forEach(function(k){
+      var n=document.getElementById(boxes[k]); if(n) n.style.display='none';
+    });
+    var cur=document.getElementById(boxes[m]); if(cur) cur.style.display='';
+    if(m==='mic'&&window.Mic&&Mic.refresh){ try{ Mic.refresh(); }catch(_){} }
+  },
+  async dir(){
+    if(!('showDirectoryPicker' in window)){return this.dirFallback();}
+    try{
+      this.dirH=await showDirectoryPicker({mode:'read'});
+      $('cLocal').textContent='…';
+      this.list=await this._walk(this.dirH,'');
+      $('cLocal').textContent=this.list.length;
+      $('dSrc').classList.add('on');$('tSrc').textContent='本地：'+this.dirH.name;
+      $('cfgBox').innerHTML='<b>本地目录</b>　'+esc(this.dirH.name)+'　'+this.list.length+' 个音频<br>零上传，仅本次会话内存中；刷新后需重新授权。';
+      Trk.fillType();Trk.render();Logs.add('接入本地目录 '+this.dirH.name+'（'+this.list.length+'）');
+      Toast('已读取 '+this.list.length+' 个音频');
+      if(this.list.length&&!Play.q.length)Play.load(this.list,0);
+    }catch(e){ if(e.name!=='AbortError'){Toast('读取失败：'+e.message);Logs.add('本地目录失败 '+e.message);} }
+  },
+  async _walk(d,p){
+    const out=[];const SK=/^(node_modules|\.git|dist|\.astro|_site|\.vercel|build|\.next)$/;
+    for await(const [n,h] of d.entries()){
+      if(h.kind==='directory'){ if(SK.test(n))continue; out.push(...await this._walk(h,p?p+'/'+n:n)); }
+      else{
+        const i=n.lastIndexOf('.'),ex=i>0?n.slice(i+1).toLowerCase():'';
+        if(AEX.includes(ex)){ const f=await h.getFile();
+          out.push({name:n.slice(0,i),file:f,url:URL.createObjectURL(f),size:f.size,mtime:f.lastModified,
+            path:p?p+'/'+n:n,src:'LOCAL',ext:ex}); }
+      }
+    }
+    return out.sort((a,b)=>a.name.localeCompare(b.name,'zh'));
+  },
+  dirFallback(){
+    const i=document.createElement('input');i.type='file';i.webkitdirectory='';i.multiple='';
+    i.onchange=e=>{const fs=[...e.target.files].filter(f=>AEX.includes((f.name.split('.').pop()||'').toLowerCase()));
+      this.list=fs.map(f=>({name:f.name.replace(/\.[^.]+$/,''),file:f,url:URL.createObjectURL(f),size:f.size,
+        mtime:f.lastModified,path:f.webkitRelativePath||f.name,src:'LOCAL',ext:f.name.split('.').pop().toLowerCase()}))
+        .sort((a,b)=>a.name.localeCompare(b.name,'zh'));
+      $('cLocal').textContent=this.list.length;$('dSrc').classList.add('on');$('tSrc').textContent='本地（降级）';
+      Trk.fillType();Trk.render();Toast('已读取 '+this.list.length+' 个音频');
+      if(this.list.length&&!Play.q.length)Play.load(this.list,0);};
+    i.click();
+  },
+  async blog(){
+    const r=$('bRepo').value.trim(),b=$('bBranch').value.trim()||'main',d=$('bDir').value.trim();
+    if(!r)return Toast('填仓库');
+    const RAW='https://raw.githubusercontent.com/'+r+'/'+b+'/';
+    const API='https://api.github.com/repos/'+r+'/git/trees/'+b+'?recursive=1';
+    const TK_=TK.get(), AH=TK_?{'Authorization':'Bearer '+TK_,'Accept':'application/vnd.github+json'}:{};
+    if(TK_)Logs.add('🔑 音乐目录请求已带 Token（'+(TK.from||'?')+'）');
+    else Logs.add('⚠ 未载入 Token，音乐目录按匿名公开访问');
+    try{
+      let dirs=d?[d.replace(/^\/+|\/+$/g,'')]:null;
+      if(!dirs){
+        const cand=['assets/music','assets/audio','public/music','music','static/music','assets/mp3','audio'];
+        const j=await (await fetch(API,{headers:AH})).json();
+        const all=(j.tree||[]).map(x=>x.path);
+        dirs=cand.filter(c=>all.some(p=>p.toLowerCase().startsWith(c.toLowerCase()+'/')));
+        if(!dirs.length)dirs=['assets/music'];
+      }
+      let items=[];
+      for(const dir of dirs){
+        let j;
+        try{ j=await (await fetch(RAW+dir+'/manifest.json?t='+Date.now(),{headers:AH})).json(); }
+        catch(e){}
+        if(Array.isArray(j)&&j.length){
+          items.push(...j.map(x=>({name:x.name||x.title||(x.file||'').replace(/\.[^.]+$/,''),
+            url:/^https?:/i.test(x.url||x.file||'')?(x.url||x.file):RAW+dir+'/'+(x.file||x.url),
+            size:x.size||0,mtime:0,path:dir+'/'+(x.file||x.url||''),src:'BLOG',ext:(x.file||'').split('.').pop()||''})));
+        }else{
+          const t=await (await fetch(API,{headers:AH})).json();
+          items.push(...(t.tree||[]).filter(x=>x.type==='blob'&&x.path.toLowerCase().startsWith(dir.toLowerCase()+'/')
+            &&AEX.includes((x.path.split('.').pop()||'').toLowerCase()))
+            .map(x=>({name:x.path.split('/').pop().replace(/\.[^.]+$/,''),url:RAW+encodeURI(x.path),
+              size:x.size||0,mtime:0,path:x.path,src:'BLOG',ext:x.path.split('.').pop()})));
+        }
+      }
+      this.list=items.sort((a,b2)=>a.name.localeCompare(b2.name,'zh'));
+      $('cBlog').textContent=this.list.length;
+      $('dSrc').classList.add('on');$('tSrc').textContent='博客：'+d;
+      $('cfgBox').innerHTML='<b>博客目录</b>　'+esc(r)+' @ '+esc(b)+' / '+esc(dirs.join(', '))
+        +'<br>'+this.list.length+' 个音频（raw 直链，不耗 API 配额）';
+      Trk.fillType();Trk.render();Logs.add('读取博客目录 '+dirs.join(',')+' → '+this.list.length+' 项');
+      Toast(this.list.length?'已读取 '+this.list.length+' 个音频':'未找到音频，检查目录/分支');
+      if(this.list.length&&!Play.q.length)Play.load(this.list,0);
+    }catch(e){Toast('读取失败：'+e.message);Logs.add('博客目录失败 '+e.message);}
+  },
+  net(){
+    const u=$('nUrl').value.trim();if(!u)return Toast('填地址');
+    this.list.push({name:u.split('/').pop()||'网络流',url:u,size:0,mtime:0,path:u,src:'NET',ext:'stream'});
+    Trk.fillType();Trk.render();Toast('已加入');
+    if(!Play.q.length)Play.load(this.list,0);
+  }
+};
+const Trk={
+  fillType(){const s=new Set();Src.list.forEach(t=>s.add(t.ext||'?'));
+    const el=$('fType'),v=el.value;
+    el.innerHTML='<option value="">全部类型 ('+Src.list.length+')</option>'+[...s].map(e=>'<option>'+esc(e)+'</option>').join('');
+    el.value=v;},
+  reload(){if(Src.mode==='blog')Src.blog();else if(Src.mode==='local'&&Src.dirH)Src.dir();else Toast('重新搜索列表');},
+  render(){
+    const q=$('q').value.trim().toLowerCase(),ty=$('fType').value,so=$('fSort').value;
+    let a=Src.list.filter(t=>(!ty||t.ext===ty)&&(!q||(t.name+t.path).toLowerCase().includes(q)));
+    a.sort((x,y)=>so==='size'?(y.size-x.size):so==='mtime'?(y.mtime-x.mtime):x.name.localeCompare(y.name,'zh'));
+    const el=$('tracks');
+    el.innerHTML=a.length?a.map(t=>{
+      const i=Src.list.indexOf(t);
+      return '<div class="tr'+(Play.idx===i?' on':'')+'" onclick="Play.load(Src.list,'+i+');Play.toggle()">'
+        +'<div style="flex:1;min-width:0"><div class="nm">'+esc(t.name)+'</div>'
+        +'<div class="mt"><span class="tag '+(t.src==='LOCAL'?'l':t.src==='BLOG'?'b':'n')+'">'+t.src+'</span>'
+        +'<span>'+esc(t.ext||'')+'</span>'+(t.size?'<span>'+(t.size/1048576).toFixed(2)+'MB</span>':'')
+        +'<span style="opacity:.7">'+esc(t.path)+'</span></div></div></div>';
+    }).join(''):'<div class="empty">未找到音频'+(Src.mode==='blog'?'<br>建议在目录放 manifest.json':'')+'</div>';
+  }
+};
+
+/* ================= 麦克风音源（像曲目一样可被编程） ================= */
+const Mic={
+  on:false,ctx:null,src:null,gain:null,stream:null,devices:[],
+  TRACK:{name:'麦克风（实时采播）',path:'MIC://麦克风',ext:'mic',src:'MIC',size:0,mtime:0,mic:true},
+  supported(){return !!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&(window.AudioContext||window.webkitAudioContext));},
+  pick(el){ Src.pick('mic', el||document.getElementById('ndMic')); },
+  async refresh(){
+    if(!this.supported())return;
+    try{const ds=await navigator.mediaDevices.enumerateDevices();
+      this.devices=ds.filter(d=>d.kind==='audioinput');
+      const s=document.getElementById('micDev');
+      if(s)s.innerHTML='<option value="">默认设备</option>'+this.devices.map((d,i)=>
+        '<option value="'+d.deviceId+'">'+((d.label||('麦克风'+(i+1))).replace(/</g,'')+'</option>')).join('');
+    }catch(e){}
+  },
+  setGain(v){const g=Math.max(0,Math.min(2,(+v||100)/100));
+    if(this.gain&&this.ctx)this.gain.gain.setTargetAtTime(g,this.ctx.currentTime,0.02);},
+  async open(){
+    if(this.on)return true;
+    if(!this.supported()){Toast('当前环境不支持麦克风（需 https/localhost）');Logs.add('麦克风不可用：非安全上下文');return false;}
+    try{
+      const did=(document.getElementById('micDev')||{}).value||'';
+      const aec=(document.getElementById('micAec')||{}).value!=='0';
+      this.stream=await navigator.mediaDevices.getUserMedia({audio:{deviceId:did?{exact:did}:undefined,
+        echoCancellation:aec,noiseSuppression:true,autoGainControl:true}});
+      const AC=window.AudioContext||window.webkitAudioContext;
+      if(!this.ctx)this.ctx=new AC();
+      if(this.ctx.state==='suspended')await this.ctx.resume();
+      this.src=this.ctx.createMediaStreamSource(this.stream);
+      this.gain=this.ctx.createGain();
+      this.gain.gain.value=Math.max(0,Math.min(2,((+((document.getElementById('micGain')||{}).value))||100)/100));
+      this.src.connect(this.gain);this.gain.connect(this.ctx.destination);
+      this.on=true;this.paint();this.push();
+      Logs.add('麦克风已开启'+(did?' · 指定设备':' · 默认设备'));Toast('🎤 麦克风已开启');
+      return true;
+    }catch(e){
+      let m='麦克风开启失败';
+      if(e&&(e.name==='NotAllowedError'||e.name==='PermissionDeniedError'))m='麦克风被拒绝（请允许浏览器权限）';
+      else if(e&&(e.name==='NotFoundError'||e.name==='OverconstrainedError'))m='找不到麦克风设备';
+      else if(location.protocol==='file:')m='file:// 下无法调用麦克风，请用 localhost 或 Edge 打开';
+      Logs.add(m);Toast('✕ '+m);return false;
+    }
+  },
+  close(){
+    if(!this.on)return;
+    try{this.stream&&this.stream.getTracks().forEach(t=>t.stop());}catch(e){}
+    try{this.src&&this.src.disconnect();this.gain&&this.gain.disconnect();}catch(e){}
+    this.on=false;this.paint();this.pull();
+    Logs.add('麦克风已关闭');Toast('麦克风已关闭');
+  },
+  toggle(){return this.on?(this.close(),false):this.open();},
+  paint(){
+    const b=document.getElementById('micBtn'),c=document.getElementById('cMic'),d=document.getElementById('dSrc'),t=document.getElementById('tSrc');
+    if(b){b.textContent=this.on?'⏹ 关闭麦克风':'🎤 开启麦克风';b.className=this.on?'btn ':'btn p';}
+    if(c){c.textContent=this.on?'采播中':'未接';c.style.background=this.on?'#2e7d32':'';c.style.color=this.on?'#fff':'';}
+    if(this.on){if(d)d.style.background='#2e7d32';if(t)t.textContent='麦克风（实时采播）';}
+    else{if(d)d.style.background='';if(t)t.textContent=(typeof Src!=='undefined'&&Src.list&&Src.list.length)?'已接入音源':'未接音源';}
+  },
+  /* 把麦克风当成曲库里的一条“曲目”，这样它就能被选中、被编程 */
+  push(){
+    if(Src.list.some(x=>x.mic))return;
+    Src.list.unshift(Object.assign({},this.TRACK));
+    if(typeof Play!=='undefined')Play.q=Src.list;
+    if(typeof UI!=='undefined'&&UI.wipe)Src.render&&Src.render();
+  },
+  pull(){
+    const i=Src.list.findIndex(x=>x.mic);
+    if(i>=0){Src.list.splice(i,1);
+      if(typeof Play!=='undefined'){if(Play.idx===i){Play.idx=-1;Play.paint&&Play.paint();}Play.q=Src.list;}
+      Src.render&&Src.render();}
+  }
+};
+const MicRender={
+  btn(t){return '<button class="btn" title="麦克风开关" onclick="event.stopPropagation();MicRender.toggle(\''+t.id+'\')">'
+    +(t.micOn?'🎤开麦':'🎤禁麦')+'</button>';},
+  toggle(id){const t=(Plan.tasks||[]).find(x=>x.id===id);if(!t)return;
+    t.micOn=!t.micOn;Plan.save&&Plan.save();Plan.renderTree&&Plan.renderTree();Plan.renderList&&Plan.renderList();
+    if(t.micOn) Mic.open(); else Mic.close();}
+};
+
+/* ================= 播放器 ================= */
+const ZONES=['操场','教学楼','走廊','食堂','办公区','宿舍'];
+const Play={
+  setVol(v){return this.vol(v);},
+  au:null,q:[],idx:-1,mode:'list',vol:80,gain:1,zoneOn:true,zVol:{},
+  init(){this.au=$('au');ZONES.forEach(z=>this.zVol[z]=80);
+    this.au.onended=()=>{if(this.mode==='one'){this.paint();return;}
+      if(this.idx<this.q.length-1){this.idx++;this._p();}else if(this.mode==='list'){this.idx=0;this._p();}else this.paint();};
+    this.au.ontimeupdate=()=>{if(this.au.duration){$('seek').value=this.au.currentTime/this.au.duration*100;
+      $('tCur').textContent=this.fmt(this.au.currentTime);}};
+    this.au.onloadedmetadata=()=>{$('tDur').textContent=this.fmt(this.au.duration);this._gain();};
+    this.au.onerror=()=>{Logs.add('音频加载失败：'+(this.cur()?this.cur().name:'?'));};
+    setInterval(()=>this.tick(),500);this.renderZ();try{this.keep();this.unlock();}catch(e){}},
+  fmt(s){s=Math.max(0,s|0);return String(s/60|0).padStart(2,'0')+':'+String(s%60).padStart(2,'0');},
+  load(arr,i){this.q=arr;this.idx=i;this._p();},
+  cur(){return this.q[this.idx]||null},
+  _p(){const t=this.cur();if(!t)return;
+    if(this.au.src!==t.url){this.au.src=t.url;this.au.volume=this.vol/100*this.gain;}
+    $('bPlay').textContent='❚❚ 暂停';$('npBar').innerHTML='<b>'+esc(t.name)+'</b>　'+esc(t.src);
+    $('npTitle').textContent=t.name;$('npPath').textContent=t.path;
+    $('npSrc').textContent=t.src;Trk.render();Logs.add('播放 '+t.name+'（'+t.src+'）');this._fired={};},
+  toggle(){if(!this.cur()){if(Src.list.length)this.load(Src.list,0);else return Toast('先接入音源');}
+    if(this.au.paused){this._p();var _t=this;this.au.play().then(function(){Logs.add('✔ 手动播放 volume='+_t.au.volume+' muted='+_t.au.muted+' paused='+_t.au.paused);setTimeout(function(){Logs.add('▶ 出声确认 t='+_t.au.currentTime.toFixed(2)+'s paused='+_t.au.paused);},1000);}).catch(e=>Toast('播放被拦截：'+e.message));}
+    else{this.au.pause();$('bPlay').textContent='▶ 播放';Logs.add('暂停');}},
+  stop(){this.au.pause();this.au.currentTime=0;$('bPlay').textContent='▶ 播放';Logs.add('停止');},
+  prev(){if(this.idx>0){this.idx--;this._p();this.au.play();}},
+  next(){if(this.idx<this.q.length-1){this.idx++;this._p();this.au.play();}},
+  seek(v){if(this.au.duration)this.au.currentTime=v/100*this.au.duration;},
+  vol(v){this.vol=+v;$('tVol').textContent=v;this._gain();},
+  mode(){this.mode=this.mode==='list'?'one':this.mode==='one'?'seq':'list';
+    $('bMode').textContent=this.mode==='list'?'🔁':this.mode==='one'?'🔂':'➡';
+    $('bMode').classList.toggle('act',this.mode!=='list');
+    $('npMode').textContent={list:'列表循环',one:'单曲循环',seq:'顺序播放'}[this.mode];
+    Toast('模式：'+$('npMode').textContent);},
+  _gain(){var v=this.vol/100*this.gain;var n=(typeof v==='number'&&isFinite(v))?Math.max(0,Math.min(1,v)):1;try{this.au.volume=n;}catch(e){}try{if(this.au.src)this.au.muted=(n===0);}catch(e){}},keep(){if(this._k)return;this._k=1;var go=function(){try{var a=new Audio('data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=');a.volume=0;a.loop=true;a.play().catch(function(){});}catch(e){}['click','keydown','touchstart'].forEach(function(k){document.removeEventListener(k,go,true);});};['click','keydown','touchstart'].forEach(function(k){document.addEventListener(k,go,true);});},unlock(){var t=this;this.au.play().then(function(){if(!t._keep)t.au.pause();}).catch(function(){})},
+  allOn(){this.zoneOn=true;this.gain=1;ZONES.forEach(z=>this.zVol[z]=this.zVol[z]||80);
+    this._gain();this.renderZ();Logs.add('全区开（输出接通）');Toast('全区输出已接通');},
+  allOff(){this.zoneOn=false;this.gain=0;this._gain();this.renderZ();
+    Logs.add('全区关（仅静音，播放继续）');Toast('全区关：已静音，播放继续');},
+  renderZ(){$('zones').innerHTML=ZONES.map(z=>{
+      const on=this.zoneOn&&(this.zVol[z]>0);
+      return '<div class="pz"><div class="sw'+(this.zoneOn&&this.zVol[z]>0?' on':'')+'" onclick="Play.tz(\''+z+'\')"><i></i></div>'
+        +'<span class="nm">'+z+'</span>'
+        +'<input type="range" min="0" max="100" value="'+this.zVol[z]+'" oninput="Play.zv(\''+z+'\',this.value)">'
+        +'<span class="vv">'+this.zVol[z]+'</span></div>';}).join('');
+    const any=ZONES.some(z=>this.zoneOn&&this.zVol[z]>0);
+    $('dOut').className='dot '+(any?'on':'warn');
+    $('tOut').textContent=any?'全区输出已接通':'输出已切断（播放中）';
+    $('monTb').innerHTML=ZONES.map(z=>'<tr><td>'+z+'</td><td>'+(this.zoneOn&&this.zVol[z]>0
+      ?'<span style="color:#3a9d4f">开</span>':'<span style="color:#8d99a6">关</span>')+'</td>'
+      +'<td>'+this.zVol[z]+'%</td><td>'+(this.zoneOn?'接通':'静音')+'</td></tr>').join('');},
+  tz(z){this.zVol[z]=this.zVol[z]>0?0:80;this.gain=this.zoneOn?1:0;
+    if(this.zoneOn&&ZONES.every(k=>this.zVol[k]===0))this.gain=0;
+    if(this.zoneOn&&ZONES.some(k=>this.zVol[k]>0))this.gain=1;
+    this._gain();this.renderZ();Logs.add((this.zVol[z]>0?'开':'关')+'分区 '+z);},
+  zv(z,v){this.zVol[z]=+v;if(this.zoneOn)this.gain=ZONES.some(k=>this.zVol[k]>0)?1:0;
+    this._gain();this.renderZ();},
+  /* 解析编程目标 → 曲库条目（容错：扩展名、路径、全半角、空格、序号前缀） */
+  resolve(tgt){
+    if(!tgt)return null;
+    const L=Src.list||[];if(!L.length)return null;
+    const n=String(tgt).trim();
+    const base=n.replace(/\.[A-Za-z0-9]{1,5}$/,'');
+    const norm=x=>String(x).normalize('NFKC').replace(/\s+/g,'').toLowerCase();
+    const nb=norm(base), nn=norm(n);
+    const tests=[
+      x=>x.name===n||x.path===n,
+      x=>x.name===base,
+      x=>norm(x.name)===nn||norm(x.path)===nn,
+      x=>norm(x.name)===nb,
+      x=>norm(x.name).startsWith(nb)||norm(base).startsWith(norm(x.name)),
+      x=>norm(x.name).includes(nb)||nb.includes(norm(x.name))
+    ];
+    for(const t of tests){const f=L.find(t);if(f)return f;}
+    return null;
+  },
+  /* 编程试听：找不到就明确报错，不再静默失败 */
+  tryPlay(p){
+    if(!p||p.act!=='播放')return Toast('只有「播放」类编程可以试听');
+    let f=this.resolve(p.tgt),u=f?null:this.buildUrl(p.tgt);
+    if(!f&&u){this.au.src=u;this._gain();
+      this.au.play().then(()=>Toast('▶ 试听(直链)：'+p.tgt)).catch(e=>Toast('播放失败：'+e.message));return;}
+    if(!f){
+      if((Src.list||[]).length){
+        Logs.add('试听失败：曲库中没有匹配「'+(p.tgt||'?')+'」的曲目');
+        Toast('❌ 找不到曲目「'+(p.tgt||'?')+'」\n请点「目标」重新选择（已列出当前曲库）');
+      }else Logs.add('试听失败：曲库为空，请先接入音源'),Toast('曲库为空，请先接入音源（本地目录/博客目录）');
+      return;
+    }
+    const i=Src.list.indexOf(f);this.load(Src.list,i);this._gain();
+    this.au.play().then(()=>Toast('▶ 试听：'+f.name)).catch(e=>Toast('播放被拦截：'+e.message));
+    Logs.add('试听编程 → '+f.name);
+  },
+  tick(){
+    const d=new Date(),hms=d.toLocaleTimeString('zh-CN',{hour12:false}).slice(0,8),
+      hm=hms.slice(0,5),sec=+hms.slice(6,8),_now=Date.now(),_win=5500,
+      w='日一二三四五六'[d.getDay()];
+    Plan.tasks.filter(t=>t.en).forEach(t=>{
+      if(t.days&&t.days.length&&!t.days.includes(w))return;
+      (t.progs||[]).forEach(p=>{
+        var isSec=/^\d{2}:\d{2}:\d{2}$/.test(p.time),key=p.time+(isSec?'':':00');if(isSec){if(p.time!==hms||p._f)return;}else{if(p.time.slice(0,5)!==hm||p._fireHM===key||sec>5)return;p._fireHM=key;}if(_now-(p._last||0)<_win)return;p._last=_now;p._f=1;
+        Logs.add('[任务 '+t.name+'] 编程 '+p.time+' '+p.act+' '+(p.tgt||''));
+        if(p.act==='播放'){
+          let f=this.resolve(p.tgt);
+          if(!f&&Src.mode==='local'&&!Src.dirH){
+            Logs.add('[警告] 本地目录授权已失效，编程无法取到文件');
+            Toast('⚠ 本地目录授权已失效，请重新选择文件夹');
+          }
+          if(f){
+            if(!this.zoneOn){this.zoneOn=true;this.gain=1;Logs.add('编程触发：输出自动接通');}
+            const i=Src.list.indexOf(f);this.load(Src.list,i);this._gain();
+            this.au.play().then(()=>{
+              var a=this.au;
+              Logs.add('✔ play()已执行 src='+(a.src||'').slice(0,80)+' volume='+a.volume+' muted='+a.muted+' paused='+a.paused);
+              setTimeout(()=>{Logs.add('▶ 出声确认 t='+a.currentTime.toFixed(2)+'s paused='+a.paused+(a.paused?' ⚠未真正播放(浏览器拦截或音频无数据)':' ✔正在播放'));},1200);
+              if(p.dur>0)setTimeout(()=>{if(this.cur()===f)this.stop();},p.dur*1000);})
+              .catch(e=>{Logs.add('播放被浏览器拦截：'+e.message);Toast('▶ 播放被拦截，请先在页面点一次播放（浏览器策略）');});
+          }else{
+            Logs.add('[失败] 编程 '+p.time+' 目标曲目未找到：'+(p.tgt||'(空)')+'（曲库 '+Src.list.length+' 首）');
+            Toast('❌ 编程「'+p.time+'」曲目未找到：'+(p.tgt||'空')+'\n请打开该编程点「目标」重新选择');
+          }
+        }else if(p.act==='停止')this.stop();
+        else if(p.act==='音量')this.vol(Math.max(0,Math.min(100,+p.tgt||80)));
+        else if(p.act==='分区'){const i=ZONES.indexOf(p.tgt);if(i>=0)this.tz(p.tgt);}
+        else Toast('【'+t.name+'】'+p.msg||p.tgt||'');
+      });
+    });
+    Plan.tasks.forEach(function(t){(t.progs||[]).forEach(function(p){if(/^\d{2}:\d{2}:\d{2}$/.test(p.time)){if(p.time!==hms)p._f=0;}else{if(p.time.slice(0,5)!==hm)p._fireHM=0;}if(_now-(p._last||0)>60000)p._last=0;});});
+  }
+};
+
+/* ================= 定时编程：任务 / 编程 ================= */
+const DEF_DAYS=['一','二','三','四','五'];
+let uid=()=>Math.random().toString(36).slice(2,10);
+const Plan={
+  tasks:[],cur:null,editTask:null,editProg:null,open:{},
+  init(){
+    try{const s=JSON.parse(localStorage.getItem('pa_plan'));if(s&&s.tasks)this.tasks=s.tasks;}catch(e){}
+    const zs=$('tZone');ZONES.forEach(z=>zs.innerHTML+='<option>'+z+'</option>');
+    const dz=$('tDays');dz.innerHTML='日一二三四五六'.split('').map(d=>'<span data-d="'+d+'">'+d+'</span>').join('');
+    dz.onclick=e=>{const sp=e.target.closest?e.target.closest('[data-d]'):null;if(sp&&dz.contains(sp))sp.classList.toggle('on');};
+    this.renderTree();
+  },
+  save(){localStorage.setItem('pa_plan',JSON.stringify({tasks:this.tasks}));},
+  /* --- 左树：任务库 --- */
+  renderTree(){
+    const el=$('taskTree');
+    if(!this.tasks.length){el.innerHTML='<div class="empty" style="padding:26px 8px;font-size:11px">暂无任务<br>点上方 ＋任务</div>';}
+    else el.innerHTML=this.tasks.map(t=>{
+      const w='日一二三四五六'[new Date().getDay()],today=!t.days||!t.days.length||t.days.includes(w);
+      const op=this.open[t.id];
+      return '<div class="tk"><div class="tkh'+(this.cur===t.id?' on':'')+(t.en?'':' dis')+(op?' op':'')+'" '
+        +'onclick="Plan.sel(\''+t.id+'\')" ondblclick="Plan.fold(\''+t.id+'\')">'
+        +'<i class="ar">▶</i><span class="tnm">'+esc(t.name)+'</span>'
+        +'<span class="tag '+((t.progs||[]).length?'b':'')+'" style="font-size:9px">'+(t.progs||[]).length+'编程</span>'
+        +(today?'<span class="tag l" style="font-size:9px">今日</span>':'')
+        +'<span style="flex:1"></span>'
+        +'<button class="mini '+(t.en?'ok':'no')+'" onclick="event.stopPropagation();Plan.allow(\''+t.id+'\')">'+(t.en?'允许':'禁止')+'</button>'
+        +MicRender.btn(t)
+        +'</div>'+(op?this.renderRows(t):'')+'</div>';
+    }).join('');
+    const en=this.tasks.filter(t=>t.en).length;
+    $('tkStat').textContent=this.tasks.length+' 个 · 允许 '+en;
+  },
+  renderRows(t){
+    const ps=(t.progs||[]).slice().sort((a,b)=>a.time.localeCompare(b.time));
+    return '<table class="pg"><tr><th style="width:34px">编</th><th>时间</th><th>动作</th><th>目标</th><th></th></tr>'
+      +(ps.length?ps.map(p=>'<tr onclick="event.stopPropagation();Plan.editP(\''+t.id+'\',\''+p.id+'\')" style="cursor:pointer">'
+        +'<td class="act">◷</td><td class="mono">'+esc(p.time.slice(0,5))+'</td>'
+        +'<td class="act'+(p.act==='停止'?' r':'')+'">'+esc(p.act)+'</td>'
+        +'<td style="overflow:hidden;text-overflow:ellipsis;max-width:70px" title="'+esc(p.tgt)+'">'+esc(p.tgt||'—')+'</td>'
+        +'<td><span class="lnk r" onclick="event.stopPropagation();Plan.delP(\''+t.id+'\',\''+p.id+'\')">✕</span></td></tr>').join('')
+        :'<tr><td colspan="5" style="color:#8d99a6">暂无编程</td></tr>')
+      +'</table><div class="addp" onclick="event.stopPropagation();Plan.newProg(\''+t.id+'\')">＋ 添加编程</div>';
+  },
+  sel(id){this.cur=id;this.open[id]=!this.open[id];this.renderTree();this.renderList();this.renderProp();},
+  fold(id){this.open[id]=!this.open[id];this.renderTree();this.renderList();},
+  allow(id){const t=this.tasks.find(x=>x.id===id);if(!t)return;
+    t.en=!t.en;this.save();this.renderTree();this.renderList();this.renderProp();
+    Logs.add((t.en?'允许':'禁止')+'任务 '+t.name);Toast(t.name+' 已'+(t.en?'允许':'禁止'));},
+  /* --- 中栏：编程列表 + 时间轴 --- */
+  renderList(){
+    const t=this.tasks.find(x=>x.id===this.cur),el=$('tlist');
+    if(!t){el.innerHTML='<div class="empty" style="padding-top:60px">◲ 选择左侧任务<br>'
+      +'<span style="font-size:11px">单击=选中并展开/收起　双击=展开/收起<br>允许/禁止 控制任务是否生效</span></div>';
+      $('tlWrap').style.display='none';return;}
+    const ps=(t.progs||[]).slice().sort((a,b)=>a.time.localeCompare(b.time));
+    $('pgStat').textContent=t.name+' · '+ps.length+' 编程 · '+(t.en?'允许':'禁止');
+    el.innerHTML='<table class="pg"><tr><th style="width:30px">#</th><th>时间</th><th>动作</th><th>目标</th><th>时长</th><th>操作</th></tr>'
+      +(ps.length?ps.map((p,i)=>'<tr onclick="Plan.editP(\''+t.id+'\',\''+p.id+'\')" style="cursor:pointer">'
+        +'<td>'+(i+1)+'</td><td class="mono" style="font-weight:600">'+esc(p.time)+'</td>'
+        +'<td class="act'+(p.act==='停止'?' r':'')+'">'+esc(p.act)+'</td>'
+        +'<td title="'+esc(p.tgt)+'" style="max-width:110px;overflow:hidden;text-overflow:ellipsis">'+esc(p.tgt||'—')+'</td>'
+        +'<td>'+(p.dur?p.dur+'s':'—')+'</td>'
+        +(p.act==='播放'
+          ?'<td><span class="lnk" onclick="event.stopPropagation();Play.tryPlay('+JSON.stringify(p).replace(/"/g,'&quot;')+')">试听</span> '
+          :'<td>')
+        +'<span class="lnk" onclick="event.stopPropagation();Plan.editP(\''+t.id+'\',\''+p.id+'\')">编辑</span> '
+        +'<span class="lnk r" onclick="event.stopPropagation();Plan.delP(\''+t.id+'\',\''+p.id+'\')">删除</span></td></tr>').join('')
+        :'<tr><td colspan="6" style="color:#8d99a6;text-align:center;padding:18px">暂无编程项</td></tr>')
+      +'</table><div class="addp" onclick="Plan.newProg(\''+t.id+'\')">＋ 添加编程</div>';
+    this.tl(ps);$('tlWrap').style.display='';
+  },
+  tl(ps){
+    const el=$('tl');el.innerHTML='';
+    const w='日一二三四五六'[new Date().getDay()];
+    const act=this.tasks.filter(t=>t.en&&(!t.days||!t.days.length||t.days.includes(w)));
+    const all=[];act.forEach(t=>(t.progs||[]).forEach(p=>all.push(p)));
+    all.sort((a,b)=>a.time.localeCompare(b.time));
+    $('tlN').textContent=all.length;
+    all.forEach(p=>{const [h,m]=p.time.split(':').map(Number),r=(h*60+m)/1440;
+      const d=document.createElement('div');d.className='tlb '+(p.act==='播放'?'':p.act==='停止'?'stop':'vol');
+      d.style.left='calc('+(r*100)+'% - 2px)';d.title=p.time+' '+p.act+' '+(p.tgt||'');el.appendChild(d);});
+    const n=new Date(),r2=((n.getHours()*60+n.getMinutes())*60+n.getSeconds())/86400;
+    const l=document.createElement('div');l.className='tlm';l.style.left=(r2*100)+'%';el.appendChild(l);
+  },
+  tlJump(e){const r=e.offsetX/e.currentTarget.offsetWidth,h=r*24|0,m=(r*1440-h*60)|0;
+    Toast('点击位置 ≈ '+String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+'（用「添加编程」在此建项）');},
+  /* --- 右栏：属性 --- */
+  renderProp(){
+    const t=this.tasks.find(x=>x.id===this.cur),el=$('propBody');
+    if(!t){el.innerHTML='<div class="empty">◲ 选中任务 → 编辑属性<br>选中编程项 → 编辑该条编程'
+      +'<br><span style="font-size:11px">允许/禁止 控制任务是否生效</span></div>';return;}
+    el.innerHTML='<div class="box"><div class="h">任务属性</div><div class="c">'
+      +'<div class="fld"><label>任务名称</label><input id="eName" value="'+esc(t.name)+'"></div>'
+      +'<div class="fld"><label>重复</label><div class="days" id="eDays">'
+      +'日一二三四五六'.split('').map(d=>'<span data-d="'+d+'" class="'+((t.days||[]).includes(d)?'on':'')+'">'+d+'</span>').join('')
+      +'</div></div><div class="row">'
+      +'<div class="fld"><label>分区</label><select id="eZone"><option value="">全区</option>'
+      +ZONES.map(z=>'<option'+(t.zone===z?' selected':'')+'>'+z+'</option>').join('')+'</select></div>'
+      +'<div class="fld"><label>模式</label><select id="eMode">'
+      +['single','loop','stop'].map(m=>'<option value="'+m+'"'+(t.mode===m?' selected':'')+'>'
+      +({single:'单曲播放',loop:'循环',stop:'单曲停止'}[m])+'</option>').join('')+'</select></div></div>'
+      +'<div class="fld"><label>音量</label><input id="eVol" type="number" min="0" max="100" value="'+(t.vol||80)+'"></div>'
+      +'<div style="display:flex;gap:4px;flex-wrap:wrap">'
+      +'<button class="btn '+(t.en?'':'p')+'" onclick="Plan.allow(\''+t.id+'\')">'+(t.en?'禁止':'允许')+'</button>'+' '+MicRender.btn(t)
+      +'<button class="btn" onclick="Plan.clone(\''+t.id+'\')">⧉ 克隆</button>'
+      +'<button class="btn" onclick="Plan.newProg(\''+t.id+'\')">＋编程</button>'
+      +'<button class="btn" style="color:#c0392b" onclick="Plan.del(\''+t.id+'\')">✕ 删除</button>'
+      +'</div></div></div>'
+      +'<div class="box"><div class="h">任务信息</div><div class="c cfg">'
+      +'ID：'+t.id+'<br>编程：'+(t.progs||[]).length+' 条<br>状态：'+(t.en?'<b style="color:#3a9d4f">允许</b>':'<b style="color:#8d99a6">禁止</b>')
+      +'<br>分区：'+(t.zone||'全区')+'　音量：'+(t.vol||80)+'%</div></div>';
+    const dz=$('eDays');if(dz)dz.onclick=e=>{const sp=e.target.closest?e.target.closest('[data-d]'):null;if(sp&&dz.contains(sp))sp.classList.toggle('on');};
+    ['eName','eZone','eMode','eVol'].forEach(k=>{const el2=$(k);
+      if(el2)el2.onchange=()=>{t.name=$('eName').value.trim()||t.name;
+        t.days=[...dz.querySelectorAll('.on')].map(x=>x.dataset.d);
+        t.zone=$('eZone').value;t.mode=$('eMode').value;t.vol=+$('eVol').value;
+        this.save();this.renderTree();this.renderList();this.renderProp();Logs.add('修改任务 '+t.name);};});
+  },
+  /* --- 增删改 --- */
+  newTask(){this.editTask=null;$('mTaskT').textContent='新建任务';
+    $('tName').value='';$('tVol2').value=80;$('tMode').value='single';$('tZone').value='';
+    [...$('tDays').children].forEach(x=>x.classList.remove('on'));
+    DEF_DAYS.forEach(d=>{const s=$('tDays').querySelector('[data-d="'+d+'"]');s&&s.classList.add('on');});
+    UI.open('mTask');},
+  saveTask(){const n=$('tName').value.trim();if(!n)return Toast('填任务名');
+    if(this.editTask){const t=this.tasks.find(x=>x.id===this.editTask);
+      Object.assign(t,{name:n,days:[...$('tDays').children].filter(x=>x.classList.contains('on')).map(x=>x.dataset.d),
+        zone:$('tZone').value,mode:$('tMode').value,vol:+$('tVol2').value});
+      Logs.add('修改任务 '+n);}
+    else{const t={id:uid(),name:n,en:true,days:[...$('tDays').children].filter(x=>x.classList.contains('on')).map(x=>x.dataset.d),
+      zone:$('tZone').value,mode:$('tMode').value,vol:+$('tVol2').value,progs:[]};
+      this.tasks.push(t);this.cur=t.id;this.open[t.id]=true;Logs.add('新建任务 '+n);}
+    this.save();this.renderTree();this.renderList();this.renderProp();UI.close('mTask');},
+  del(id){const t=this.tasks.find(x=>x.id===id);if(!t||!confirm('删除任务「'+t.name+'」及其编程？'))return;
+    this.tasks=this.tasks.filter(x=>x.id!==id);if(this.cur===id)this.cur=null;
+    this.save();this.renderTree();this.renderList();this.renderProp();Logs.add('删除任务 '+t.name);},
+  clone(id){const t=this.tasks.find(x=>x.id===id);if(!t)return;
+    const c=JSON.parse(JSON.stringify(t));c.id=uid();c.name=t.name+' 副本';c.en=false;
+    (c.progs||[]).forEach(p=>p.id=uid());this.tasks.push(c);this.save();
+    this.renderTree();Logs.add('克隆任务 → '+c.name);Toast('已克隆，默认禁止，可改后允许');},
+  /* --- 编程 --- */
+  newProg(tid){this.editProg={tid,id:null};$('mProgT').textContent='添加编程';
+    const n=new Date();$('pTime').value=String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0')+':00';
+    $('pAct').value='播放';$('pTgt').value='';$('pDur').value=0;this.actChange();
+    $('tgtList').innerHTML=Src.list.map(t=>'<option value="'+esc(t.name)+'">').join('');UI.open('mProg');},
+  editP(tid,pid){const t=this.tasks.find(x=>x.id===tid),p=t&&(t.progs||[]).find(x=>x.id===pid);if(!p)return;
+    this.editProg={tid,id:pid};$('mProgT').textContent='编辑编程';
+    $('pTime').value=p.time;$('pAct').value=p.act;$('pTgt').value=p.tgt||'';$('pDur').value=p.dur||0;
+    this.actChange();$('tgtList').innerHTML=Src.list.map(x=>'<option value="'+esc(x.name)+'">').join('');UI.open('mProg');},
+  /* 目标：从曲库挑（避免存成没扩展名的裸名字） */
+  pickTgt(){
+    const L=(Src.list||[]);
+    if(!L.length)return Toast('曲库为空：先接入音源（本地目录/博客目录）');
+    const q=($('pTgt').value||'').trim().toLowerCase();
+    const hit=L.filter(x=>!q||(x.name+x.path).toLowerCase().includes(q)).slice(0,50);
+    const box=$('tgtHint');
+    box.innerHTML='<b>曲库 '+L.length+' 首'+(q?'（筛选 '+hit.length+'）':'')+'</b>　'
+      +(hit.length?hit.map((x,i)=>'<span class="lnk" onclick="Plan.useTgt('+i+')">'+esc(x.name)+'</span>').join('　')
+        :'<span style="color:#c0392b">无匹配</span>');
+    box._l=hit;
+    box.style.display='';
+  },
+  useTgt(i){
+    const f=(($('tgtHint')._l)||[])[i];if(!f)return;
+    $('pTgt').value=f.name;$('tgtHint').innerHTML='<span style="color:#3a9d4f">✓ 已选：'+esc(f.name)+'</span>';
+    Toast('已选：'+f.name);
+  },
+  tgtHint(){
+    const v=($('pTgt').value||'').trim();const box=$('tgtHint');
+    if(!v){box.innerHTML='';return;}
+    const f=Play.resolve(v);
+    box.innerHTML=f?'<span style="color:#3a9d4f">✓ 可匹配：'+esc(f.name)+'</span>'
+      :'<span style="color:#c8931f">⚠ 曲库中暂无匹配，到点会播放失败</span>';
+  },
+  actChange(){const a=$('pAct').value;
+    $('pTgt').placeholder=a==='播放'?'点右侧▾从曲库选曲名':a==='分区'?'填分区名（操场/教学楼…）'
+      :a==='音量'?'填 0-100':a==='文字消息'?'填广播文字':'可留空';},
+  pickTrack(){if(!Src.list.length)return Toast('曲库为空，先接入音源');
+    const n=prompt('输入曲目名关键词：');if(!n)return;
+    const f=Src.list.find(x=>x.name.toLowerCase().includes(n.toLowerCase()));
+    if(f){$('pTgt').value=f.name;Toast('已选：'+f.name);}else Toast('没找到匹配曲目');},
+  saveProg(){const {tid,id}=this.editProg||{};const t=this.tasks.find(x=>x.id===tid);if(!t)return;
+    const time=$('pTime').value;if(!time)return Toast('填时间');
+    const o={time,act:$('pAct').value,tgt:$('pTgt').value.trim(),dur:+$('pDur').value||0};
+    if(id){const p=t.progs.find(x=>x.id===id);if(p)Object.assign(p,o);Logs.add('修改编程 '+time);}
+    else{t.progs=t.progs||[];t.progs.push({id:uid(),...o});Logs.add('新增编程 '+time+' '+o.act);}
+    this.save();this.renderTree();this.renderList();this.renderProp();UI.close('mProg');},
+  delP(tid,pid){const t=this.tasks.find(x=>x.id===tid);if(!t||!confirm('删除这条编程？'))return;
+    t.progs=(t.progs||[]).filter(x=>x.id!==pid);this.save();this.renderTree();this.renderList();this.renderProp();
+    Logs.add('删除编程');},
+  /* --- 导入导出 --- */
+  exp(){const b=new Blob([JSON.stringify({tasks:this.tasks},null,2)],{type:'application/json'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(b);
+    a.download='pa-tasks.json';a.click();Logs.add('导出任务');},
+  imp(){const i=document.createElement('input');i.type='file';i.accept='.json';
+    i.onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();
+      r.onload=()=>{try{const j=JSON.parse(r.result);
+        if(!j.tasks)throw new Error('格式不对');
+        this.tasks=j.tasks;this.save();this.renderTree();this.renderList();this.renderProp();
+        Toast('已导入 '+this.tasks.length+' 个任务');Logs.add('导入任务 '+this.tasks.length);
+      }catch(err){Toast('导入失败：'+err.message);}};r.readAsText(f);};i.click();},
+  tpl(){
+    if(this.tasks.some(t=>t.name==='作息铃声'))return Toast('已有作息铃声任务');
+    const T=(time,act,tgt,dur)=>({id:uid(),time,act,tgt,dur});
+    this.tasks.push({id:uid(),name:'作息铃声',en:true,days:['一','二','三','四','五'],zone:'',mode:'single',vol:80,progs:[
+      T('06:30:00','播放','起床号',180), T('07:50:00','播放','运动员进行曲',240),
+      T('08:00:00','播放','上课铃',30),  T('09:40:00','播放','课间操',300),
+      T('11:40:00','播放','午餐音乐',600),T('16:30:00','播放','放学铃',60)]});
+    this.save();this.renderTree();Logs.add('载入作息模板');Toast('已建「作息铃声」，把曲名改成你的文件名');}
+};
+
+/* ★ 启动：Token 桥 + 嵌入模式 */
+try{ TK.init(); }catch(e){ console.warn('[TK] init 失败',e); }
+try{ if(new URLSearchParams(location.search).get('embed')==='1') document.body.classList.add('embed'); }catch(e){}
+var tqEmbedded=false;
+try{ tqEmbedded=!!(window.parent&&window.parent!==window); }catch(e){}
+if(tqEmbedded){
+  var tqH=function(){ try{ parent.postMessage({type:'tq-cast-h',h:document.body.scrollHeight},'*'); }catch(e){} };
+  window.addEventListener('load',tqH);
+  setTimeout(tqH,400);
+}
+Play.keep();Play.init();Plan.init();Logs.render();Trk.render();
+
+/* ================= 菜单系统（ita 顶栏） ================= */
+const MENU={
+ '文件':['新建任务|Plan.newTask()','导入任务|Plan.im()','导出任务|Plan.exp()','—','全区开|Play.allOn()','全区关(静音不停播)|Play.allOff()','—','清空日志|Logs.clear()'],
+ '编辑':['撤销(Ctrl+Z)|UI.undo()','—','播放/暂停|Play.toggle()','停止|Play.stop()','上一曲|Play.prev()','下一曲|Play.next()','—','音量+10%|UI.vup()','音量-10%|UI.vdn()'],
+ '视图':['播放控制|UI.tab("play")','定时编程|UI.tab("plan")','分区监听|UI.tab("mon")','日志|UI.tab("log")','—','刷新曲库|Src.re()','展开全部任务|Plan.expAll(1)','收起全部任务|Plan.expAll(0)'],
+ '设备':['刷新目录|Src.re()','—','本地目录|Src.pick("local")','博客目录|Src.pick("blog")','网络流|Src.pick("net")','—','探测博客路径|Src.probe()'],
+ '任务':['新建任务|Plan.newTask()','载入作息模板|Plan.tpl()','—','允许全部|Plan.allEn(1)','禁止全部|Plan.allEn(0)','—','导出任务|Plan.exp()','导入任务|Plan.im()'],
+ '工具':['导出配置|CFG.exp()','导入配置|CFG.im()','—','清空本地数据|UI.wipe()','—','诊断|UI.diag()'],
+ '帮助':['使用说明|UI.help()','键盘快捷键|UI.keys()','—','关于|UI.about()']
+};
+const Menu={
+  el:null,
+  init(){
+    this.el=document.createElement('div');this.el.className='mwrap';this.el.id='menuwrap';
+    document.body.appendChild(this.el);
+    document.addEventListener('click',()=>this.close());
+    document.querySelectorAll('#menubar a').forEach(a=>{
+      a.onclick=e=>{e.stopPropagation();this.open(a);};
+      a.onmouseenter=()=>{if(this.cur&&this.cur!==a)this.open(a);};
+    });
+  },
+    open(a){
+    let name;
+    if(typeof a==='string') name=a;
+    else if(a&&a.dataset) name=a.dataset.m;
+    else return;
+    a=document.querySelector('#menubar a[data-m="'+name+'"]')||a;
+    if(!a||!a.getBoundingClientRect) return;
+
+    const items=MENU[name]||[];
+    this.cur=a;
+    this.el.innerHTML='<div class="menu">'+items.map(it=>{
+      if(it==='—')return '<div class="sep"></div>';
+      const[i,f]=it.split('|');
+      return '<div class="mi" data-f="'+f.replace(/"/g,'&quot;')+'">'+i+'</div>';
+    }).join('')+'</div>';
+    const r=a.getBoundingClientRect();
+    this.el.style.cssText='position:fixed;left:'+r.left+'px;top:'+r.bottom+'px;z-index:9999';
+    a.classList.add('on');
+    this.el.querySelectorAll('.mi').forEach(mi=>{
+      mi.onclick=e=>{e.stopPropagation();this.run(mi.dataset.f);};
+    });
+  },
+  close(){this.cur=null;if(this.el)this.el.innerHTML='';document.querySelectorAll('#menubar a.on').forEach(x=>x.classList.remove('on'));},
+  run(fn){
+    this.close();
+    if(!fn)return;
+    try{const r=eval(fn);if(r&&typeof r.then===null){} }catch(e){Toast('✕ '+(e.message||'该功能暂不可用'));Logs.add('菜单执行失败：'+fn+' → '+e.message);}
+  }
+};
+/* 菜单里引用的补位方法（原代码没有就在这里兜住） */
+UI.tab=function(a,b){
+  /* 兼容两种调用：页签点击传(元素,'pgm')；菜单传('plan') */
+  var el,p;
+  if(typeof a==='string'){ p=a; el=document.querySelector('#tabs .tab[data-p="'
+    +({play:'pgm',plan:'pgm2',mon:'mon',log:'log'}[a]||a)+'"]'); }
+  else { el=a; p=b; }
+  if(!el){ Toast('页签不存在：'+(typeof a==='string'?a:(b||'?'))); return; }
+  document.querySelectorAll('.tab').forEach(function(x){x.classList.toggle('on',x===el);});
+  document.querySelectorAll('.pane').forEach(function(x){x.classList.toggle('on',x.id==='p-'+p);});
+};
+UI.vup=function(){const v=Math.min(100,(Play.tv||80)+10);Play.vol(v);Toast('音量 '+v+'%');};
+UI.vdn=function(){const v=Math.max(0,(Play.tv||80)-10);Play.vol(v);Toast('音量 '+v+'%');};
+UI.undo=function(){Toast('本版未做撤销栈');Logs.add('撤销：未实现');};
+UI.wipe=function(){if(!confirm('清空本机保存的定时任务与日志？此操作不可撤销'))return;
+  try{localStorage.removeItem('pa_tasks');localStorage.removeItem('pa_logs');}catch(e){}
+  Toast('已清空，即将刷新');setTimeout(()=>location.reload(),600);};
+UI.diag=function(){
+  const o={分支:Src.cfg&&Src.cfg.branch,目录:Src.cfg&&Src.cfg.dir,源模式:Src.mode,
+    曲库数:(Src.list||[]).length,任务数:(Plan.tasks||[]).length,输出:Play.out?'开':'关',
+    音量:Play.tv+'%',增益:Play.gain,授权:!!Src.handle};
+  console.log('%c[广播站诊断]','color:#1a6fd4;font-size:14px',o);
+  alert('诊断信息（已同时打到控制台 F12）\n'+JSON.stringify(o,null,2));Logs.add('运行诊断');
+};
+UI.help=function(){alert('【使用说明】\n1. 音源：左栏选「本地目录」或「博客目录」\n2. 播放：中栏双击曲目，或底部 ▶\n3. 任务：定时编程 → ＋新建任务 → ＋添加编程\n4. 全区关＝只静音，播放继续走\n5. 编程目标名可不带扩展名，会自动匹配');};
+UI.keys=function(){alert('【键盘快捷键】\n空格      播放/暂停\nS        停止\n← / →    上一曲 / 下一曲\n↑ / ↓    音量 ±10%\nM        全区开/关（静音）\nCtrl+Z   撤销（本版未实现）');};
+UI.about=function(){alert('PA Cast Control\n浏览器端广播控制演示台\n单文件 HTML，无需后端\n\n注意：分区为逻辑分区，不驱动真实功放');};
+Plan.allEn=function(v){if(!Plan.tasks.length)return Toast('暂无任务');
+  Plan.tasks.forEach(t=>t.en=!!v);Plan.save();Plan.renderTree();Plan.renderList();
+  Toast(v?'已允许全部任务':'已禁止全部任务');Logs.add((v?'允许':'禁止')+'全部任务');};
+Plan.im=function(){const f=document.createElement('input');f.type='file';f.accept='.json';
+  f.onchange=e=>{const r=new FileReader();r.onload=()=>{try{const j=JSON.parse(r.result);
+    const arr=j.tasks||j;if(!Array.isArray(arr))throw 0;Plan.tasks=arr;Plan.save();Plan.renderTree();
+    Plan.renderList();Toast('已导入 '+arr.length+' 个任务');}catch(_){Toast('✕ 文件格式不对');}};r.readAsText(e.target.files[0]);};
+  f.click();};
+Src.re=function(){if(Src.load)Src.load();else Toast('已请求刷新');};
+Src.pickByKey=function(m){var n=document.querySelector('#side .nd[data-k="'+m+'"]');if(n){Src.pick(m,n);}else{Toast('请先选择音源');}};
+Src.probe=function(){Toast('在「博客目录」里点 🔍 可探测路径');Logs.add('提示：用博客目录的探测按钮');};
+/* 全局快捷键 */
+document.addEventListener('keydown',e=>{
+  const tag=(e.target.tagName||'').toLowerCase();
+  if(tag==='input'||tag==='textarea'||e.target.isContentEditable)return;
+  if(e.ctrlKey||e.altKey||e.metaKey){
+    if(e.ctrlKey&&e.key==='z'){e.preventDefault();UI.undo();}
+    return;
+  }
+  const k=e.key;
+  if(k===' '){e.preventDefault();Play.toggle();}
+  else if(k==='s'||k==='S'){Play.stop();}
+  else if(k==='ArrowLeft'){Play.prev();}
+  else if(k==='ArrowRight'){Play.next();}
+  else if(k==='ArrowUp'){e.preventDefault();UI.vup();}
+  else if(k==='ArrowDown'){e.preventDefault();UI.vdn();}
+  else if(k==='m'||k==='M'){Play.out?Play.allOff():Play.allOn();}
+});
+document.addEventListener('DOMContentLoaded',()=>{try{Menu.init();}catch(e){}});
+
+
+/* --- 菜单补位：原版缺失的方法 --- */
+if(typeof Play.vol!=='function'){Play.vol=function(v){
+  const n=Number(v); if(!isFinite(n))return;
+  this.tv=Math.max(0,Math.min(100,n));
+  if(this.au)this.au.volume=this.tv/100*(isFinite(this.gain)?this.gain:1);
+  const el=document.getElementById('vCur'); if(el)el.textContent=this.tv+'%';
+  const r=document.getElementById('vol'); if(r)r.value=this.tv;
+};}
+if(typeof Plan.expAll!=='function'){Plan.expAll=function(v){
+  this.tasks.forEach(t=>this.open[t.id]=!!v); this.renderTree();
+  Toast(v?'已展开全部任务':'已收起全部任务');};}
+if(typeof CFG==='undefined'){window.CFG={
+  exp(){try{const d={tasks:Plan.tasks,logs:Logs.list,ts:Date.now()};
+    const a=document.createElement('a');
+    a.href='data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(d,null,2));
+    a.download='pa-config.json';a.click();Toast('已导出配置');Logs.add('导出配置');}
+    catch(e){Toast('✕ 导出失败：'+e.message);}},
+  im(){const f=document.createElement('input');f.type='file';f.accept='.json';
+    f.onchange=e=>{const r=new FileReader();
+      r.onload=()=>{try{const j=JSON.parse(r.result);
+        if(j.tasks)Plan.tasks=j.tasks; if(j.logs)Logs.list=j.logs;
+        Plan.save();Plan.renderTree();Plan.renderList();
+        Toast('配置已导入');Logs.add('导入配置');}catch(_){Toast('✕ 文件格式不对');}};
+      r.readAsText(e.target.files[0]);}; f.click();}
+};}
+
+
+UI.keys=UI.keys||function(){Toast('空格=播放/暂停  S=停止  ←→=上下曲  ↑↓=音量  M=全区开关')};
+
+if(window.Play&&typeof Play.setVol==='function'&&typeof Play.vol!=='function')Play.vol=Play.setVol;
+</script>
+<script>
+(function(){
+ function bootCheck(){
+  var R=[],OK='✅',NG='❌';
+  var tabs=[].map.call(document.querySelectorAll('#tabs .tab'),function(t){return t.dataset.p+':'+(t.classList.contains('on')?'当前':'隐藏')});
+  R.push('页签('+tabs.length+') '+tabs.join(' '));
+  var need=['bPlay','bStop','bPrev','bNext','seek','volw','npBar'],miss=[];
+  need.forEach(function(id){ if(!document.getElementById(id)) miss.push(id); });
+  R.push('播放键 '+(miss.length?NG+'缺:'+miss.join(','):OK+' 播放/停止/上一曲/下一曲/进度/音量 齐全'));
+  var bp=document.getElementById('bPlay');
+  if(bp){ var oc=bp.getAttribute('onclick')||'';
+    R.push('播放键绑定 '+(/Play\.toggle/.test(oc)?OK+' onclick=Play.toggle()':NG+' onclick='+(oc||'无'))); }
+  var pn=document.getElementById('p-pgm2');
+  R.push('定时编程面板 '+(pn?OK+'已挂载':'❌缺失'));
+  var tk=document.getElementById('taskTree')||document.getElementById('tasks');
+  R.push('任务树容器 '+(tk?'✅ #'+(tk.id||''):'⚠ 未找到（以实际 id 为准）'));
+  R.push('菜单项 '+(document.querySelectorAll('#menubar .mi,#menubar a[data-m]').length)+' 个');
+  R.push('--- 自测：依次切换四个页签 ---');
+  ['play','plan','mon','log'].forEach(function(n){
+    try{ UI.tab(n);
+      var on=document.querySelector('#tabs .tab.on');
+      var pane=document.querySelector('.pane.on');
+      R.push('  UI.tab('+n+') → '+(on?on.dataset.p:'?')+(pane?' / 面板'+pane.id:' / 无面板'));
+    }catch(e){ R.push('  UI.tab('+n+') ❌ '+e.message); }
+  });
+  try{ UI.tab('play'); }catch(e){}
+  R.push('--- 自测：模拟真实鼠标点击页签 ---');
+  ['pgm2','mon','log','pgm'].forEach(function(id){
+    var t=document.querySelector('#tabs .tab[data-p="'+id+'"]');
+    if(!t){R.push('  点击'+id+' ❌ 元素不存在');return;}
+    try{ t.click();
+      var on=document.querySelector('#tabs .tab.on'),pn=document.querySelector('.pane.on');
+      R.push('  点击「'+(t.textContent||id)+'」→ '+((on&&on.dataset.p)===id?'✅':'❌页签未切换')
+        +((pn&&pn.id==='p-'+id)?' ✅面板'+pn.id:' ❌面板未显示(当前:'+(pn?pn.id:'无')+')'));
+    }catch(e){R.push('  点击'+id+' ❌ 抛异常 '+e.message);}
+  });
+  console.log('%c▌广播平台 启动自检','color:#1a6fd4;font-weight:700;font-size:13px');
+  R.forEach(function(l){console.log(l);});
+  console.log('%c提示：控制台输入  document.body.classList.toggle("dbg")  可看全部元素边框','color:#888');
+  var box=document.getElementById('logs');
+  if(box){ var d=document.createElement('div');
+    d.style.cssText='color:#1a6fd4;font-size:11px;padding:4px 0;border-top:1px dashed #d0d7e2;margin-top:6px';
+    d.textContent='启动自检：页签'+tabs.length+'个 / 播放键'+(miss.length?'缺':'OK')+' / 详见控制台(F12)';
+    box.appendChild(d); }
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bootCheck);
+ else setTimeout(bootCheck,0);
+ setTimeout(bootCheck,800);
+})();
+</script></body>
+</html>
