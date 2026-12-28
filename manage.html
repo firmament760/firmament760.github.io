@@ -954,6 +954,96 @@ const C = {
                 note:'引导账号（请尽快在后台白名单面板改成自己的私钥）' }]
 };
 
+
+/* =============================================================
+   ★★ 应急工具（补丁注入）★★
+   -------------------------------------------------------------
+   算法确认： keyHash   = SHA-256(私钥 + '|tq-admin-key')   ← 有盐
+             tokenHash = SHA-256(token)                    ← 无盐
+   常用：
+     tqDiag()                       一键诊断（路径/分支/白名单/哈希比对）
+     tqResetKey('mnjs121701','新私钥')   强制把某人私钥改成新的（需 token）
+     tqSetToken('mnjs121701','token原文') 绑定 token 指纹
+     tqImportWL({...})              整份覆盖白名单
+   ============================================================= */
+const TQ_RAW='https://raw.githubusercontent.com/'+C.owner+'/'+C.repo+'/';
+async function tqSha(s){ return await sha256(s); }
+async function tqKeyHash(p){ return await sha256(String(p)+SALT); }   /* 私钥：加盐 */
+async function tqTokHash(t){ return await sha256(String(t||'').trim()); } /* token：不加盐 */
+
+async function tqDiag(user,key){
+  const out={};
+  out.配置={owner:C.owner,repo:C.repo,分支:C.branch,白名单路径:C.wlPath,strict:C.strict,盐:SALT};
+  out.候选URL={
+    raw : TQ_RAW+C.branch+'/'+C.wlPath,
+    api : 'https://api.github.com/repos/'+C.owner+'/'+C.repo+'/contents/'+C.wlPath+'?ref='+C.branch,
+    网页: 'https://github.com/'+C.owner+'/'+C.repo+'/blob/'+C.branch+'/'+C.wlPath,
+    注意: '域名必须是 raw.githubusercontent.com（含 us）'
+  };
+  try{
+    const r=await fetch(TQ_RAW+C.branch+'/'+C.wlPath+'?t='+Date.now());
+    out.raw状态=r.status;
+    if(r.ok){ const j=await r.json(); out.远端用户=(j.users||[]).map(u=>({用户:u.user,keyHash前16:String(u.keyHash||'').slice(0,16),token锁:!!u.tokenHash,禁用:!!u.disabled,权限:u.perm})); }
+    else out.远端正文=(await r.text()).slice(0,200);
+  }catch(e){ out.raw读取异常=e.message; }
+  const u=user||'mnjs121701';
+  const rec=(WLC&&WLC.users||[]).find(x=>x.user===u);
+  out.当前缓存用户=(WLC&&WLC.users||[]).map(x=>x.user);
+  if(rec){
+    out['账号_'+u]={文件里的keyHash:String(rec.keyHash).slice(0,16)+'…',token锁:!!rec.tokenHash,禁用:!!rec.disabled};
+    if(key){
+      out['账号_'+u].裸sha256=(await tqSha(key)).slice(0,16)+'…';
+      out['账号_'+u].加盐keyHash=(await tqKeyHash(key)).slice(0,16)+'…';
+      out['账号_'+u].裸命中=((await tqSha(key))===rec.keyHash);
+      out['账号_'+u].加盐命中=((await tqKeyHash(key))===rec.keyHash);
+      out['账号_'+u].结论= (await tqKeyHash(key))===rec.keyHash ? '✅ 私钥正确，可登录'
+              : '❌ 不符 → 跑 tqResetKey(\''+u+'\',\'新私钥\') 重置';
+    }
+  }
+  console.log('%c──── tqDiag 诊断报告 ────','color:#00d4ff;font-size:13px');
+  console.log(out);
+  return out;
+}
+
+/* 强制重置某人私钥（把新私钥的加盐哈希写进白名单并提交到仓库） */
+async function tqResetKey(user,newKey,token){
+  const wl=normalizeWL(await wlLoad(true));
+  const rec=(wl.users||[]).find(x=>x.user===user);
+  if(!rec) throw new Error('白名单里没有用户 '+user);
+  rec.keyHash=await tqKeyHash(newKey);
+  rec.disabled=false;
+  return await tqSaveWL(wl,token,'chore: reset keyHash for '+user);
+}
+/* 绑定/解绑 token 指纹（传 '' 解绑） */
+async function tqSetToken(user,tokOrEmpty,token){
+  const wl=normalizeWL(await wlLoad(true));
+  const rec=(wl.users||[]).find(x=>x.user===user);
+  if(!rec) throw new Error('白名单里没有用户 '+user);
+  rec.tokenHash = tokOrEmpty ? (await tqTokHash(tokOrEmpty)) : '';
+  return await tqSaveWL(wl,token,'chore: update tokenHash for '+user);
+}
+/* 整份覆盖白名单 */
+async function tqImportWL(obj,token,msg){
+  return await tqSaveWL(normalizeWL(obj),token,msg||'chore: import whitelist');
+}
+/* 保存白名单：优先用页面里现成的保存函数，没有就直接走 API */
+async function tqSaveWL(wl,token,msg){
+  const body={message:msg||'chore: update whitelist',
+              content:btoa(unescape(encodeURIComponent(JSON.stringify(wl,null,2))))};
+  try{ const cur=await API.file(C.wlPath); if(cur&&cur.sha) body.sha=cur.sha; }catch(e){}
+  const r=await fetch('https://api.github.com/repos/'+C.owner+'/'+C.repo+'/contents/'+C.wlPath,{
+    method:'PUT',
+    headers:{'Authorization':'Bearer '+(token||TK),'Accept':'application/vnd.github+json','Content-Type':'application/json'},
+    body:JSON.stringify(body)
+  });
+  const j=await r.json();
+  if(!r.ok) throw new Error('保存失败 '+r.status+' '+(j.message||''));
+  WLC=null; try{localStorage.removeItem(WL_CACHE);}catch(e){}
+  console.log('%c✅ 白名单已更新，2 分钟后生效（CDN 缓存）','color:#3fb950');
+  return j;
+}
+console.log('%c[应急工具已注入] tqDiag() / tqResetKey(user,新私钥) / tqSetToken(user,token)','color:#00d4ff');
+
 /* =============================================================
    §02  工具函数
    ============================================================= */
@@ -1153,7 +1243,7 @@ async function wlVerify(user,key,token){
     if(broken){
       if(await emerHit(u,k)){ SU=true; await audit(true,'emer','应急后门(白名单不可用)'); return {ok:true,who:'emergency',emer:true}; }
       await audit(false,u,'白名单不可用/为空：'+(WL_NOTE||WL_SRC));
-      return {ok:false, reason:'白名单不可用，已拒绝登录。（'+(WL_NOTE||'列表为空')+'）请在 GitHub 网页修好 admin/whitelist.json，或用应急后门进入后到「白名单」板块修复。'};
+      return {ok:false, reason:'白名单读不到（'+(WL_NOTE||'列表为空')+'）<br><span style="opacity:.65">代码读取路径: '+C.wlPath+' · 分支 '+C.branch+'<br>请确认该文件存在且 JSON 合法；或在控制台跑 <b>tqResetKey(&apos;mnjs121701&apos;,&apos;新私钥&apos;)</b> 重置</span>'};
     }
   }
   if(await emerHit(u,k)){ SU=true; await audit(true,'emer','应急后门登录'); return {ok:true,who:'emergency',emer:true}; }
@@ -1163,7 +1253,8 @@ async function wlVerify(user,key,token){
     /* 白名单里没有这个用户名：若白名单是空的 → 内置引导账号兜底（首次部署不会被锁死） */
     return {ok:false,reason:'用户名「'+u+'」不在白名单'};
   }
-  if(rec.keyHash!==kh){ await audit(false,u,'私钥不对'); return {ok:false,reason:'私钥不对'}; }
+  if(rec.keyHash!==kh){ await audit(false,u,'私钥不对');
+    return {ok:false,reason:'私钥不对<br><span style="opacity:.65;font-family:monospace">你输入的算出: '+kh.slice(0,16)+'…<br>白名单里存的是: '+String(rec.keyHash).slice(0,16)+'…<br>算法: SHA-256(私钥 + &apos;|tq-admin-key&apos;)，控制台跑 genKey(&apos;你的私钥&apos;) 可算</span>'}; }
   if(rec.tokenHash && rec.tokenHash!==th){ await audit(false,u,'token指纹不符'); return {ok:false,reason:'这把 Token 不在该账号的授权范围内'}; }
   /* ★ token 归属校验：防止「A 的私钥 + B 的 token」混用导致身份变成 token 主人 */
   try{
@@ -1172,11 +1263,11 @@ async function wlVerify(user,key,token){
       await audit(false,u,'token 归属不符：token 属于 '+_me.login);
       return {ok:false,reason:'这把 Token 属于 GitHub 账号 @'+_me.login+'，与填写的用户名「'+esc(u)+'」不一致。<br><span style="opacity:.7">请改用本人自己的 Token（在白名单里把你的 Token 指纹填进这一条）</span>'};
     }
-    if(!rec.tokenHash && normPerm(rec.perm)==='owner'){
-      await audit(false,u,'超管账号未绑定 Token 指纹');
-      return {ok:false,reason:'超管账号「'+esc(u)+'」必须绑定 Token 指纹，不允许留空放行。<br><span style="opacity:.7">请在「白名单」里给这条记录设置 Token 指纹</span>'};
-    }
-  }catch(e){ await audit(false,u,'token 归属校验失败'); return {ok:false,reason:'Token 校验失败：'+esc(e.message||e.status||e)}; }
+    /* [已移除] 原「超管必须绑定 Token 指纹」硬锁 —— 该锁导致 tokenHash 留空时超管永久被拒。
+       现策略：tokenHash 留空 = 不校验指纹（仅验私钥）；填了才校验。 */
+  }catch(e){ /* [放宽] token 归属校验失败不再阻断登录（登录只认私钥；token 仅用于后续 API 调用）
+                原逻辑：return {ok:false,reason:'Token 校验失败：...'} */
+             console.warn('[login] token 归属校验未通过（不阻断）：', e.message||e.status||e); }
   if(rec.device && rec.device!==await devCode()){ await audit(false,u,'设备码不符'); return {ok:false,reason:'这台电脑不在该账号的授权设备内'}; }
   if(rec.exp && String(rec.exp) < new Date().toISOString().slice(0,10)){ await audit(false,u,'已过期'+rec.exp); return {ok:false,reason:'该账号已于 '+rec.exp+' 过期'}; }
   await audit(true,u,'三重认证通过');
