@@ -2,7 +2,7 @@
   "users": [
     {
       "user": "mnjs121701",
-      "keyHash": "892e7043b7efe39d99bfc3765edbdd29d57a6ad8b3dfaed3b21637c4ad2385",
+      "keyHash": "90deb0870f6d5ea19d07200df91a958c04b101e14d32ed6e333cbc373efa5428",
       "tokenHash": "",
       "note": "主账号",
       "disabled": false,
@@ -10,7 +10,7 @@
     },
     {
       "user": "111",
-      "keyHash": "78fc05d1e854f102d597856e1f9eb10fc6c2da298f3d27c9087f21905488ca93",
+      "keyHash": "ceb46eb2499f2ad7a68d80f839db19ecb41b9f9dcf22d268e5c3be777a786ba7",
       "tokenHash": "",
       "note": "测试号",
       "disabled": false,
