@@ -13,7 +13,7 @@
       "keyHash": "ceb46eb2499f2ad7a68d80f839db19ecb41b9f9dcf22d268e5c3be777a786ba7",
       "tokenHash": "",
       "note": "测试号",
-      "disabled": false,
+      "disabled": true,
       "perm": [
         "announce",
         "files",
