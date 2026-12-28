@@ -325,6 +325,17 @@ textarea.inp{resize:vertical;min-height:60px;line-height:1.6}
 </div>
 
 <!-- ========== 主界面 ========== -->
+<div class="panel" id="t-cast" data-tpl="0" data-nav="cast" style="height:100%">
+  <h3>📡 广播系统</h3>
+  <div class="hint">itc 广播控制平台 · 定时打铃 / 分区 / 采播。Token 自动随 iframe 传入，博客目录音源可直接读取。</div>
+  <div class="row" style="margin-bottom:8px">
+    <button class="btn gh" onclick="Cast.openStandalone()">↗ 新窗口打开</button>
+    <button class="btn gh" onclick="Cast.reload()">⟳ 重新加载</button>
+    <span class="badge" id="castSt">Token 未注入</span>
+  </div>
+  <iframe id="castFrame" src="about:blank" data-src="广播系统.html" style="width:100%;height:calc(100vh - 210px);min-height:480px;border:1px solid var(--line);border-radius:8px;background:#fff"></iframe>
+</div>
+
 <div id="admin-screen">
   <div class="top">
     <span class="logo">⚙ <b>控制台</b></span>
@@ -345,6 +356,7 @@ textarea.inp{resize:vertical;min-height:60px;line-height:1.6}
         <button class="on" data-t="announce"><span class="ico">📢</span>公告</button>
         <button data-t="posts"><span class="ico">📝</span>文章</button>
         <button data-t="music"><span class="ico">🎵</span>音乐</button>
+      <button data-t="cast"><span class="ico">📡</span>广播系统</button>
         <button data-t="video"><span class="ico">🎬</span>视频</button>
         <button data-t="photo"><span class="ico">📷</span>照片</button>
         <button data-t="media"><span class="ico">🖼</span>媒体库</button>
@@ -1309,7 +1321,7 @@ const PERMS={
   set     :{name:'设置',   ico:'⚙️', desc:'站点设置'}
 };
 /* 导航 → 所需权限（无权限则导航不显示） */
-const NAV_PERM={announce:'announce',posts:'posts',music:'music',video:'video',photo:'photo',
+const NAV_PERM={announce:'announce',posts:'posts',music:'music', cast: 'music',video:'video',photo:'photo',
   media:'media',zip:'zip',build:'build',files:'files',stats:'stats',wl:'wl',set:'set'};
 /* 写操作分类：API.put/del 根据路径推断所需权限 */
 function permOfPath(p){
@@ -1769,6 +1781,7 @@ window.addEventListener('load',()=>setTimeout(()=>Panel.snapAll(),800));
    §07  标签页切换
    ============================================================= */
 function switchTab(name,btn){
+  if(name==="cast"){ try{ window.__castLoad(); }catch(e){} document.querySelectorAll('.panel').forEach(x=>x.classList.remove('on')); $('t-cast').classList.add('on'); document.querySelectorAll('#nav button').forEach(x=>x.classList.toggle('on',x===btn)); return; }
   try{ if(!window.__panelTpl) window.__panelTpl={};
        const cur=$('t-'+name);
        if(cur && cur.dataset && cur.dataset.tpl!=='0' && !cur.querySelector('.card,.metrics,.drop')){
@@ -4909,6 +4922,47 @@ window.Zip=Zip;
 try{ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',()=>Zip.init());
      else Zip.init(); }catch(e){ console.warn('[Zip] init 失败',e); }
 
+
+/* ===== 广播系统嵌入 Cast ===== */
+const Cast={
+  loaded:false,
+  frame(){return document.getElementById('castFrame');},
+  token(){try{return sessLoad()&&(sessLoad().token||sessLoad().tq_tk)||(localStorage.getItem(TK_LS)||'').replace(/^"|"$/g,'');}catch(e){return'';}},
+  user(){try{var u=localStorage.getItem('tq_tk_s')||'';return u.replace(/^"|"$/g,'');}catch(e){return'';}},
+  st(t,c){var b=document.getElementById('castSt');if(b){b.textContent=t;b.className='badge'+(c?' '+c:'');}},
+  load(){
+    var f=this.frame(); if(!f) return;
+    if(this.loaded){this.send();return;}
+    var src=f.getAttribute('data-src')||'';
+    var tk=this.token(), ui=this.user();
+    var url=src+(src.indexOf('?')<0?'?':'&')+'embed=1';
+    if(tk&&!ui){url+='&tqtk='+encodeURIComponent(tk);}      // 兜底：无同源 localStorage 时经 URL 传入
+    if(ui){url+='&tqui='+encodeURIComponent(ui);}
+    f.src=url; this.loaded=true;
+    this.st(tk?'Token 已注入':'⚠ 无 Token · 仅公开内容', tk?'ok':'w');
+    var self=this;
+    setTimeout(function(){self.send();},600);
+    setTimeout(function(){self.send();},1500);
+  },
+  send(){
+    var f=this.frame(); if(!f||!f.contentWindow) return;
+    var tk=this.token(), ui=this.user();
+    try{ f.contentWindow.postMessage({type:'tq-auth',token:tk,user:ui},'*'); }catch(e){}
+    if(tk) this.st('Token 已注入','ok');
+  },
+  reload(){this.loaded=false;var f=this.frame();if(f)f.src='about:blank';setTimeout(function(){Cast.load();},60);},
+  openStandalone(){
+    var tk=this.token(),ui=this.user();
+    var url='广播系统.html'+(tk?'?tqtk='+encodeURIComponent(tk):'');
+    if(ui)url+=(url.indexOf('?')<0?'?':'&')+'tqui='+encodeURIComponent(ui);
+    window.open(url,'_blank');
+  }
+};
+window.addEventListener('message',function(ev){
+  var d=ev.data||{};
+  if(d.type==='tq-cast-ready'||d.type==='tq-cast-h'){ try{ Cast.send(); }catch(e){} }
+});
+window.__castLoad=function(){try{Cast.load();}catch(e){}};
 </script>
 </body>
 </html>
