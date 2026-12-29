@@ -32,11 +32,17 @@ jobs:
       - name: 构建静态站点
         run: npm run build
 
-      # ↓↓↓ 新增这一步 ↓↓↓
-      - name: 复制管理后台文件到 dist
+      # ↓↓↓ 后台 + 广播系统：缺一不可，缺哪个哪个就 404 ↓↓↓
+      - name: 复制后台与广播系统到 dist
         run: |
           cp manage.html dist/manage.html
-      # ↑↑↑ 新增完毕 ↑↑↑
+          cp broadcast.html dist/broadcast.html
+          # 兜底：以后若改用 bc.html 或其它英文名，取消下一行注释即可
+          # cp bc.html dist/bc.html
+          echo "--- dist 根目录 HTML ---"
+          ls -1 dist/*.html
+          echo "------------------------"
+      # ↑↑↑ 结束 ↑↑↑
 
       - name: 上传 Pages 产物
         uses: actions/upload-pages-artifact@v3
