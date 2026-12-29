@@ -234,7 +234,7 @@ body.embed #tkbar{display:flex}
   <div class="logo">ita<small>PA Cast Control</small></div>
   <div class="men" id="menubar"><a data-m="文件">文件</a><a data-m="编辑">编辑</a><a data-m="视图">视图</a><a data-m="设备">设备</a><a data-m="任务">任务</a><a data-m="工具">工具</a><a data-m="帮助">帮助</a></div>
   <div class="sp"></div>
-  <span class="tkst n" id="tkSt" title="GitHub Token 状态">🔑 Token 未载入</span>
+  <span class="tkst n" id="tkSt" title="点击填写 GitHub Token（仅本次会话有效，关闭标签页自动清除）" onclick="TK.show()" style="cursor:pointer">🔑 Token 未载入</span>
   <button class="tbtn" title="刷新" onclick="location.reload()">⟳</button>
   <button class="tbtn" title="帮助">?</button>
   <div class="clock"><b id="ck">00:00:00</b> <span id="cd"></span></div>
@@ -267,7 +267,7 @@ body.embed #tkbar{display:flex}
   <span>🛡 已由后台带入 Token，音乐目录按你的权限读取</span>
   <b id="tkWho"></b>
   <span class="sp" style="flex:1"></span>
-  <span class="lk" onclick="TK.show()">查看状态</span>
+  <span class="lk" onclick="TK.show()" title="仅本次会话有效，关闭标签页即失效">🔑 设置 Token</span>
 </div>
 
 <div id="main">
@@ -541,15 +541,27 @@ const TK={
     const w=document.getElementById('tkWho');
     if(w) w.textContent = this.user ? ('· '+this.user) : '';
   },
+  /* ★ 手填入口：Token 只进内存 + sessionStorage，关标签页即失效（不写 localStorage） */
   show(){
-    var has=!!this.get();
-    var msg='Token 状态：'+(has?'已载入':'未载入')
-      +'\n来源：'+(this.from||'—')
-      +'\n用户：'+(this.user||'—')
-      +'\n\n';
-    msg += has ? '音乐目录请求会带 Authorization 头。'
-                : '未载入时只能匿名读公开仓库，私有仓库或超配额会被拒绝。\n建议从后台「广播系统」入口进入。';
-    alert(msg);
+    var cur=this.get();
+    var t=prompt(
+      'GitHub Token（只读即可：public_repo 或 repo）\n'
+      +'· 仅存本次会话，关闭标签页自动清除\n'
+      +'· 留空并确定 = 清除当前 Token\n'
+      +(this.from?('\n当前来源：'+this.from+(this.user?'（'+this.user+'）':'')):''),
+      cur||'');
+    if(t===null) return;                       // 取消
+    t=t.trim();
+    if(t){
+      this.put(t,'手填','');
+      Toast('Token 已载入，正在重新拉取曲库…');
+      try{ Logs.add('🔑 已手动载入 Token（仅本次会话）'); }catch(e){}
+      try{ if(window.Src&&Src.reload) Src.reload(); }catch(e){}
+    }else if(cur){
+      this.put('','','');
+      Toast('Token 已清除');
+      try{ Logs.add('🔑 Token 已清除'); }catch(e){}
+    }
   },
   init(){
     /* ② URL 参数 */
@@ -1208,7 +1220,7 @@ UI.vup=function(){const v=Math.min(100,(Play.tv||80)+10);Play.vol(v);Toast('音�
 UI.vdn=function(){const v=Math.max(0,(Play.tv||80)-10);Play.vol(v);Toast('音量 '+v+'%');};
 UI.undo=function(){Toast('本版未做撤销栈');Logs.add('撤销：未实现');};
 UI.wipe=function(){if(!confirm('清空本机保存的定时任务与日志？此操作不可撤销'))return;
-  try{localStorage.removeItem('pa_tasks');localStorage.removeItem('pa_logs');}catch(e){}
+  try{localStorage.removeItem('pa_plan');  /* 修：原写 pa_tasks，实际 key 是 pa_plan(见 save())，导致清空无效 */localStorage.removeItem('pa_logs');}catch(e){}
   Toast('已清空，即将刷新');setTimeout(()=>location.reload(),600);};
 UI.diag=function(){
   const o={分支:Src.cfg&&Src.cfg.branch,目录:Src.cfg&&Src.cfg.dir,源模式:Src.mode,
