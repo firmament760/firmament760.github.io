@@ -325,17 +325,6 @@ textarea.inp{resize:vertical;min-height:60px;line-height:1.6}
 </div>
 
 <!-- ========== 主界面 ========== -->
-<div class="panel" id="t-cast" data-tpl="0" data-nav="cast" style="height:100%">
-  <h3>📡 广播系统</h3>
-  <div class="hint">itc 广播控制平台 · 定时打铃 / 分区 / 采播。Token 自动随 iframe 传入，博客目录音源可直接读取。</div>
-  <div class="row" style="margin-bottom:8px">
-    <button class="btn gh" onclick="Cast.openStandalone()">↗ 新窗口打开</button>
-    <button class="btn gh" onclick="Cast.reload()">⟳ 重新加载</button>
-    <span class="badge" id="castSt">Token 未注入</span>
-  </div>
-  <iframe id="castFrame" src="about:blank" data-src="广播系统.html" style="width:100%;height:calc(100vh - 210px);min-height:480px;border:1px solid var(--line);border-radius:8px;background:#fff"></iframe>
-</div>
-
 <div id="admin-screen">
   <div class="top">
     <span class="logo">⚙ <b>控制台</b></span>
@@ -356,12 +345,12 @@ textarea.inp{resize:vertical;min-height:60px;line-height:1.6}
         <button class="on" data-t="announce"><span class="ico">📢</span>公告</button>
         <button data-t="posts"><span class="ico">📝</span>文章</button>
         <button data-t="music"><span class="ico">🎵</span>音乐</button>
-      <button data-t="cast"><span class="ico">📡</span>广播系统</button>
         <button data-t="video"><span class="ico">🎬</span>视频</button>
         <button data-t="photo"><span class="ico">📷</span>照片</button>
         <button data-t="media"><span class="ico">🖼</span>媒体库</button>
         <button data-t="zip"><span class="ico">🗜</span>压缩加水印</button>
         <div class="grp">运维</div>
+        <button data-t="bc"><span class="ico">📡</span>广播</button>
         <button data-t="build"><span class="ico">🔄</span>构建监视</button>
         <button data-t="files"><span class="ico">📂</span>内容清单</button>
         <div class="grp">系统</div>
@@ -799,6 +788,20 @@ textarea.inp{resize:vertical;min-height:60px;line-height:1.6}
       </div>
 
       <!-- §13 面板：构建监视 -->
+      <!-- §13b 面板：广播系统（嵌入 broadcast.html） -->
+      <div class="panel" id="t-bc">
+        <h3>广播系统</h3>
+        <p class="hint">内嵌 <code>broadcast.html</code>。地址自动探测，同域免登录；改文件名只需改 <code>BC.candidates</code>。</p>
+        <div class="row" style="margin-bottom:8px">
+          <button class="btn" onclick="BC.reload()">↻ 重新加载</button>
+          <button class="btn" onclick="BC.openWin()">↗ 新窗口打开</button>
+          <span class="hint" id="bc-state" style="margin-left:auto">未加载</span>
+        </div>
+        <iframe id="bc-frame" title="广播系统"
+                style="width:100%;height:72vh;min-height:420px;border:1px solid var(--line,#e5e7eb);border-radius:8px;background:#fff"
+                loading="lazy"></iframe>
+      </div>
+
       <div class="panel" id="t-build">
         <h3>构建监视</h3>
         <p class="hint">改完不用盲等，这里看实时状态。每 10 秒自动刷新。</p>
@@ -1321,7 +1324,7 @@ const PERMS={
   set     :{name:'设置',   ico:'⚙️', desc:'站点设置'}
 };
 /* 导航 → 所需权限（无权限则导航不显示） */
-const NAV_PERM={announce:'announce',posts:'posts',music:'music', cast: 'music',video:'video',photo:'photo',
+const NAV_PERM={announce:'announce',posts:'posts',music:'music',video:'video',photo:'photo',
   media:'media',zip:'zip',build:'build',files:'files',stats:'stats',wl:'wl',set:'set'};
 /* 写操作分类：API.put/del 根据路径推断所需权限 */
 function permOfPath(p){
@@ -1781,7 +1784,6 @@ window.addEventListener('load',()=>setTimeout(()=>Panel.snapAll(),800));
    §07  标签页切换
    ============================================================= */
 function switchTab(name,btn){
-  if(name==="cast"){ try{ window.__castLoad(); }catch(e){} document.querySelectorAll('.panel').forEach(x=>x.classList.remove('on')); $('t-cast').classList.add('on'); document.querySelectorAll('#nav button').forEach(x=>x.classList.toggle('on',x===btn)); return; }
   try{ if(!window.__panelTpl) window.__panelTpl={};
        const cur=$('t-'+name);
        if(cur && cur.dataset && cur.dataset.tpl!=='0' && !cur.querySelector('.card,.metrics,.drop')){
@@ -1796,12 +1798,67 @@ function switchTab(name,btn){
   document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b===btn));
   /* 首次切到才拉数据，省 API 额度 */
   const L={zip:()=>{ if(window.Zip&&Zip.init) Zip.init(); },media:()=>{ if(window.Media&&Media.ensure) Media.ensure(); if(window.BUp) BUp.init(); return Media.load(); },build:()=>Build.load(),files:()=>Files.load(),
-           stats:()=>{ if(window.Stats&&Stats.load) Stats.load(); else {const b=$('m-bar'); if(b) b.innerHTML='<p class=\'muted\'>❌ Stats 模块未加载，请重新保存 manage.html</p>';} },music:()=>Music.load(),video:()=>{ if(window.Video&&Video.load) return Video.load(); const b=$('vd-list'); if(b) b.innerHTML='<div class="empty">❌ Video 模块未加载，请重新保存 manage.html</div>'; },photo:()=>{ if(window.BUp&&BUp.init) BUp.init(); return Photo.load(); }};
+           stats:()=>{ if(window.Stats&&Stats.load) Stats.load(); else {const b=$('m-bar'); if(b) b.innerHTML='<p class=\'muted\'>❌ Stats 模块未加载，请重新保存 manage.html</p>';} },music:()=>Music.load(),video:()=>{ if(window.Video&&Video.load) return Video.load(); const b=$('vd-list'); if(b) b.innerHTML='<div class="empty">❌ Video 模块未加载，请重新保存 manage.html</div>'; },photo:()=>{ if(window.BUp&&BUp.init) BUp.init(); return Photo.load(); },bc:()=>{ if(window.BC&&BC.load) return BC.load(); }};
   try{ applyPermUI(); }catch(e){}
   if(L[name]) safe(name,L[name]);
   try{ applyPermUI(); }catch(e){}
 }
 
+
+/* =========================================================
+ *  ★ 广播系统嵌入模块（BC）
+ *  只做一件事：把 broadcast.html 塞进 #bc-frame。
+ *  地址按 candidates 顺序探测，谁 200 用谁 —— 以后改文件名
+ *  只动这个数组，不用改 HTML、不用改 switchTab。
+ * ========================================================= */
+const BC={
+  candidates:['broadcast.html','bc.html','广播系统.html'],
+  ok:false, url:'',
+  async load(){
+    const f=document.getElementById('bc-frame');
+    const st=document.getElementById('bc-state');
+    if(!f) return;
+    if(this.ok && f.src){ return; }              // 已加载过，不重复请求
+    if(st) st.textContent='检测中…';
+    for(const n of this.candidates){
+      try{
+        const r=await fetch(n,{method:'HEAD',cache:'no-store'});
+        if(r.ok){
+          this.ok=true; this.url=n; f.src=n;
+          if(st) st.textContent='✅ '+n;
+          return;
+        }
+      }catch(e){}
+    }
+    // 全失败：不白屏，给可操作提示
+    this.ok=false;
+    if(st) st.innerHTML='❌ 未找到广播页面';
+    f.removeAttribute('src');
+    f.style.display='none';
+    let box=document.getElementById('bc-fallback');
+    if(!box){
+      box=document.createElement('div');
+      box.id='bc-fallback';
+      box.style.cssText='padding:16px;border:1px dashed #f87171;border-radius:8px;color:#b91c1c;font-size:13px;line-height:1.7';
+      box.innerHTML='<b>广播页面不存在</b><br>'+
+        '按依次尝试了：'+this.candidates.join(' / ')+'<br>'+
+        '排查：① workflow 是否有 <code>cp broadcast.html dist/</code>'+
+        '② Actions 构建是否成功 ③ 等 2~3 分钟后强刷';
+      f.parentNode.insertBefore(box,f.nextSibling);
+    }
+  },
+  reload(){
+    const f=document.getElementById('bc-frame');
+    if(!f) return;
+    if(!this.url){ return this.load(); }
+    f.src=this.url+'?t='+Date.now();
+  },
+  openWin(){
+    if(this.url){ window.open(this.url,'_blank','noopener'); }
+    else { this.load(); }
+  }
+};
+window.BC=BC;
 
 /* =========================================================
  *  ★ 补：Stats 仓库统计（原版缺失 Stats 对象 → 点「统计」必报
@@ -4922,47 +4979,6 @@ window.Zip=Zip;
 try{ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',()=>Zip.init());
      else Zip.init(); }catch(e){ console.warn('[Zip] init 失败',e); }
 
-
-/* ===== 广播系统嵌入 Cast ===== */
-const Cast={
-  loaded:false,
-  frame(){return document.getElementById('castFrame');},
-  token(){try{return sessLoad()&&(sessLoad().token||sessLoad().tq_tk)||(localStorage.getItem(TK_LS)||'').replace(/^"|"$/g,'');}catch(e){return'';}},
-  user(){try{var u=localStorage.getItem('tq_tk_s')||'';return u.replace(/^"|"$/g,'');}catch(e){return'';}},
-  st(t,c){var b=document.getElementById('castSt');if(b){b.textContent=t;b.className='badge'+(c?' '+c:'');}},
-  load(){
-    var f=this.frame(); if(!f) return;
-    if(this.loaded){this.send();return;}
-    var src=f.getAttribute('data-src')||'';
-    var tk=this.token(), ui=this.user();
-    var url=src+(src.indexOf('?')<0?'?':'&')+'embed=1';
-    if(tk&&!ui){url+='&tqtk='+encodeURIComponent(tk);}      // 兜底：无同源 localStorage 时经 URL 传入
-    if(ui){url+='&tqui='+encodeURIComponent(ui);}
-    f.src=url; this.loaded=true;
-    this.st(tk?'Token 已注入':'⚠ 无 Token · 仅公开内容', tk?'ok':'w');
-    var self=this;
-    setTimeout(function(){self.send();},600);
-    setTimeout(function(){self.send();},1500);
-  },
-  send(){
-    var f=this.frame(); if(!f||!f.contentWindow) return;
-    var tk=this.token(), ui=this.user();
-    try{ f.contentWindow.postMessage({type:'tq-auth',token:tk,user:ui},'*'); }catch(e){}
-    if(tk) this.st('Token 已注入','ok');
-  },
-  reload(){this.loaded=false;var f=this.frame();if(f)f.src='about:blank';setTimeout(function(){Cast.load();},60);},
-  openStandalone(){
-    var tk=this.token(),ui=this.user();
-    var url='广播系统.html'+(tk?'?tqtk='+encodeURIComponent(tk):'');
-    if(ui)url+=(url.indexOf('?')<0?'?':'&')+'tqui='+encodeURIComponent(ui);
-    window.open(url,'_blank');
-  }
-};
-window.addEventListener('message',function(ev){
-  var d=ev.data||{};
-  if(d.type==='tq-cast-ready'||d.type==='tq-cast-h'){ try{ Cast.send(); }catch(e){} }
-});
-window.__castLoad=function(){try{Cast.load();}catch(e){}};
 </script>
 </body>
 </html>
