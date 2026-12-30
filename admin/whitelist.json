@@ -19,6 +19,19 @@
         "files",
         "zip"
       ]
+    },
+    {
+      "user": "test",
+      "keyHash": "060d75a257b825397d80a7a7b8f142379d24616535231e620c0dc83b752bd7fa",
+      "tokenHash": "96c34049dc245683c13c67cbc3b6339a2671b192a8a7ee5f949dcfb4f5513e7b",
+      "note": "测试号",
+      "disabled": true,
+      "perm": [
+        "announce",
+        "files",
+        "zip",
+        "stats"
+      ]
     }
   ],
   "allow": []
