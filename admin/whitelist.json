@@ -9,18 +9,6 @@
       "perm": "owner"
     },
     {
-      "user": "111",
-      "keyHash": "ceb46eb2499f2ad7a68d80f839db19ecb41b9f9dcf22d268e5c3be777a786ba7",
-      "tokenHash": "",
-      "note": "测试号",
-      "disabled": true,
-      "perm": [
-        "announce",
-        "files",
-        "zip"
-      ]
-    },
-    {
       "user": "test",
       "keyHash": "060d75a257b825397d80a7a7b8f142379d24616535231e620c0dc83b752bd7fa",
       "tokenHash": "96c34049dc245683c13c67cbc3b6339a2671b192a8a7ee5f949dcfb4f5513e7b",
