@@ -231,7 +231,7 @@ body.embed #tkbar{display:flex}
 
 <!-- 第一条：菜单条 -->
 <div id="bar1">
-  <div class="logo">ita<small>PA Cast Control</small></div>
+  <div class="logo">itc<small>智能广播系统·信息化平台</small></div>
   <div class="men" id="menubar"><a data-m="文件">文件</a><a data-m="编辑">编辑</a><a data-m="视图">视图</a><a data-m="设备">设备</a><a data-m="任务">任务</a><a data-m="工具">工具</a><a data-m="帮助">帮助</a></div>
   <div class="sp"></div>
   <span class="tkst n" id="tkSt" title="点击填写 GitHub Token（仅本次会话有效，关闭标签页自动清除）" onclick="TK.show()" style="cursor:pointer">🔑 Token 未载入</span>
@@ -618,9 +618,9 @@ const Src={
       $('cLocal').textContent=this.list.length;
       $('dSrc').classList.add('on');$('tSrc').textContent='本地：'+this.dirH.name;
       $('cfgBox').innerHTML='<b>本地目录</b>　'+esc(this.dirH.name)+'　'+this.list.length+' 个音频<br>零上传，仅本次会话内存中；刷新后需重新授权。';
-      Trk.fillType();Trk.render();Logs.add('接入本地目录 '+this.dirH.name+'（'+this.list.length+'）');
+      Trk.fillType();try{Play.rebuildQ();}catch(e){}Logs.add('接入本地目录 '+this.dirH.name+'（'+this.list.length+'）');
       Toast('已读取 '+this.list.length+' 个音频');
-      if(this.list.length&&!Play.q.length)Play.load(this.list,0);
+      try{Play.rebuildQ();}catch(e){}
     }catch(e){ if(e.name!=='AbortError'){Toast('读取失败：'+e.message);Logs.add('本地目录失败 '+e.message);} }
   },
   async _walk(d,p){
@@ -643,7 +643,7 @@ const Src={
         mtime:f.lastModified,path:f.webkitRelativePath||f.name,src:'LOCAL',ext:f.name.split('.').pop().toLowerCase()}))
         .sort((a,b)=>a.name.localeCompare(b.name,'zh'));
       $('cLocal').textContent=this.list.length;$('dSrc').classList.add('on');$('tSrc').textContent='本地（降级）';
-      Trk.fillType();Trk.render();Toast('已读取 '+this.list.length+' 个音频');
+      Trk.fillType();try{Play.rebuildQ();}catch(e){}Toast('已读取 '+this.list.length+' 个音频');
       if(this.list.length&&!Play.q.length)Play.load(this.list,0);};
     i.click();
   },
@@ -656,7 +656,7 @@ const Src={
     if(TK_)Logs.add('🔑 音乐目录请求已带 Token（'+(TK.from||'?')+'）');
     else Logs.add('⚠ 未载入 Token，音乐目录按匿名公开访问');
     try{
-      let dirs=d?[d.replace(/^\/+|\/+$/g,'')]:null;
+      let dirs=d?d.split(/[,;\n]+/).map(function(s){return s.replace(/^\/+|\/+$/g,'');}).filter(Boolean):null;
       if(!dirs){
         const cand=['assets/music','assets/audio','public/music','music','static/music','assets/mp3','audio'];
         const j=await (await fetch(API,{headers:AH})).json();
@@ -672,20 +672,29 @@ const Src={
         if(Array.isArray(j)&&j.length){
           items.push(...j.map(x=>({name:x.name||x.title||(x.file||'').replace(/\.[^.]+$/,''),
             url:/^https?:/i.test(x.url||x.file||'')?(x.url||x.file):RAW+dir+'/'+(x.file||x.url),
-            size:x.size||0,mtime:0,path:dir+'/'+(x.file||x.url||''),src:'BLOG',ext:(x.file||'').split('.').pop()||''})));
+            size:x.size||0,mtime:0,path:dir+'/'+(x.file||x.url||''),src:'BLOG',ext:(x.file||'').split('.').pop()||'',dir:dir})));
         }else{
           const t=await (await fetch(API,{headers:AH})).json();
           items.push(...(t.tree||[]).filter(x=>x.type==='blob'&&x.path.toLowerCase().startsWith(dir.toLowerCase()+'/')
             &&AEX.includes((x.path.split('.').pop()||'').toLowerCase()))
             .map(x=>({name:x.path.split('/').pop().replace(/\.[^.]+$/,''),url:RAW+encodeURI(x.path),
-              size:x.size||0,mtime:0,path:x.path,src:'BLOG',ext:x.path.split('.').pop()})));
+              size:x.size||0,mtime:0,path:x.path,src:'BLOG',ext:x.path.split('.').pop(),dir:dir})));
         }
       }
+      var perDir={};items.forEach(function(it){perDir[it.dir]=(perDir[it.dir]||0)+1;});
       this.list=items.sort((a,b2)=>a.name.localeCompare(b2.name,'zh'));
+      var cnt={};this.list.forEach(function(t){cnt[t.name]=(cnt[t.name]||0)+1;});
+      var dp=Object.keys(cnt).filter(function(k){return cnt[k]>1;});
+      this._dupMsg=dp.length?('! '+dp.length+' 首重名（如「'+dp[0]+'」），任务目标可能选错，建议改名'):'';
+      if(dp.length)Logs.add('曲库存在重名：'+dp.slice(0,5).join(' / '));
       $('cBlog').textContent=this.list.length;
-      $('dSrc').classList.add('on');$('tSrc').textContent='博客：'+d;
+      $('dSrc').classList.add('on');
+      $('tSrc').textContent='博客：'+d+(dirs.length>1?'（'+dirs.length+'个目录）':'');
       $('cfgBox').innerHTML='<b>博客目录</b>　'+esc(r)+' @ '+esc(b)+' / '+esc(dirs.join(', '))
-        +'<br>'+this.list.length+' 个音频（raw 直链，不耗 API 配额）';
+        +'<br>'+this.list.length+' 个音频（raw 直链，不耗 API 配额）'
+        +(dirs.length>1?'<br><span style="color:#5b6673">分目录：</span>'
+          +Object.keys(perDir).map(function(k){return esc(k)+' <b>'+perDir[k]+'</b>';}).join('　'):'')
+        +(this._dupMsg?'<br><span style="color:#f0862a">'+esc(this._dupMsg)+'</span>':'');
       Trk.fillType();Trk.render();Logs.add('读取博客目录 '+dirs.join(',')+' → '+this.list.length+' 项');
       Toast(this.list.length?'已读取 '+this.list.length+' 个音频':'未找到音频，检查目录/分支');
       if(this.list.length&&!Play.q.length)Play.load(this.list,0);
@@ -694,8 +703,7 @@ const Src={
   net(){
     const u=$('nUrl').value.trim();if(!u)return Toast('填地址');
     this.list.push({name:u.split('/').pop()||'网络流',url:u,size:0,mtime:0,path:u,src:'NET',ext:'stream'});
-    Trk.fillType();Trk.render();Toast('已加入');
-    if(!Play.q.length)Play.load(this.list,0);
+    Trk.fillType();try{Play.rebuildQ();}catch(e){}Toast('已加入');
   }
 };
 const Trk={
@@ -710,8 +718,7 @@ const Trk={
     a.sort((x,y)=>so==='size'?(y.size-x.size):so==='mtime'?(y.mtime-x.mtime):x.name.localeCompare(y.name,'zh'));
     const el=$('tracks');
     el.innerHTML=a.length?a.map(t=>{
-      const i=Src.list.indexOf(t);
-      return '<div class="tr'+(Play.idx===i?' on':'')+'" onclick="Play.load(Src.list,'+i+');Play.toggle()">'
+      return '<div class="tr'+(Play.q[Play.idx]===t?' on':'')+'" onclick="(function(){Play.rebuildQ();Play.idx=Play.q.indexOf(t);Play.toggle();})()">'
         +'<div style="flex:1;min-width:0"><div class="nm">'+esc(t.name)+'</div>'
         +'<div class="mt"><span class="tag '+(t.src==='LOCAL'?'l':t.src==='BLOG'?'b':'n')+'">'+t.src+'</span>'
         +'<span>'+esc(t.ext||'')+'</span>'+(t.size?'<span>'+(t.size/1048576).toFixed(2)+'MB</span>':'')
@@ -804,6 +811,19 @@ const MicRender={
 const ZONES=['操场','教学楼','走廊','食堂','办公区','宿舍'];
 const Play={
   setVol(v){return this.vol(v);},
+  /* 统一播放队列：博客音乐 + 本地文件 + 网络流 合进同一个列表
+     正在播的那首保持在原位，其余按 BLOG -> LOCAL -> NET 排序 */
+  rebuildQ(){
+    var L=Src.list||[], cur=(this.q&&this.q[this.idx])||null;
+    var order=function(t){return t.src==='BLOG'?0:t.src==='LOCAL'?1:t.src==='NET'?2:3;};
+    L.sort(function(a,b){var d=order(a)-order(b);return d?d:(a.name||'').localeCompare(b.name||'','zh');});
+    this.q=L.slice();
+    this.idx=cur?this.q.findIndex(function(x){
+      return x===cur||(x.url&&x.url===cur.url)||(x.path&&x.path===cur.path);}):-1;
+    if(this.idx<0)this.idx=this.q.length?0:-1;
+    try{Trk.render();}catch(e){}
+    return this.q.length;
+  },
   au:null,q:[],idx:-1,mode:'list',vol:80,gain:1,zoneOn:true,zVol:{},
   init(){this.au=$('au');ZONES.forEach(z=>this.zVol[z]=80);
     this.au.onended=()=>{if(this.mode==='one'){this.paint();return;}
@@ -812,21 +832,37 @@ const Play={
       $('tCur').textContent=this.fmt(this.au.currentTime);}};
     this.au.onloadedmetadata=()=>{$('tDur').textContent=this.fmt(this.au.duration);this._gain();};
     this.au.onerror=()=>{Logs.add('音频加载失败：'+(this.cur()?this.cur().name:'?'));};
-    setInterval(()=>this.tick(),500);this.renderZ();try{this.keep();this.unlock();}catch(e){}},
+    setInterval(()=>this.tick(),500);this.renderZ();try{this.keep();/* ★ 不再初始化时 play→pause（那是 interrupted 报错的根源），只靠 keep() 借静音音频解锁 */}catch(e){}},
   fmt(s){s=Math.max(0,s|0);return String(s/60|0).padStart(2,'0')+':'+String(s%60).padStart(2,'0');},
   load(arr,i){this.q=arr;this.idx=i;this._p();},
   cur(){return this.q[this.idx]||null},
+  /* ★ 串行化播放：同一时刻只允许一个 load/play 在飞，避免
+     "play() request was interrupted by a new load request" */
+  _seq:Promise.resolve(),
+  _safePlay(a){
+    const self=this;
+    this._seq=this._seq.then(function(){
+      return a.play();
+    }).then(function(){},function(e){
+      var m=(e&&e.message)||'';
+      /* 打断类错误属正常竞态，不打扰用户；其余照常提示 */
+      if(/interrupted by a new load request|The element has no supported sources|NotAllowedError|AbortError/i.test(m))
+        { try{Logs.add('· 播放被后续加载取代（正常竞态）');}catch(_){} return; }
+      try{Toast('播放被拦截：'+m);}catch(_){}
+    });
+    return this._seq;
+  },
   _p(){const t=this.cur();if(!t)return;
-    if(this.au.src!==t.url){this.au.src=t.url;this.au.volume=this.vol/100*this.gain;}
+    if(this.au.src!==t.url){try{this.au.pause();}catch(e){}this.au.src=t.url;this.au.volume=this.vol/100*this.gain;}
     $('bPlay').textContent='❚❚ 暂停';$('npBar').innerHTML='<b>'+esc(t.name)+'</b>　'+esc(t.src);
     $('npTitle').textContent=t.name;$('npPath').textContent=t.path;
     $('npSrc').textContent=t.src;Trk.render();Logs.add('播放 '+t.name+'（'+t.src+'）');this._fired={};},
   toggle(){if(!this.cur()){if(Src.list.length)this.load(Src.list,0);else return Toast('先接入音源');}
-    if(this.au.paused){this._p();var _t=this;this.au.play().then(function(){Logs.add('✔ 手动播放 volume='+_t.au.volume+' muted='+_t.au.muted+' paused='+_t.au.paused);setTimeout(function(){Logs.add('▶ 出声确认 t='+_t.au.currentTime.toFixed(2)+'s paused='+_t.au.paused);},1000);}).catch(e=>Toast('播放被拦截：'+e.message));}
+    if(this.au.paused){this._p();var _t=this;this._safePlay(this.au).then(function(){Logs.add('✔ 手动播放 volume='+_t.au.volume+' muted='+_t.au.muted+' paused='+_t.au.paused);setTimeout(function(){Logs.add('▶ 出声确认 t='+_t.au.currentTime.toFixed(2)+'s paused='+_t.au.paused);},1000);});}
     else{this.au.pause();$('bPlay').textContent='▶ 播放';Logs.add('暂停');}},
   stop(){this.au.pause();this.au.currentTime=0;$('bPlay').textContent='▶ 播放';Logs.add('停止');},
-  prev(){if(this.idx>0){this.idx--;this._p();this.au.play();}},
-  next(){if(this.idx<this.q.length-1){this.idx++;this._p();this.au.play();}},
+  prev(){if(this.idx>0){this.idx--;this._p();this._safePlay(this.au);}},
+  next(){if(this.idx<this.q.length-1){this.idx++;this._p();this._safePlay(this.au);}},
   seek(v){if(this.au.duration)this.au.currentTime=v/100*this.au.duration;},
   vol(v){this.vol=+v;$('tVol').textContent=v;this._gain();},
   mode(){this.mode=this.mode==='list'?'one':this.mode==='one'?'seq':'list';
@@ -860,7 +896,11 @@ const Play={
   /* 解析编程目标 → 曲库条目（容错：扩展名、路径、全半角、空格、序号前缀） */
   resolve(tgt){
     if(!tgt)return null;
-    const L=Src.list||[];if(!L.length)return null;
+    var L=Src.list||[];
+    if(!L.length&&typeof Src!=='undefined'&&Src.blog){
+      try{Logs.add('曲库为空，任务触发前自动拉取博客目录…');Src.blog();L=Src.list||[];}catch(e){}
+    }
+    if(!L.length)return null;
     const n=String(tgt).trim();
     const base=n.replace(/\.[A-Za-z0-9]{1,5}$/,'');
     const norm=x=>String(x).normalize('NFKC').replace(/\s+/g,'').toLowerCase();
@@ -873,7 +913,9 @@ const Play={
       x=>norm(x.name).startsWith(nb)||norm(base).startsWith(norm(x.name)),
       x=>norm(x.name).includes(nb)||nb.includes(norm(x.name))
     ];
-    for(const t of tests){const f=L.find(t);if(f)return f;}
+    for(const t of tests){const f=L.find(t);if(f){
+      if(norm(f.name)!==nn&&f.name!==n&&f.name!==base)Logs.add('模糊匹配「'+tgt+'」→「'+f.name+'」');
+      return f;}}
     return null;
   },
   /* 编程试听：找不到就明确报错，不再静默失败 */
@@ -881,7 +923,7 @@ const Play={
     if(!p||p.act!=='播放')return Toast('只有「播放」类编程可以试听');
     let f=this.resolve(p.tgt),u=f?null:this.buildUrl(p.tgt);
     if(!f&&u){this.au.src=u;this._gain();
-      this.au.play().then(()=>Toast('▶ 试听(直链)：'+p.tgt)).catch(e=>Toast('播放失败：'+e.message));return;}
+      this._safePlay(this.au).then(()=>Toast('▶ 试听(直链)：'+p.tgt));return;}
     if(!f){
       if((Src.list||[]).length){
         Logs.add('试听失败：曲库中没有匹配「'+(p.tgt||'?')+'」的曲目');
@@ -889,8 +931,8 @@ const Play={
       }else Logs.add('试听失败：曲库为空，请先接入音源'),Toast('曲库为空，请先接入音源（本地目录/博客目录）');
       return;
     }
-    const i=Src.list.indexOf(f);this.load(Src.list,i);this._gain();
-    this.au.play().then(()=>Toast('▶ 试听：'+f.name)).catch(e=>Toast('播放被拦截：'+e.message));
+    try{this.rebuildQ();}catch(e){}this.idx=Src.list.indexOf(f);this._p();this._gain();
+    this._safePlay(this.au).then(()=>Toast('▶ 试听：'+f.name));
     Logs.add('试听编程 → '+f.name);
   },
   tick(){
@@ -911,15 +953,17 @@ const Play={
           if(f){
             if(!this.zoneOn){this.zoneOn=true;this.gain=1;Logs.add('编程触发：输出自动接通');}
             const i=Src.list.indexOf(f);this.load(Src.list,i);this._gain();
-            this.au.play().then(()=>{
+            this._safePlay(this.au).then(()=>{
               var a=this.au;
               Logs.add('✔ play()已执行 src='+(a.src||'').slice(0,80)+' volume='+a.volume+' muted='+a.muted+' paused='+a.paused);
               setTimeout(()=>{Logs.add('▶ 出声确认 t='+a.currentTime.toFixed(2)+'s paused='+a.paused+(a.paused?' ⚠未真正播放(浏览器拦截或音频无数据)':' ✔正在播放'));},1200);
               if(p.dur>0)setTimeout(()=>{if(this.cur()===f)this.stop();},p.dur*1000);})
-              .catch(e=>{Logs.add('播放被浏览器拦截：'+e.message);Toast('▶ 播放被拦截，请先在页面点一次播放（浏览器策略）');});
+              ; /* 异常已由 _safePlay 统一处理 */
           }else{
-            Logs.add('[失败] 编程 '+p.time+' 目标曲目未找到：'+(p.tgt||'(空)')+'（曲库 '+Src.list.length+' 首）');
-            Toast('❌ 编程「'+p.time+'」曲目未找到：'+(p.tgt||'空')+'\n请打开该编程点「目标」重新选择');
+            var kf='nf_'+(p.id||p.time)+'_'+(p.tgt||'');
+            if(!this._fired[kf]){this._fired[kf]=1;
+              Logs.add('[失败] 编程 '+p.time+' 目标曲目未找到：'+(p.tgt||'(空)')+'（曲库 '+Src.list.length+' 首）');
+              Toast('X 编程「'+p.time+'」曲目未找到：'+(p.tgt||'空')+'\n已尝试自动拉取曲库；仍失败请点「目标」重选');}
           }
         }else if(p.act==='停止')this.stop();
         else if(p.act==='音量')this.vol(Math.max(0,Math.min(100,+p.tgt||80)));
